@@ -999,15 +999,17 @@ const CASES = [
        exercises at two of them, so no file but program.json needs to move. See rebuildBlockAs. */
     mutate: (p) => { rebuildBlockAs(p, 'lat-pulldown', 'seated-cable-row'); },
     /* 2026-11-24: the adjustable column is on the free-weight floor (his words), so it is no longer
-       adjacent to the pulldown at all. The pulldown and the seated row still carry Calgary's adjacency. */
-    expect: 'not confirmed at',
+       adjacent to the pulldown at all. 2026-11-27: his row list puts a chest press between the
+       pulldown and the seated row, so Calgary's adjacency between those two is gone as well and the
+       pair is refused as two stations. */
+    expect: 'occupies 2 stations',
   },
   {
     name: 'a pair across two stations that are NOT adjacent is still refused',
     /* THE REFUSING DIRECTION, and the pair matters: without it the rule above could be permitting
-       every two-station block rather than only the adjacent ones. No station in the machines zone
-       declares adjacentTo, which is the honest state of that gym: the bank is a row of machines you
-       walk between. */
+       every two-station block rather than only the adjacent ones. Since 2026-11-27 the machines zone
+       declares adjacency only between neighbours in his row list; the hack squat and the calf raise
+       are not among them. */
     mutate: (p) => { rebuildBlockAs(p, 'hack-squat', 'standing-calf-raise'); },
     expect: 'occupies 2 stations',
   },
