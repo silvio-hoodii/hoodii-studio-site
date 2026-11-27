@@ -1007,6 +1007,15 @@
           "station": "smith-pullup-bar",
           "loadable": false,
           "note": "Second bar in the gym. Listed so no station is unreachable, not because a second pull-up bar changes anything."
+        },
+        {
+          "id": "pullup-dip-station",
+          "name": "Pull-Up (dip and pull-up station)",
+          "implement": "bodyweight",
+          "zone": "rack",
+          "station": "dip-pullup-station",
+          "loadable": false,
+          "note": "His notes 2026-11-26: \"Dip and pull up staion, not asisted\". Listed so the station is reachable; the week does not use it."
         }
       ],
       "jointAction": "Shoulder adduction and extension in the frontal plane, scapular depression, elbow flexion.",
