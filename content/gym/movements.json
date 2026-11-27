@@ -1231,6 +1231,15 @@
           ]
         },
         {
+          "id": "bb-curl",
+          "name": "BB Curl (fixed bar)",
+          "implement": "barbell",
+          "zone": "benchDb",
+          "station": null,
+          "loadable": true,
+          "note": "Fixed barbells, no plates, 12 to 46 kg straight and EZ (his notes 2026-11-26). First logged 2026-11-27, note #84: 38 kg x 8 x 3. The step between bars is not known."
+        },
+        {
           "id": "cable-curl",
           "name": "Cable Curl",
           "implement": "cable",

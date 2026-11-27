@@ -35,7 +35,7 @@
   ],
   "gym": "Smart Fit Pizarro, Trujillo",
   "since": "2026-11-18",
-  "lastConfirmed": "2026-11-26",
+  "lastConfirmed": "2026-11-27",
   "weightUnit": "kg",
   "confidenceLevels": {
     "logged": "He has recorded working sets on it in gym_set at this gym. Cannot be wrong.",
@@ -125,26 +125,20 @@
           "confidence": "stated",
           "evidence": "HIS WORDS 2026-11-24, at Pizarro (chat): \"there is a hip trust maxhine, yes pull up machine and also lat pull down\".",
           "sharedInOneWindow": false,
-          "adjacentTo": [
-            "cable-row"
-          ],
-          "adjacentConfidence": "carried",
-          "adjacentNote": "Not adjacent to the adjustable column since 2026-11-24: HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\". Pin-loaded stacks are on the machine floor, the column on the free-weight floor.",
+          "adjacentTo": [],
+          "adjacentNote": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Pin-loaded on the machine floor. The lat pulldown and the seated row are NOT side by side in his rows (lat pulldown, chest press, seated row), so the old carried adjacency is removed. They stay in zone \"cable\" for now; moving them to \"machines\" is a separate change.",
           "carriedPartnersAllowed": false,
           "carriedBecause": "HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\"."
         },
         "cable-row": {
           "name": "Seated cable row / low pulley",
-          "confidence": "carried",
+          "confidence": "stated",
           "evidence": "Standard in a Matrix row; not identified in a photo.",
           "sharedInOneWindow": false,
-          "adjacentTo": [
-            "cable-pulldown"
-          ],
-          "adjacentConfidence": "carried",
+          "adjacentTo": [],
           "carriedPartnersAllowed": false,
           "carriedBecause": "HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\".",
-          "adjacentNote": "Not adjacent to the adjustable column since 2026-11-24: HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\". Pin-loaded stacks are on the machine floor, the column on the free-weight floor."
+          "adjacentNote": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Pin-loaded on the machine floor. The lat pulldown and the seated row are NOT side by side in his rows (lat pulldown, chest press, seated row), so the old carried adjacency is removed. They stay in zone \"cable\" for now; moving them to \"machines\" is a separate change."
         },
         "cable-adjustable": {
           "name": "Adjustable-height cable column",
@@ -184,41 +178,50 @@
         "leg-press": {
           "name": "Leg press, plate-loaded",
           "confidence": "stated",
-          "evidence": "Matrix plate-loaded leg machines in the foreground of photo 23248. HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"2 leg press plate loaded\".",
+          "evidence": "Matrix plate-loaded leg machines in the foreground of photo 23248. HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"2 leg press plate loaded\". His pin row 3 starts with a pin-loaded leg press too (parked under unexplored).",
           "sharedInOneWindow": false,
           "count": 2
         },
         "leg-extension": {
           "name": "Leg extension",
           "confidence": "stated",
-          "evidence": "He used it on 2026-11-19 (Lower 1). Standard in a Matrix row; not identified in a photo. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch.",
+          "evidence": "He used it on 2026-11-19 (Lower 1). Standard in a Matrix row; not identified in a photo. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch. HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Row 2, between the seated leg curl and the hip abduction/adduction machine. Answers the open question of 2026-11-24 (which pin machines stand close): his row list.",
           "sharedInOneWindow": false,
           "carriedPartnersAllowed": false,
-          "open": [
-            {
-              "q": "Which pin-loaded machines stand close enough to go back and forth between, for example leg extension and leg curl, or pec deck and lat pulldown?",
-              "asked": "2026-11-24",
-              "due": "2026-12-01",
-              "topic": "equipment"
-            }
+          "carriedBecause": "HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\".",
+          "adjacentTo": [
+            "leg-curl",
+            "hip-abduction",
+            "hip-adductor"
           ],
-          "carriedBecause": "HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\"."
+          "adjacentConfidence": "stated",
+          "adjacentNote": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Consecutive in his row list."
         },
         "leg-curl": {
           "name": "Leg curl",
           "confidence": "stated",
-          "evidence": "He used it on 2026-11-19 (Lower 1). Standard in a Matrix row; not identified in a photo. Seated or lying, either works for the card. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch.",
+          "evidence": "He used it on 2026-11-19 (Lower 1). Standard in a Matrix row; not identified in a photo. Seated or lying, either works for the card. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch. HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Seated leg curl, row 2 between the seated row and the leg extension. Row 3 has another seated and a lying leg curl.",
           "sharedInOneWindow": false,
           "carriedPartnersAllowed": false,
-          "carriedBecause": "Named in His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\"."
+          "carriedBecause": "Named in His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\".",
+          "adjacentTo": [
+            "leg-extension"
+          ],
+          "adjacentConfidence": "stated",
+          "adjacentNote": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Consecutive in his row list."
         },
         "hip-abduction": {
           "name": "Hip abduction machine (legs push out)",
           "confidence": "stated",
-          "evidence": "He used it on 2026-11-19. His note #62 the same day: \"Same machine does abd and adductor\".",
+          "evidence": "He used it on 2026-11-19. His note #62 the same day: \"Same machine does abd and adductor\". HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Row 2, after the leg extension.",
           "sharedInOneWindow": false,
           "carriedPartnersAllowed": false,
-          "carriedBecause": "Named in His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\"."
+          "carriedBecause": "Named in His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\".",
+          "adjacentTo": [
+            "leg-extension"
+          ],
+          "adjacentConfidence": "stated",
+          "adjacentNote": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Consecutive in his row list."
         },
         "hip-thrust-machine": {
           "name": "Hip thrust machine, plate-loaded",
@@ -237,16 +240,21 @@
         },
         "shoulder-press": {
           "name": "Shoulder press machine",
-          "confidence": "carried",
-          "evidence": "Standard in a Matrix row; not identified in a photo. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch.",
+          "confidence": "stated",
+          "evidence": "Standard in a Matrix row; not identified in a photo. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch. HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Row 1, between the biceps curl and the assisted pull-up.",
           "sharedInOneWindow": false,
           "carriedPartnersAllowed": false,
-          "carriedBecause": "Fail-closed reading of \"anything thats actual machine\" (pin-loaded, not plate-loaded): His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\". Not yet confirmed for this one station; the open question on the leg extension asks."
+          "carriedBecause": "Fail-closed reading of \"anything thats actual machine\" (pin-loaded, not plate-loaded): His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\". Not yet confirmed for this one station; the open question on the leg extension asks.",
+          "adjacentTo": [
+            "assisted-pullup"
+          ],
+          "adjacentConfidence": "stated",
+          "adjacentNote": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Consecutive in his row list."
         },
         "pec-deck": {
           "name": "Chest fly / rear delt fly machine",
-          "confidence": "carried",
-          "evidence": "Standard in a Matrix row; not identified in a photo. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch.",
+          "confidence": "stated",
+          "evidence": "Standard in a Matrix row; not identified in a photo. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch. HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Pin pec fly, end of row 3 after a seated row. A plate-loaded pec fly is also on the free-weight floor.",
           "sharedInOneWindow": false,
           "carriedPartnersAllowed": false,
           "carriedBecause": "Fail-closed reading of \"anything thats actual machine\" (pin-loaded, not plate-loaded): His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\". Not yet confirmed for this one station; the open question on the leg extension asks."
@@ -254,10 +262,15 @@
         "assisted-pullup": {
           "name": "Assisted pull-up",
           "confidence": "stated",
-          "evidence": "HIS WORDS 2026-11-24, at Pizarro (chat): \"there is a hip trust maxhine, yes pull up machine and also lat pull down\".",
+          "evidence": "HIS WORDS 2026-11-24, at Pizarro (chat): \"there is a hip trust maxhine, yes pull up machine and also lat pull down\". HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Row 1, between the shoulder press and the lat pulldown.",
           "sharedInOneWindow": false,
           "carriedPartnersAllowed": false,
-          "carriedBecause": "HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\". A stack with a pin, so on the machine floor."
+          "carriedBecause": "HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\". A stack with a pin, so on the machine floor.",
+          "adjacentTo": [
+            "shoulder-press"
+          ],
+          "adjacentConfidence": "stated",
+          "adjacentNote": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Consecutive in his row list."
         },
         "assisted-dip": {
           "name": "Assisted dip",
@@ -270,7 +283,7 @@
         "back-extension": {
           "name": "45-degree back extension",
           "confidence": "carried",
-          "evidence": "Usual in a Smart Fit; not identified in a photo. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch.",
+          "evidence": "Usual in a Smart Fit; not identified in a photo. On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch. His pin row 1 has a \"Back extension\" machine; whether a 45-degree bench also exists is not known.",
           "sharedInOneWindow": false,
           "carriedPartnersAllowed": false,
           "carriedBecause": "Fail-closed reading of \"anything thats actual machine\" (pin-loaded, not plate-loaded): His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\". Not yet confirmed for this one station; the open question on the leg extension asks."
@@ -293,10 +306,15 @@
         "hip-adductor": {
           "name": "Hip adduction machine (legs squeeze in)",
           "confidence": "stated",
-          "evidence": "His note #62, 2026-11-19: \"Same machine does abd and adductor\". The adductor is the hip-abduction machine set the other way.",
+          "evidence": "His note #62, 2026-11-19: \"Same machine does abd and adductor\". The adductor is the hip-abduction machine set the other way. HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Row 2, after the leg extension (same machine as the abduction).",
           "sharedInOneWindow": false,
           "carriedPartnersAllowed": false,
-          "carriedBecause": "Named in His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\"."
+          "carriedBecause": "Named in His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\".",
+          "adjacentTo": [
+            "leg-extension"
+          ],
+          "adjacentConfidence": "stated",
+          "adjacentNote": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\". Consecutive in his row list."
         },
         "high-row": {
           "name": "High row, plate-loaded",
@@ -504,5 +522,131 @@
     "note": "Olympic bars on a holder in the Maps photo; plates marked 20 and 10 on the trees. A 20 kg bar and plates of 20, 10, 5, 2.5 and 1.25 are assumed (no 15 or 25 seen). Smallest jump with a pair of the smallest plates: 2.5 kg. If there are no 1.25s, the smallest jump is 5 and this list should lose them."
   },
   "absent": {},
-  "unexplored": {}
+  "unexplored": {
+    "$comment": "Machines he named on 2026-11-27 that the week does not use. Not stations yet, so no gate asks a movement to reach them. Promote one into zones when the week needs it.",
+    "abs-machine": {
+      "name": "Abs machine",
+      "floor": "pin",
+      "row": 1
+    },
+    "back-extension-machine": {
+      "name": "Back extension machine",
+      "floor": "pin",
+      "row": 1
+    },
+    "triceps-press-machine": {
+      "name": "Triceps press machine",
+      "floor": "pin",
+      "row": 1
+    },
+    "biceps-curl-machine": {
+      "name": "Biceps curl machine",
+      "floor": "pin",
+      "row": 1
+    },
+    "chest-press-pin": {
+      "name": "Chest press, pin-loaded",
+      "floor": "pin",
+      "row": 2
+    },
+    "leg-press-pin": {
+      "name": "Leg press, pin-loaded",
+      "floor": "pin",
+      "row": 3
+    },
+    "glute-kickback-machine": {
+      "name": "Glute kickback machine",
+      "floor": "pin",
+      "row": 3
+    },
+    "lying-leg-curl": {
+      "name": "Lying leg curl",
+      "floor": "pin",
+      "row": 3
+    },
+    "pec-fly-plate": {
+      "name": "Pec fly, plate-loaded",
+      "floor": "free-weight"
+    },
+    "landmine-row": {
+      "name": "Landmine row",
+      "floor": "free-weight"
+    },
+    "standing-leg-curl": {
+      "name": "Standing leg curl, plate-loaded",
+      "floor": "free-weight"
+    },
+    "seated-calf-raise": {
+      "name": "Seated calf raise, plate-loaded",
+      "floor": "free-weight",
+      "note": "Calf raises are out of the week (his ruling 2026-09-06)."
+    },
+    "booty-builder-hip-thrust": {
+      "name": "Booty Builder hip thrust, pin-loaded",
+      "floor": "free-weight"
+    },
+    "booty-builder-kickback": {
+      "name": "Booty Builder kickback, pin-loaded",
+      "floor": "free-weight"
+    },
+    "booty-builder-abduction": {
+      "name": "Booty Builder standing abduction, pin-loaded",
+      "floor": "free-weight"
+    }
+  },
+  "layout": {
+    "$comment": [
+      "His own list of the floor, 2026-11-27, kept as he wrote it (spelling fixed). Each row is machines in the order they stand.",
+      "adjacentTo in the zones is declared ONLY between consecutive machines inside one row, and only where both are stations the week can use.",
+      "A name repeated across rows (lat pulldown, seated row, seated leg curl) may be a second unit or a row end: no adjacency is drawn across rows."
+    ],
+    "pinFloor": {
+      "note": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is machine are all pin loaded in prder so you know how close they are, here you cant bring db\"",
+      "rows": [
+        [
+          "Abs machine",
+          "Back extension",
+          "Triceps press",
+          "Biceps curl",
+          "Shoulder press",
+          "Assisted pull-up",
+          "Lat pulldown"
+        ],
+        [
+          "Lat pulldown",
+          "Chest press",
+          "Seated row",
+          "Seated leg curl",
+          "Leg extension",
+          "Hip abduction / adduction"
+        ],
+        [
+          "Leg press",
+          "Glute kickback",
+          "Lying leg curl",
+          "Seated leg curl",
+          "Seated row",
+          "Pec fly"
+        ]
+      ]
+    },
+    "freeWeightFloor": {
+      "note": "HIS LAYOUT 2026-11-27, at Pizarro (chat): \"This is free weights plate loadef excep the bootyy byolder stuff but is in same\". Dumbbells allowed by the plate-loaded machines (note #61). The Booty Builder machines are pin-loaded on this floor; whether dumbbells are allowed beside them is NOT settled, so they stay closed to carried partners.",
+      "plateLoaded": [
+        "High row",
+        "Incline supported row",
+        "Pec fly",
+        "Chest press",
+        "Landmine row",
+        "Standing leg curl",
+        "Seated calf raise",
+        "Hip thrust"
+      ],
+      "bootyBuilderPin": [
+        "Hip thrust",
+        "Kickback",
+        "Standing abduction"
+      ]
+    }
+  }
 }
