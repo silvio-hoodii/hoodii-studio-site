@@ -35,7 +35,7 @@
   ],
   "gym": "Smart Fit Pizarro, Trujillo",
   "since": "2026-11-18",
-  "lastConfirmed": "2026-11-24",
+  "lastConfirmed": "2026-11-26",
   "weightUnit": "kg",
   "confidenceLevels": {
     "logged": "He has recorded working sets on it in gym_set at this gym. Cannot be wrong.",
@@ -57,7 +57,7 @@
           "name": "Squat rack",
           "count": 1,
           "confidence": "stated",
-          "evidence": "He said on 2026-11-18, after his first visit: \"theres only one proper squat rack\". Free at 6:30.",
+          "evidence": "He said on 2026-11-18, after his first visit: \"theres only one proper squat rack\". Free at 6:30. HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"1 squat rack adjustable height so squats o Deadlift etc bb stuff\".",
           "sharedInOneWindow": true,
           "sharedBecause": "His pairing rule, case (a), is 'same equipment': two barbell lifts in one rack.",
           "adjacentTo": [
@@ -76,7 +76,14 @@
           "adjacentBecause": "HIS WORDS, 2026-09-01, Calgary: 'if im doing bb rows I rather do hanging knee raises than deadbugs'. Kept for Pizarro because the bar, where there is one, is on the rack he is already in. If there is no bar the swap list on the leg raise holds floor and standing options.",
           "usableWhileRackLoaded": false,
           "usableNote": "His words 2026-11-19 (Pizarro), same as his 2026-09-03 Calgary ruling: the loaded bar in the rack blocks the bar above it. So nothing hangs from it in a rack lift's rest.",
-          "otherHangSpots": "HIS WORDS 2026-11-24, at Pizarro (chat): \"tyer3s a stretch area to hang and also cable zone has hanging part\". The cable zone one is modelled as `cable-hang`; the stretch area one is not used by the week."
+          "otherHangSpots": "HIS WORDS 2026-11-24, at Pizarro (chat): \"tyer3s a stretch area to hang and also cable zone has hanging part\". The cable zone one is modelled as `cable-hang`; the stretch area one is not used by the week. HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"Syretchin area with bars at top\"."
+        },
+        "dip-pullup-station": {
+          "name": "Dip and pull-up station (not assisted)",
+          "count": 1,
+          "confidence": "stated",
+          "evidence": "HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"Dip and pull up staion, not asisted just handles fpr leg eaise etc\". Where it stands relative to the rack is not known, so it is adjacent to nothing and the week does not use it yet.",
+          "sharedInOneWindow": false
         }
       }
     },
@@ -97,10 +104,11 @@
         },
         "box": {
           "name": "Plyo box",
-          "confidence": "photo",
-          "evidence": "A box marked 20 inches on the free-weight floor (Google Maps photo).",
+          "confidence": "stated",
+          "evidence": "A box marked 20 inches on the free-weight floor (Google Maps photo). HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"1 plyo box\".",
           "sharedInOneWindow": true,
-          "sharedNote": "Nothing to change between exercises."
+          "sharedNote": "Nothing to change between exercises.",
+          "count": 1
         }
       }
     },
@@ -141,7 +149,7 @@
         "cable-adjustable": {
           "name": "Adjustable-height cable column",
           "confidence": "stated",
-          "evidence": "Dual adjustable cable columns on the left of photo 23248. HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\".",
+          "evidence": "Dual adjustable cable columns on the left of photo 23248. HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\". HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"5 cable stations  mpvin cables diff handles has handles at the top to pill up\".",
           "sharedInOneWindow": false,
           "sharedNote": "The height is the point of the column, so two exercises at different heights reconfigure it.",
           "adjacentTo": [
@@ -150,12 +158,13 @@
           "carriedPartnersAllowed": true,
           "carriedBecause": "HIS WORDS 2026-11-24, at Pizarro (chat): \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\". The column stands on the free-weight floor, so dumbbells may be carried to it.",
           "adjacentNote": "HIS WORDS 2026-11-24, at Pizarro (chat): \"tyer3s a stretch area to hang and also cable zone has hanging part\". The hanging part is in the cable zone, beside the column.",
-          "adjacentConfidence": "stated"
+          "adjacentConfidence": "stated",
+          "count": 5
         },
         "cable-hang": {
           "name": "Hanging spot in the cable zone",
           "confidence": "stated",
-          "evidence": "HIS WORDS 2026-11-24, at Pizarro (chat): \"tyer3s a stretch area to hang and also cable zone has hanging part\".",
+          "evidence": "HIS WORDS 2026-11-24, at Pizarro (chat): \"tyer3s a stretch area to hang and also cable zone has hanging part\". HIS NOTES 2026-11-26, at Pizarro, one area of the gym: the cable stations have \"handles at the top to pill up\".",
           "sharedInOneWindow": false,
           "adjacentTo": [
             "cable-adjustable"
@@ -173,10 +182,11 @@
       "note": "Each machine is its own station. Two machines is never a legal superset; two machines done one after the other is a `sequence`.",
       "stations": {
         "leg-press": {
-          "name": "Leg press",
-          "confidence": "photo",
-          "evidence": "Matrix plate-loaded leg machines in the foreground of photo 23248.",
-          "sharedInOneWindow": false
+          "name": "Leg press, plate-loaded",
+          "confidence": "stated",
+          "evidence": "Matrix plate-loaded leg machines in the foreground of photo 23248. HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"2 leg press plate loaded\".",
+          "sharedInOneWindow": false,
+          "count": 2
         },
         "leg-extension": {
           "name": "Leg extension",
@@ -274,10 +284,11 @@
           "carriedBecause": "Fail-closed reading of \"anything thats actual machine\" (pin-loaded, not plate-loaded): His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl I dont lnwo how to clarify, the plate loaded ones are fine beacuse they are all.in the same zone\". Not yet confirmed for this one station; the open question on the leg extension asks."
         },
         "hack-squat": {
-          "name": "Hack squat",
-          "confidence": "carried",
-          "evidence": "On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch: machine 10, \"Linear hack\".",
-          "sharedInOneWindow": false
+          "name": "Hack squat, plate-loaded",
+          "confidence": "stated",
+          "evidence": "On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\", 2023), the same at every branch: machine 10, \"Linear hack\". HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"1 hack squat plate loaded\".",
+          "sharedInOneWindow": false,
+          "count": 1
         },
         "hip-adductor": {
           "name": "Hip adduction machine (legs squeeze in)",
@@ -310,9 +321,10 @@
       "stations": {
         "smith": {
           "name": "Smith machine",
-          "confidence": "carried",
-          "evidence": "Every Smart Fit has Smith machines and the tall frames along the free-weight wall may be them (see the open question on the squat rack). On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\"): machine 60.",
-          "sharedInOneWindow": false
+          "confidence": "stated",
+          "evidence": "HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"2 smith machines\". Every Smart Fit has Smith machines and the tall frames along the free-weight wall may be them (see the open question on the squat rack). On Smart Fit's own numbered machine list (smartfit.com.mx, \"Descubre el área de peso integrado\"): machine 60.",
+          "sharedInOneWindow": false,
+          "count": 2
         },
         "smith-pullup-bar": {
           "name": "Pull-up bar over the Smith section",
@@ -331,7 +343,7 @@
         "preacher": {
           "name": "EZ bar with preacher seat",
           "confidence": "unknown",
-          "evidence": "Not seen.",
+          "evidence": "Preacher seat not seen. Fixed EZ bars exist (see portable.fixed-barbells).",
           "sharedInOneWindow": false
         }
       }
@@ -466,6 +478,17 @@
       "name": "Pure bodyweight, standing",
       "needsFloor": false,
       "confidence": "logged"
+    },
+    "fixed-barbells": {
+      "name": "Fixed barbells, straight and EZ (no plates)",
+      "needsFloor": false,
+      "confidence": "stated",
+      "range": {
+        "min": 12,
+        "max": 46
+      },
+      "evidence": "HIS NOTES 2026-11-26, at Pizarro, one area of the gym: \"Foxed barbell statiom not discs\" and \"Fr 12 to 46 both regilar and ez\".",
+      "ladderNote": "The step between bars is not known, so no ladder is declared and nothing in the week prescribes them yet."
     }
   },
   "barbell": {
