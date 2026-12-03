@@ -257,7 +257,7 @@
 .training .ex { padding: 16px 0; border-top: 1px solid var(--border); }
 .training .ex:first-child { border-top: 0; }
 .training .ex-name { font-size: 16.5px; font-weight: 600; margin: 0 0 3px; }
-.training .ex-meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); margin-bottom: 8px; }
+.training .ex-meta { font-family: var(--font-mono); font-size: 13px; color: var(--muted-foreground); margin-bottom: 8px; }
 /* WHY THE SECOND EXERCISE IS HERE. Sans, not mono: it is a sentence, and the site's type split puts
  * sentences in sans and data in mono. The one before it, `.ex-meta`, is mono 12px, so the change of
  * face is what separates "3x12, 45s rest" from the reason underneath it with no rule or box.
@@ -320,6 +320,8 @@
      losing your place in the workout to a pinch gesture. Three comments elsewhere in this repo
      call this non-negotiable and this file was at 15. */
   font-size: 16px;
+  /* 44px: it measured 43 with this padding (2026-12-03 phone audit), one under the tap floor. */
+  min-height: 44px;
   padding: 9px 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -350,7 +352,8 @@
   align-items: center;
   min-height: 44px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
+  min-width: 44px;
   color: var(--muted-foreground);
   background: none;
   border: 0;
@@ -377,6 +380,9 @@
 }
 .training .timer-bar.off { display: none; }
 .training .timer-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
+/* The next lift and its target, read while resting (2026-12-03 phone audit). Not uppercase 11px like
+   the label: it is the number he loads next. */
+.training .timer-next { font-family: var(--font-mono); font-size: 14px; color: var(--foreground); margin-top: 2px; }
 .training .timer-time { font-family: var(--font-mono); font-size: 30px; font-variant-numeric: tabular-nums; }
 .training .timer-time.go { color: var(--signal); }
 
@@ -807,7 +813,8 @@
   align-items: center;
   min-height: 44px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
+  min-width: 44px;
   color: var(--muted-foreground);
   background: none;
   border: 0;
@@ -953,7 +960,8 @@
   align-items: center;
   min-height: 44px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
+  min-width: 44px;
   color: var(--muted-foreground);
   background: none;
   border: 0;

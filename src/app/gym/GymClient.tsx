@@ -1088,82 +1088,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     return '';
   }
 
-  async function logQuick() {
-    const toNote: string[] = [];
-    /* REFUSED LINES COME BACK TO THE BOX. Card sets go out with `ifEmpty`, so a row another device (or
-       a stale tab) already filled is refused rather than overwritten (409). The line he typed is then
-       the only copy of those numbers, so it is put back in the box under the conflict notice instead of
-       being cleared with the rest. A write that only queued (offline, locked) is still owed and retried:
-       its line is not put back, or it would be logged twice. */
-    const cardWrites: { name: string; parts: string[]; keys: string[]; done: Promise<boolean>[] }[] = [];
-    const claimed = new Set<string>();
-    /* PER-SUBMIT STATE, since the 2026-12-03 adversary review. `sets` and `swaps` are this render's, and
-       nothing re-renders between two lines of one submit: "leg press 60x8x3, leg press 80x6x2" started
-       both lines at set 1 and the second overwrote the first. The next free row per lift, and every
-       card swapped in this submit, are tracked here instead. */
-    const nextIdx = new Map<string, number>();
-    const swappedNow = new Map<string, { slot: Exercise; eff: Exercise }>();
-    for (const ln of quickLines) {
-      if (!ln.ok || !ln.match) { toNote.push(ln.raw); continue; }
-      const id = ln.match.id;
-      let target: { slot: Exercise; eff: Exercise } | null = swappedNow.get(id) ?? null;
-      for (const b of blocks) for (const e of b.exercises) {
-        if (!target && e.log && effOf(e).id === id) target = { slot: e, eff: effOf(e) };
-      }
-      if (!target) {
-        for (const b of blocks) for (const e of b.exercises) {
-          if (target || !e.log || swaps[e.id] || claimed.has(e.id)) continue;
-          const alt = (e.alts ?? []).find((a) => a.id === id);
-          if (!alt || (sets[e.id] ?? []).some(performed) || effIdsNow.has(alt.id) || fillIdsNow.has(alt.id)) continue;
-          swapExercise(e.id, alt);
-          claimed.add(e.id);
-          target = { slot: e, eff: effectiveExercise(e, alt) };
-          swappedNow.set(alt.id, target);
-        }
-      }
-      if (target) {
-        const arr = sets[target.eff.id] ?? [];
-        let idx = nextIdx.get(target.eff.id) ?? 0;
-        const cw = { name: ln.match.name.replace(/[^a-zA-Z\s-]/g, ' ').replace(/\s+/g, ' ').trim(), parts: [] as string[], keys: [] as string[], done: [] as Promise<boolean>[] };
-        for (const s of ln.sets) {
-          while (performed(arr[idx])) idx++;
-          const entry: SetEntry = { weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps), done: true };
-          updateSet(target.eff.id, idx, entry);
-          const w = autosave(target.slot.id, target.eff, idx, entry, undefined, true);
-          if (w) { cw.parts.push(s.weight != null ? `${s.weight}x${s.reps ?? ''}` : `${s.reps ?? ''}x1`); cw.keys.push(`set:${date}:${target.eff.id}:${idx}`); cw.done.push(w); }
-          idx++;
-        }
-        cardWrites.push(cw);
-        nextIdx.set(target.eff.id, idx);
-        continue;
-      }
-      ln.sets.forEach((s, i) => {
-        void write(`extra:${date}:${id}:${Date.now()}:${i}`, '/gym/api/set', {
-          date, day: activeDay, dayTitle: day.title,
-          exerciseId: id, exerciseName: ln.match!.name, offPlan: true,
-          weight: s.weight, reps: s.reps,
-        });
-      });
-      setExtraLog((prev) => [...prev, ...ln.sets.map((s) => ({
-        id, name: ln.match!.name, weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps),
-      }))]);
-    }
-    if (toNote.length) {
-      void write(`note:${date}:${Date.now()}:${noteSeq.current++}`, '/gym/api/note', {
-        date, day: activeDay, dayTitle: day.title, body: toNote.join('\n'),
-      });
-    }
-    setQuick('');
-    const back: string[] = [];
-    for (const cw of cardWrites) {
-      const res = await Promise.all(cw.done);
-      /* Only the refused sets: the ones that landed are logged, and putting them back would log them twice. */
-      const refused = cw.parts.filter((_, i) => !res[i] && !pendingRef.current.has(cw.keys[i]!));
-      if (refused.length) back.push(`${cw.name} ${refused.join(' ')}`);
-    }
-    if (back.length) setQuick((cur) => [...back, cur].filter((s) => s.trim()).join('\n'));
-  }
-
   /** Sends the note, and clears the box only if it actually landed. A queued note stays on screen
    *  AND in the retry queue, so the flush after unlocking can double-post it; that is the trade
    *  taken deliberately, because a duplicate note is a nuisance and a lost one is not recoverable. */
@@ -1223,6 +1147,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     const entry = cur.done
       ? { ...cur, done: false }
       : { ...commitGhosts(eff.id, idx, cur, plan[eff.id]?.suggestion, !eff.bodyweight), done: true };
+    /* NO WEIGHT, NO TICK. After a swap to a lift with no history there is no ghost, and the tick wrote
+       a set with no weight: a row progression can never build on (2026-12-03 phone audit, the Hack
+       Squat). The tap puts him in the weight box instead. */
+    if (entry.done && !eff.bodyweight && entry.weight === '') {
+      document.querySelector<HTMLInputElement>(`[data-weight-for="${eff.id}:${idx}"]`)?.focus();
+      return;
+    }
     updateSet(eff.id, idx, entry);
     autosave(slotId, eff, idx, entry);
     if (entry.done) startTimer(eff.name, restSeconds(eff.rest));
@@ -1265,6 +1196,127 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    *  are alternatives on two blocks, and offering one on the second card while the first was already
    *  doing it put two cards on one (date, exercise, set) key, each writing the other's rows. */
   const effIdsNow = new Set(blocks.flatMap((b) => b.exercises.map((e) => effOf(e).id)));
+
+  /* WHERE EACH QUICK-LOG LINE WILL GO, worked out once and used twice: the preview prints it and
+     `logQuick` executes it, so what he reads before tapping is what gets written. The 2026-12-03 phone
+     audit found the preview silent on this: "lat pulldown 50x10x3" swapped the Assisted Pull-Up card on
+     Upper 2 and "Same again" swapped Back Squat to the goblet squat, and nothing on screen said so.
+
+     PER-SUBMIT STATE, since the 2026-12-03 adversary review. `sets` and `swaps` are this render's, and
+     nothing re-renders between two lines of one submit: "leg press 60x8x3, leg press 80x6x2" started
+     both lines at set 1 and the second overwrote the first. Every card swapped by an earlier line is
+     tracked here instead. */
+  type QuickDest =
+    | { kind: 'note' }
+    | { kind: 'card'; slot: Exercise; eff: Exercise; alt: Alt | null }
+    | { kind: 'extra' };
+  const quickPlan: QuickDest[] = (() => {
+    const claimed = new Set<string>();
+    const swappedNow = new Map<string, { slot: Exercise; eff: Exercise }>();
+    return quickLines.map((ln): QuickDest => {
+      if (!ln.ok || !ln.match) return { kind: 'note' };
+      const id = ln.match.id;
+      const done = swappedNow.get(id);
+      if (done) return { kind: 'card', ...done, alt: null };
+      for (const b of blocks) for (const e of b.exercises) {
+        if (e.log && effOf(e).id === id) return { kind: 'card', slot: e, eff: effOf(e), alt: null };
+      }
+      for (const b of blocks) for (const e of b.exercises) {
+        if (!e.log || swaps[e.id] || claimed.has(e.id)) continue;
+        const alt = (e.alts ?? []).find((a) => a.id === id);
+        if (!alt || (sets[e.id] ?? []).some(performed) || effIdsNow.has(alt.id) || fillIdsNow.has(alt.id)) continue;
+        claimed.add(e.id);
+        const eff = effectiveExercise(e, alt);
+        swappedNow.set(alt.id, { slot: e, eff });
+        return { kind: 'card', slot: e, eff, alt };
+      }
+      return { kind: 'extra' };
+    });
+  })();
+
+  /** The preview's few words on where a line lands. */
+  function quickWhere(i: number, adding: number): string {
+    const d = quickPlan[i];
+    if (!d || d.kind === 'note') return '';
+    if (d.kind === 'extra') return ' · extra lift';
+    if (d.alt) return ` · in place of ${d.slot.name}`;
+    return overCard(d.eff.id, adding);
+  }
+
+  /* "Logged 6 sets" beside the button for a few seconds, because the sets may land a card or five
+     screens away and the box clearing is the only other sign anything happened. */
+  const [quickDone, setQuickDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!quickDone) return;
+    const t = setTimeout(() => setQuickDone(null), 4000);
+    return () => clearTimeout(t);
+  }, [quickDone]);
+
+  async function logQuick() {
+    const toNote: string[] = [];
+    /* REFUSED LINES COME BACK TO THE BOX. Card sets go out with `ifEmpty`, so a row another device (or
+       a stale tab) already filled is refused rather than overwritten (409). The line he typed is then
+       the only copy of those numbers, so it is put back in the box under the conflict notice instead of
+       being cleared with the rest. A write that only queued (offline, locked) is still owed and retried:
+       its line is not put back, or it would be logged twice. */
+    const cardWrites: { name: string; parts: string[]; keys: string[]; done: Promise<boolean>[] }[] = [];
+    const nextIdx = new Map<string, number>();
+    let logged = 0;
+    quickLines.forEach((ln, li) => {
+      const dest = quickPlan[li];
+      if (!dest || dest.kind === 'note' || !ln.match) { toNote.push(ln.raw); return; }
+      const id = ln.match.id;
+      logged += ln.sets.length;
+      if (dest.kind === 'card') {
+        if (dest.alt) swapExercise(dest.slot.id, dest.alt);
+        const target = { slot: dest.slot, eff: dest.eff };
+        const arr = sets[target.eff.id] ?? [];
+        let idx = nextIdx.get(target.eff.id) ?? 0;
+        const cw = { name: ln.match.name.replace(/[^a-zA-Z\s-]/g, ' ').replace(/\s+/g, ' ').trim(), parts: [] as string[], keys: [] as string[], done: [] as Promise<boolean>[] };
+        for (const s of ln.sets) {
+          while (performed(arr[idx])) idx++;
+          const entry: SetEntry = { weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps), done: true };
+          updateSet(target.eff.id, idx, entry);
+          const w = autosave(target.slot.id, target.eff, idx, entry, undefined, true);
+          if (w) { cw.parts.push(s.weight != null ? `${s.weight}x${s.reps ?? ''}` : `${s.reps ?? ''}x1`); cw.keys.push(`set:${date}:${target.eff.id}:${idx}`); cw.done.push(w); }
+          idx++;
+        }
+        cardWrites.push(cw);
+        nextIdx.set(target.eff.id, idx);
+        return;
+      }
+      ln.sets.forEach((s, i) => {
+        void write(`extra:${date}:${id}:${Date.now()}:${i}`, '/gym/api/set', {
+          date, day: activeDay, dayTitle: day.title,
+          exerciseId: id, exerciseName: ln.match!.name, offPlan: true,
+          weight: s.weight, reps: s.reps,
+        });
+      });
+      setExtraLog((prev) => [...prev, ...ln.sets.map((s) => ({
+        id, name: ln.match!.name, weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps),
+      }))]);
+    });
+    if (toNote.length) {
+      void write(`note:${date}:${Date.now()}:${noteSeq.current++}`, '/gym/api/note', {
+        date, day: activeDay, dayTitle: day.title, body: toNote.join('\n'),
+      });
+    }
+    setQuick('');
+    setQuickDone(`Logged ${logged} set${logged === 1 ? '' : 's'}${toNote.length ? `, ${toNote.length} to notes` : ''}`);
+    const back: string[] = [];
+    for (const cw of cardWrites) {
+      const res = await Promise.all(cw.done);
+      /* Only the refused sets: the ones that landed are logged, and putting them back would log them twice. */
+      const refused = cw.parts.filter((_, i) => !res[i] && !pendingRef.current.has(cw.keys[i]!));
+      if (refused.length) back.push(`${cw.name} ${refused.join(' ')}`);
+    }
+    if (back.length) {
+      setQuickDone(null);
+      setQuick((cur) => [...back, cur].filter((s) => s.trim()).join('\n'));
+    }
+  }
+
+
 
   /* THE ONE HINT, on the first lift that has a suggestion and no set done yet. Once per page, not
      per card: it teaches the tick, and ten copies of it would be the wall of text note #12 asked to
@@ -1584,7 +1636,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           <div className="extra-list">
             {quickLines.map((ln, i) => (
               <div className="extra-item" key={i}>
-                {ln.ok && ln.match ? `${ln.match.name}: ${describeSets(ln.sets, U)}${overCard(ln.match.id, ln.sets.length)}` : `Note: ${ln.raw}`}
+                {ln.ok && ln.match ? `${ln.match.name}: ${describeSets(ln.sets, U)}${quickWhere(i, ln.sets.length)}` : `Note: ${ln.raw}`}
               </div>
             ))}
           </div>
@@ -1593,7 +1645,24 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           <button className="btn" onClick={logQuick} disabled={!quickLines.length || sessionRead !== 'ready'}>
             Log it
           </button>
+          {quickDone && <span className="quiet" role="status">{quickDone}</span>}
         </div>
+        {/* WHAT HE ADDED OFF THE CARD TODAY, here and not only in the list at the foot of the page, about
+            5,000px down on a phone (2026-12-03 phone audit). One line: each lift, its sets. */}
+        {extraLog.length > 0 && (
+          <div className="lasttime">
+            <span className="lasttime-k">Extra today</span>{' '}
+            {[...new Set(extraLog.map((x) => x.id))].map((id, i) => {
+              const rows = extraLog.filter((x) => x.id === id);
+              return (
+                <span key={id} className="tnum">
+                  {i > 0 && ' · '}
+                  {rows[0]!.name} {rows.map((r) => (r.weight ? `${r.weight}×${r.reps}` : r.reps)).join(' ')}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* THREE PARAGRAPHS WERE HERE AND THEY ARE NOT COMING BACK. Removed 2026-08-27 on his ruling,
@@ -1781,6 +1850,34 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
               <div className="ex" key={ex.id} data-slot={ex.id} data-eff={eff.id}>
                 <div className="ex-name">{eff.name}</div>
                 <div className="ex-meta">{eff.sets}×{eff.reps} · {eff.rest} rest</div>
+                {ex.alts && ex.alts.some((a) => !effIdsNow.has(a.id) && !fillIdsNow.has(a.id)) && (
+                  <div className="ex-swap">
+                    {/* UNDER THE NAME, ABOVE THE SETS, since 2026-12-03: at the foot of the card the row
+                        sat 503 to 540px below the name, two or three scrolls per swap (phone audit).
+                        THE ALTERNATIVES ARE VISIBLE, since 2026-09-06, as a row of names under the
+                        sets. They sat behind "Not available? Pick alternative" and he read the one
+                        variation on the card as a rule: "we are constraining ourselves within one
+                        variation of the exercise... I don't know if that's by design." It was not.
+                        There is no research reason to fix one variation; the data model has one slot
+                        and the rest were one tap out of sight. Names only, on one wrapping line, so
+                        the ten cards do not grow a paragraph each (his note #12). Tapping one swaps
+                        it in; the cue for the new lift then shows under "How to do it" as before.
+
+                        AN ALT THAT IS CURRENTLY FILLING A REST, OR ALREADY ON ANOTHER CARD, IS NOT
+                        OFFERED. Swapping to it would put two cards on one (date, exercise_id, set_idx)
+                        key space. `effIdsNow` includes this card's own exercise. The other direction
+                        is filtered in the fill list; the server refuses what slips through both. */}
+                    <div className="alt-chips">
+                      <span className="alt-chips-k">or</span>
+                      {ex.alts.filter((a) => !effIdsNow.has(a.id) && !fillIdsNow.has(a.id)).map((a) => (
+                        <button className="alt-chip" key={a.id} onClick={() => swapExercise(ex.id, a)} title={a.cue}>
+                          {a.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* WHY THIS SECOND EXERCISE IS HERE, on its row, no tap. His ruling, 2026-08-27.
                   *
                   * Five notes ask it (#6 #8 #9 #13 #17) and every exercise they name is a partner
@@ -1893,6 +1990,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                             type="number" inputMode="decimal"
                             placeholder={eff.bodyweight ? 'BW' : gw ? `${gw} ${U}` : U}
                             className={gw ? 'ghost' : undefined} data-ghost={gw || undefined}
+                            data-weight-for={`${eff.id}:${i}`}
                             value={entry.weight}
                             disabled={!!eff.bodyweight || sessionRead === 'loading'}
                             onChange={(e) => updateSet(eff.id, i, { weight: e.target.value })}
@@ -1931,32 +2029,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                     >
                       + one more set
                     </button>
-                  </div>
-                )}
-
-                {ex.alts && ex.alts.some((a) => !effIdsNow.has(a.id) && !fillIdsNow.has(a.id)) && (
-                  <div className="ex-swap">
-                    {/* THE ALTERNATIVES ARE VISIBLE, since 2026-09-06, as a row of names under the
-                        sets. They sat behind "Not available? Pick alternative" and he read the one
-                        variation on the card as a rule: "we are constraining ourselves within one
-                        variation of the exercise... I don't know if that's by design." It was not.
-                        There is no research reason to fix one variation; the data model has one slot
-                        and the rest were one tap out of sight. Names only, on one wrapping line, so
-                        the ten cards do not grow a paragraph each (his note #12). Tapping one swaps
-                        it in; the cue for the new lift then shows under "How to do it" as before.
-
-                        AN ALT THAT IS CURRENTLY FILLING A REST, OR ALREADY ON ANOTHER CARD, IS NOT
-                        OFFERED. Swapping to it would put two cards on one (date, exercise_id, set_idx)
-                        key space. `effIdsNow` includes this card's own exercise. The other direction
-                        is filtered in the fill list; the server refuses what slips through both. */}
-                    <div className="alt-chips">
-                      <span className="alt-chips-k">or</span>
-                      {ex.alts.filter((a) => !effIdsNow.has(a.id) && !fillIdsNow.has(a.id)).map((a) => (
-                        <button className="alt-chip" key={a.id} onClick={() => swapExercise(ex.id, a)} title={a.cue}>
-                          {a.name}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 )}
 
@@ -2329,6 +2401,37 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           <div className={`timer-time${remaining === 0 ? ' go' : ''}`}>
             {remaining === 0 ? 'GO' : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}
           </div>
+          {/* WHAT TO LOAD NEXT, in the bar he is already looking at while he rests. The next card's
+              weight sat 665 to 896px down the page, two scrolls after every set (2026-12-03 phone
+              audit). The first card on the day with a set still to do, and its target. */}
+          {timer && (() => {
+            /* Order: the partner in the same block (a pair alternates; a `sequence` block finishes the
+               first lift before the second), then the lift he just did, then the cards after it, then
+               any left above. */
+            const flat = blocks.flatMap((b, bi) => b.exercises.map((e, ei) => ({ b, bi, e, ei })));
+            const at = flat.findIndex((x) => effOf(x.e).name === timer.label);
+            const cur = flat[at];
+            const order = cur
+              ? [
+                  ...(cur.b.pairing === 'sequence' ? [cur] : []),
+                  ...flat.filter((x) => x.bi === cur.bi && x.ei > cur.ei),
+                  ...flat.filter((x) => x.bi === cur.bi && x.ei < cur.ei),
+                  cur,
+                  ...flat.filter((x) => x.bi > cur.bi),
+                  ...flat.filter((x) => x.bi < cur.bi),
+                ]
+              : flat;
+            for (const { e } of order) {
+              if (e.log === false) continue;
+              const eff = effOf(e);
+              if ((sets[eff.id] ?? []).filter(performed).length >= e.sets) continue;
+              const sg = plan[eff.id]?.suggestion;
+              const w = sg?.weight != null ? `${sg.weight} ${U}` : '';
+              const r = sg?.reps != null ? `${w ? ' × ' : ''}${sg.reps}` : '';
+              return <div className="timer-next tnum">Next: {eff.name}{w || r ? ` ${w}${r}` : ''}</div>;
+            }
+            return null;
+          })()}
         </div>
         <button onClick={dismissTimer}>Skip</button>
       </div>

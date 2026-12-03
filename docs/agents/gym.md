@@ -38,6 +38,12 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   to the note. "X instead of Y" logs X. Two lifts typed with no joining word are split. Sets after a
   comma carry on the lift before them. The test builds its index with `buildQuickIndex`, the same call
   the page makes; never give it its own.
+- **The preview says where each line lands** (`quickPlan` in GymClient: on its card, "in place of
+  <card>", "extra lift", or "Note:"), and `logQuick` executes that same plan, so the two cannot
+  disagree. "Logged N sets" shows beside the button; "Extra today" lists the off-card lifts under it.
+- Phone fixes of 2026-12-03 (audit at 390px): the rest bar shows the next lift and its target (the
+  partner in the block first); the swap row sits under the card's name; a tick with no weight on a
+  lift with no history focuses the weight box instead of writing a weightless set; inputs 44px.
 - Card sets from the quick log go out with `ifEmpty`: a row another device already filled is refused
   (409), not overwritten, and the refused sets come back into the box under the conflict notice.
 - Above it, `getLastDayExtras` (db.ts) shows what he swapped or added the last time he trained that day,
