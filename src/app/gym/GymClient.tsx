@@ -1076,10 +1076,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   function logQuick() {
     const toNote: string[] = [];
     const claimed = new Set<string>();
+    /* PER-SUBMIT STATE, since the 2026-12-03 adversary review. `sets` and `swaps` are this render's, and
+       nothing re-renders between two lines of one submit: "leg press 60x8x3, leg press 80x6x2" started
+       both lines at set 1 and the second overwrote the first. The next free row per lift, and every
+       card swapped in this submit, are tracked here instead. */
+    const nextIdx = new Map<string, number>();
+    const swappedNow = new Map<string, { slot: Exercise; eff: Exercise }>();
     for (const ln of quickLines) {
       if (!ln.ok || !ln.match) { toNote.push(ln.raw); continue; }
       const id = ln.match.id;
-      let target: { slot: Exercise; eff: Exercise } | null = null;
+      let target: { slot: Exercise; eff: Exercise } | null = swappedNow.get(id) ?? null;
       for (const b of blocks) for (const e of b.exercises) {
         if (!target && e.log && effOf(e).id === id) target = { slot: e, eff: effOf(e) };
       }
@@ -1091,11 +1097,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           swapExercise(e.id, alt);
           claimed.add(e.id);
           target = { slot: e, eff: effectiveExercise(e, alt) };
+          swappedNow.set(alt.id, target);
         }
       }
       if (target) {
         const arr = sets[target.eff.id] ?? [];
-        let idx = 0;
+        let idx = nextIdx.get(target.eff.id) ?? 0;
         for (const s of ln.sets) {
           while (performed(arr[idx])) idx++;
           const entry: SetEntry = { weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps), done: true };
@@ -1103,6 +1110,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           autosave(target.slot.id, target.eff, idx, entry);
           idx++;
         }
+        nextIdx.set(target.eff.id, idx);
         continue;
       }
       ln.sets.forEach((s, i) => {

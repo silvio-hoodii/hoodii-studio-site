@@ -448,16 +448,16 @@
           "zone": "machines",
           "station": "leg-curl",
           "loadable": true,
-          "note": "The SEATED leg curl beside the leg extension in his row of 2026-11-27. His seated sets: 50 kg x 10 x 3 on 2026-11-27 (note #83). The 110 kg sets of 11-19 and 11-23 were a different machine and moved to lying-leg-curl on 2026-12-03."
+          "note": "The SEATED leg curl beside the leg extension in his row of 2026-11-27. His seated sets: 50 kg x 10 x 3 on 2026-11-27 (note #83). The 110 kg sets of 11-19 and 11-23 were a different machine and moved to seated-leg-curl-2 on 2026-12-03."
         },
         {
-          "id": "lying-leg-curl",
-          "name": "Lying Leg Curl",
+          "id": "seated-leg-curl-2",
+          "name": "Seated Leg Curl (the 110 kg machine)",
           "implement": "machine",
           "zone": "machines",
           "station": null,
           "loadable": true,
-          "note": "History only, not in the week. Holds the 110 kg leg curl sets of 2026-11-19 and 11-23, taken to be the lying machine because the seated one took 50 kg on 11-27; the two stacks are not comparable, so they no longer share one progression."
+          "note": "History only, not in the week. Holds the 110 kg leg curl sets of 2026-11-19 and 11-23, SEATED too (his words 2026-12-03: it was seated), so a second seated leg curl: his rows list one beside the leg extension and one beside the lying curl. The one beside the leg extension took 50 kg on 11-27; the two stacks are not comparable, so they no longer share one progression."
         },
         {
           "id": "stability-ball-ham-curl",

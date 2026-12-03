@@ -21,7 +21,7 @@ for (const d of Object.values(program.days) as { blocks: { exercises: { id: stri
 }
 const prefer = (id: string) => (inWeek.has(id) ? 1 : 0);
 
-type Want = { id: string | null; sets?: [number | null, number | null][] };
+type Want = { id: string | null; sets?: [number | null, number | null][]; ok?: boolean };
 const cases: [string, Want[]][] = [
   ['Did bb row 60x8x3 with goblet db 30x10x3', [
     { id: 'bb-row', sets: [[60, 8], [60, 8], [60, 8]] },
@@ -51,8 +51,16 @@ const cases: [string, Want[]][] = [
   ['rdl 80x8x3', [{ id: 'romanian-deadlift', sets: [[80, 8], [80, 8], [80, 8]] }]],
   ['hip thrust 57x10x3', [{ id: 'machine-hip-thrust', sets: [[57, 10], [57, 10], [57, 10]] }]],
   /* Nothing a lift could be: it must come back unmatched, so the page saves it as a note. */
-  ['Pec fly machines are shit on here', [{ id: null }]],
+  ['Pec fly machines are shit on here', [{ id: 'pec-deck-fly', ok: false }]],
   ['gym os packed so im kind of winging it', [{ id: null }]],
+  /* The 2026-12-03 adversary's inputs: each was written to the log as the wrong thing. */
+  ['hip abduction machine 40x10x3', [{ id: 'machine-hip-abduction', sets: [[40, 10], [40, 10], [40, 10]] }]],
+  ['Hip Abduction Machine 40x10x3', [{ id: 'machine-hip-abduction' }]],
+  ['curl 16x10x3', [{ id: null }]],
+  ['squat 80x5x3', [{ id: null }]],
+  ['overhead press 40x8x3', [{ id: null }]],
+  ['leg press 3x10 60kg', [{ id: 'leg-press', ok: false }]],
+  ['leg press 60kg 3x10', [{ id: 'leg-press', ok: false }]],
 ];
 
 let failed = 0;
@@ -64,6 +72,7 @@ for (const [text, want] of cases) {
     const g = got[i];
     if (!g) return;
     if ((g.match?.id ?? null) !== w.id) problems.push(`line ${i + 1} read as ${g.match?.id ?? 'nothing'}, wanted ${w.id ?? 'nothing'}`);
+    if (w.ok !== undefined && g.ok !== w.ok) problems.push(`line ${i + 1} ok=${g.ok}, wanted ${w.ok}`);
     if (w.sets) {
       const gs = JSON.stringify(g.sets.map((s) => [s.weight, s.reps]));
       if (gs !== JSON.stringify(w.sets)) problems.push(`line ${i + 1} sets ${gs}, wanted ${JSON.stringify(w.sets)}`);

@@ -62,7 +62,7 @@ export const PHRASES: Record<string, string[]> = {
 const FILLER = new Set([
   'did', 'i', 'im', 'the', 'a', 'of', 'per', 'side', 'kg', 'kgs', 'then', 'also', 'instead', 'and',
   'superset', 'super', 'set', 'sets', 'with', 'paired', 'it', 'on', 'my', 'some', 'x', 'woth', 'wiht', 'siperset',
-  'each', 'total', 'weight', 'fixed', 'plates', 'plate', 'machine', 'loaded',
+  'each', 'total', 'weight', 'fixed', 'plates', 'plate', 'loaded',
 ]);
 
 /* Spellings collapsed to one token, on both his text and the catalogue names. */
@@ -116,12 +116,27 @@ function near(a: string, b: string): boolean {
 /* Identity tokens that say nothing alone: a line reading only "db" is not a lift. */
 const WEAK = new Set(['bb', 'db', 'ez', 'bar', 'cable', 'seated', 'standing', 'heavy', 'single', 'arm', 'leg']);
 
-function score(q: string[], c: string[]): { s: number; strong: number } {
+/* A WORD THE CATALOGUE ITSELF USES MATCHES ONLY ITSELF. "abduction" and "adduction" are one edit
+   apart, and until the 2026-12-03 adversary review a line naming the abduction machine was written as
+   the adduction machine. The fuzzy match is for his typos ("tricpe"), never for a real word. */
+const vocabCache = new WeakMap<QuickEntry[], Set<string>>();
+function vocabOf(index: QuickEntry[]): Set<string> {
+  let v = vocabCache.get(index);
+  if (!v) {
+    v = new Set();
+    for (const e of index) for (const n of [e.name, ...(e.phrases ?? []), ...(PHRASES[e.id] ?? [])]) for (const t of tokens(n)) v.add(t);
+    vocabCache.set(index, v);
+  }
+  return v;
+}
+
+function score(q: string[], c: string[], vocab: Set<string>): { s: number; strong: number } {
+  const eq = (w: string, x: string) => w === x || (!vocab.has(w) && near(w, x));
   let hit = 0, strong = 0;
   for (const w of q) {
-    if (c.some((x) => near(w, x))) { hit++; if (!WEAK.has(w)) strong++; }
+    if (c.some((x) => eq(w, x))) { hit++; if (!WEAK.has(w)) strong++; }
   }
-  const missC = c.filter((x) => !q.some((w) => near(w, x))).length;
+  const missC = c.filter((x) => !q.some((w) => eq(w, x))).length;
   const missQ = q.length - hit;
   return { s: hit * 2 - missC * 0.5 - missQ * 0.3, strong };
 }
@@ -131,22 +146,40 @@ export function matchLift(text: string, index: QuickEntry[], prefer: (id: string
   { entry: QuickEntry; s: number } | null {
   const q = tokens(text);
   if (!q.length) return null;
-  let best: { entry: QuickEntry; s: number; rank: number; len: number } | null = null;
+  const vocab = vocabOf(index);
+  /* Each lift's best score over its names. */
+  const byId = new Map<string, { entry: QuickEntry; s: number }>();
   for (const e of index) {
     const names = [e.name, ...(e.phrases ?? []), ...(PHRASES[e.id] ?? [])];
     for (const n of names) {
       const c = tokens(n);
       if (!c.length) continue;
-      const { s, strong } = score(q, c);
+      const { s, strong } = score(q, c, vocab);
       if (strong === 0) continue;
-      const rank = prefer(e.id);
-      if (!best || s > best.s || (s === best.s && (rank > best.rank || (rank === best.rank && c.length < best.len)))) {
-        best = { entry: e, s, rank, len: c.length };
-      }
+      const cur = byId.get(e.id);
+      if (!cur || s > cur.s) byId.set(e.id, { entry: e, s });
     }
   }
+  const ranked = [...byId.values()].sort((a, b) => b.s - a.s);
+  const top = ranked[0];
   /* Half the words he wrote have to be the lift's own, or it is a guess. */
-  return best && best.s >= Math.max(1.5, q.length * 0.6) ? { entry: best.entry, s: best.s } : null;
+  if (!top || top.s < Math.max(1.5, q.length * 0.6)) return null;
+  /* A TIE IS NOT A GUESS TO MAKE. "curl", "squat", "press" each fit several lifts equally, and picking
+     the one on today's card wrote "curl 16x10" onto the leg curl. Two lifts level on score go to the
+     note instead; the card he is standing at only breaks a tie between names of the SAME lift. */
+  const level = ranked.filter((r) => Math.abs(r.s - top.s) < 0.01);
+  if (level.length > 1) {
+    const bestRank = Math.max(...level.map((r) => prefer(r.entry.id)));
+    const atRank = level.filter((r) => prefer(r.entry.id) === bestRank);
+    if (atRank.length > 1 || bestRank === 0) return null;
+    /* On the card beats off it only when exactly one of the tied lifts is on the card AND every word he
+       wrote is in its name: "leg curl" on Lower 1, never "curl". */
+    const only = atRank[0]!;
+    const names = [only.entry.name, ...(only.entry.phrases ?? []), ...(PHRASES[only.entry.id] ?? [])].map((n) => tokens(n));
+    if (!names.some((c) => q.every((w) => c.includes(w)))) return null;
+    return { entry: only.entry, s: only.s };
+  }
+  return { entry: top.entry, s: top.s };
 }
 
 /* NUMBERS. Every way he has written them:
@@ -197,11 +230,17 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
     const name = raw.replace(/\d+(?:\.\d+)?\s*(?:kgs?)?\s*(?:[x×*]\s*\d+\s*)*s?\b/gi, ' ').replace(/\bx\s*\d+\b/gi, ' ');
     const hit = matchLift(name, index, prefer);
     const sets = hit ? readSets(raw, hit.entry.loadable) : [];
+    /* A NUMBER IT DID NOT READ MEANS IT MAY HAVE READ THE OTHERS WRONG. "leg press 3x10 60kg" parsed as
+       3 kg x 10; "60kg 3x10" the same. Any digit left once the sets are taken out sends the line to the
+       note, where a person reads it, rather than writing a guess into the log. */
+    const leftover = raw.toLowerCase().replace(/kgs?/g, ' ').replace(/\s*[x×*]\s*/g, 'x')
+      .replace(/(\d+(?:\.\d+)?)x(\d+)s?(?:x(\d+))?/g, ' ').replace(/(?:^|[a-z\s])x\d+\b/g, ' ');
+    const stray = hit && hit.entry.loadable && /\d/.test(leftover);
     lines.push({
       raw,
       match: hit ? { id: hit.entry.id, name: hit.entry.name } : null,
       sets,
-      ok: !!hit && sets.length > 0,
+      ok: !!hit && sets.length > 0 && !stray,
     });
   }
   return lines;
