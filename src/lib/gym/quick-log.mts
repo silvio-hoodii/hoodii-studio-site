@@ -49,7 +49,8 @@ export const PHRASES: Record<string, string[]> = {
   'db-seated-ohp': ['seated shoulder press', 'seated db shoulder press', 'seated db press'],
   'heavy-goblet-squat': ['goblet', 'goblet squat', 'goblet db'],
   'sumo-goblet-squat': ['sumo squat', 'sumo squat db', 'sumo goblet'],
-  'tricep-pushdown': ['tricep push down', 'push down', 'pushdown'],
+  'tricep-pushdown': ['tricep push down', 'push down', 'pushdown', 'tricep push'],
+  'lat-pulldown': ['pulldown', 'lat pulldown', 'pull down'],
   'hanging-leg-raise': ['hanging knee raise', 'knee raise', 'leg raise'],
   'farmer-carry': ['farmer carry', 'farmers carry', 'farmer walk'],
   'leg-curl': ['seated leg curl', 'leg curl'],
@@ -99,22 +100,26 @@ function near(a: string, b: string): boolean {
   if (a === b) return true;
   if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
   const m = a.length, n = b.length;
+  let prev2: number[] = [];
   let prev = Array.from({ length: n + 1 }, (_, j) => j);
   for (let i = 1; i <= m; i++) {
     const cur = [i];
     for (let j = 1; j <= n; j++) {
       const sub = prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1);
-      /* a swap of two neighbours is one edit: "tricpe" is "tricep" with the last two letters crossed. */
-      const swap = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? prev[j - 2]! + 1 : Infinity;
+      /* a swap of two neighbours is one edit: "tricpe" is "tricep" with the last two letters crossed.
+         TWO ROWS BACK (prev2), the row before both crossed letters. It read `prev` until 2026-12-03, so
+         the swap was never one edit and "tricpe" matched nothing. */
+      const swap = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? prev2[j - 2]! + 1 : Infinity;
       cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, sub, swap);
     }
+    prev2 = prev;
     prev = cur;
   }
   return prev[n]! <= 1;
 }
 
 /* Identity tokens that say nothing alone: a line reading only "db" is not a lift. */
-const WEAK = new Set(['bb', 'db', 'ez', 'bar', 'cable', 'seated', 'standing', 'heavy', 'single', 'arm', 'leg']);
+const WEAK = new Set(['bb', 'db', 'ez', 'bar', 'cable', 'seated', 'standing', 'heavy', 'single', 'arm', 'leg', 'machine']);
 
 /* A WORD THE CATALOGUE ITSELF USES MATCHES ONLY ITSELF. "abduction" and "adduction" are one edit
    apart, and until the 2026-12-03 adversary review a line naming the abduction machine was written as
@@ -164,6 +169,13 @@ export function matchLift(text: string, index: QuickEntry[], prefer: (id: string
   const top = ranked[0];
   /* Half the words he wrote have to be the lift's own, or it is a guess. */
   if (!top || top.s < Math.max(1.5, q.length * 0.6)) return null;
+  /* ONE WORD MUST BE A WHOLE NAME. "press" read as the leg press on Lower 1 and the overhead press on
+     Upper 2, "curl" as the barbell curl, "row" as whichever row the day had (2026-12-03 parser replay).
+     "rdl", "goblet" and "pushdown" are whole names (PHRASES), so his one-word lifts still read. */
+  if (q.length === 1) {
+    const names = [top.entry.name, ...(top.entry.phrases ?? []), ...(PHRASES[top.entry.id] ?? [])].map((n) => tokens(n));
+    if (!names.some((c) => c.length === 1 && (c[0] === q[0] || (!vocab.has(q[0]!) && near(q[0]!, c[0]!))))) return null;
+  }
   /* A TIE IS NOT A GUESS TO MAKE. "curl", "squat", "press" each fit several lifts equally, and picking
      the one on today's card wrote "curl 16x10" onto the leg curl. Two lifts level on score go to the
      note instead; the card he is standing at only breaks a tie between names of the SAME lift. */
@@ -187,63 +199,214 @@ export function matchLift(text: string, index: QuickEntry[], prefer: (id: string
  *   "70kgx10x3"       the same with a unit in it
  *   "36kgx 10 x 3"    spaces anywhere
  *   "140x8 160x6 180x5"  three sets, one each
- *   "32.9 x 9"        one set
- *   "x3" alone        three sets, numbers unknown (not written: nothing to progress from)
- *   bodyweight "10x3" reps x sets */
-function readSets(text: string, loadable: boolean): QuickSet[] {
-  const t = text.toLowerCase().replace(/kgs?/g, ' ').replace(/\s*[x×*]\s*/g, 'x');
+ *   "32.9 x 9 ... x3" one weight-by-reps, three sets
+ *   bodyweight "10x3" ten reps, three sets; "3x10" three sets of ten; "10" one set of ten
+ *
+ * AMBIGUOUS MEANS THE NOTE, never a pick. The parser replay of 2026-12-03 ran his 82 notes and 330
+ * variants through the first version and found it writing sets he never did: "rdl 80x3" as one set of
+ * 3 reps (his note #80 meant three sets), "hanging knee raises 3x10" as 3 reps ten times, "57x10.5x3"
+ * as a phantom 5 kg set, a range "8-10" as a set at 10 kg, a count of 12 quietly cut to 10. Each of
+ * those now sends the line to the note, where it reads exactly as he typed it. */
+
+/* "70kgx10x3" -> "70x10x3", "36kgx 10 x 3" -> "36x10x3", "x 3" -> "x3", "3and" -> "3 and". */
+function norm(text: string): string {
+  return text.toLowerCase()
+    .replace(/(\d)\s*kgs?(?=[x×*\s,;]|$)/g, '$1')
+    /* not after a finished group: in "85x6 x3" the x3 is a count, not a third number of 85x6 */
+    .replace(/(?<!x\d*)(\d)\s*[x×*]\s*(?=\d)/g, '$1x')
+    .replace(/(^|\s)[x×*]\s*(?=\d)/g, '$1x')
+    .replace(/(\d)(?=[a-z]{2,})/g, '$1 ');
+}
+
+/* One weight-by-reps group, with an optional count. Bounded on both sides, so "10.5" or "8-10" can never
+   lend a digit to a group. */
+const GROUP = /(?<![\d.\-/])(\d+(?:\.\d+)?)x(\d+)(?:x(\d+))?(?![\d.x])/g;
+const LONE_X = /(?:^|\s)x(\d+)(?![\d.])/g;
+
+/* Words that make the numbers mean something else, or say it did not happen. */
+const UNSURE = /\b(lbs?|pounds?|per side|a side|each side|per hand|each hand|per arm|each arm|total|sec|secs|seconds|mins?|minutes?)\b|\d\s*(?:s|m)\b|\d\s*-\s*\d|[()\[\]\/<>=?]/;
+/* Count words the number reader does not read: "rdl 80x8 three sets" logged ONE set and called the
+   line read, so the other two were lost without a note (2026-12-03 adversary). */
+const COUNT_WORDS = /\b(one|two|three|four|five|six|seven|eight|nine|ten|twice|again|same|all)\b/;
+const NEGATE = /\b(skip\w*|didn'?t|did not|don'?t|dont|not|no|fail\w*|miss\w*|couldn'?t|couldnt|could not|can'?t|cant|swap\w*|replac\w*|tried|try|plan\w*|target\w*|goal|tomorrow|next|maybe|should|was|stop\w*|bail\w*|hurt\w*|pain|partials?)\b/;
+
+function readSets(t: string, loadable: boolean): { sets: QuickSet[]; sure: boolean } {
+  const groups = [...t.matchAll(GROUP)].map((m) => ({ a: Number(m[1]), b: Number(m[2]), c: m[3] != null ? Number(m[3]) : null }));
+  const rest = t.replace(GROUP, ' ');
+  const lone = [...rest.matchAll(LONE_X)].map((m) => Number(m[1]));
+  const no = { sets: [] as QuickSet[], sure: false };
+  if (lone.length > 1) return no;
   const out: QuickSet[] = [];
-  for (const m of t.matchAll(/(\d+(?:\.\d+)?)x(\d+)s?(?:x(\d+))?/g)) {
-    const a = Number(m[1]), b = Number(m[2]), c = m[3] != null ? Number(m[3]) : null;
-    if (!loadable) {
-      /* Bodyweight: "10x3" is ten reps three times; "10" alone after it is not reached here. */
-      const reps = a, n = c ?? b;
-      for (let i = 0; i < Math.min(n, 10); i++) out.push({ weight: null, reps });
-      continue;
+  if (loadable) {
+    if (!groups.length) return no;
+    if (lone.length && (groups.length !== 1 || groups[0]!.c != null)) return no;
+    /* Two groups and a count on either: "rdl 80x8x3 (was 75x8x3)", "85x8x3 planned, did 80x8x3". One of
+       them is not what he did today. */
+    if (groups.length > 1 && groups.some((g) => g.c != null)) return no;
+    for (const g of groups) {
+      const n = g.c ?? lone[0] ?? 1;
+      if (g.a <= 0 || g.b <= 0 || n < 1 || n > 10) return no;
+      for (let i = 0; i < n; i++) out.push({ weight: g.a, reps: g.b });
     }
-    const n = c ?? 1;
-    for (let i = 0; i < Math.min(n, 10); i++) out.push({ weight: a, reps: b });
+    /* "rdl 80x3": three reps, or three sets of something? "rdl 3x8": 3 kg, or three sets of eight? One
+       group with no count, and either number small enough to be a set count, is not his to guess. */
+    const g0 = groups[0]!;
+    if (groups.length === 1 && g0.c == null && !lone.length && (g0.a <= 5 || g0.b <= 3)) return no;
+    if (/\d/.test(rest.replace(LONE_X, ' '))) return no;
+    return { sets: out, sure: true };
   }
-  /* "32.9 x 9 tricep push down x3": one weight-by-reps and a lone "x3" elsewhere means three sets of it. */
-  if (out.length === 1 && loadable) {
-    const rest = t.replace(/(\d+(?:\.\d+)?)x(\d+)s?(?:x(\d+))?/g, ' ');
-    const lone = rest.match(/(?:^|[a-z\s])x(\d+)\b/);
-    const n = lone ? Number(lone[1]) : 1;
-    for (let i = 1; i < Math.min(n, 10); i++) out.push({ ...out[0]! });
+  /* Bodyweight: no weight, so the two numbers are reps and sets, in whichever order he wrote them. */
+  if (groups.some((g) => g.c != null) || groups.length > 1) return no;
+  if (groups.length === 1) {
+    const { a, b } = groups[0]!;
+    if (lone.length) return no;
+    let reps: number, n: number;
+    if (a > 5 && b <= 6) { reps = a; n = b; }
+    else if (a <= 6 && b > 6) { n = a; reps = b; }
+    else return no;
+    if (/\d/.test(rest) || n < 1 || reps < 1) return no;
+    for (let i = 0; i < n; i++) out.push({ weight: null, reps });
+    return { sets: out, sure: true };
   }
-  if (!out.length && !loadable) {
-    /* "hanging knee raise 10" : one set of ten. */
-    const lone = t.match(/(?:^|\s)(\d+)(?:\s|$|s\b)/);
-    if (lone) out.push({ weight: null, reps: Number(lone[1]) });
-  }
-  return out;
+  /* "hanging knee raise 10", "dead bug 10 each x3". */
+  const nums = [...rest.replace(LONE_X, ' ').matchAll(/(?<![\d.])(\d+)(?![\d.])/g)].map((m) => Number(m[1]));
+  if (nums.length !== 1 || nums[0]! < 1 || /\d/.test(rest.replace(LONE_X, ' ').replace(/(?<![\d.])\d+(?![\d.])/, ' '))) return no;
+  const n = lone[0] ?? 1;
+  if (n < 1 || n > 10) return no;
+  for (let i = 0; i < n; i++) out.push({ weight: null, reps: nums[0]! });
+  return { sets: out, sure: true };
 }
 
 /* Where one lift ends and the next begins in a line he typed. */
 const SPLIT = /\n|;|,|\+|\b(?:super ?set|siperset)?\s*(?:with|woth|wiht|paired with|then|and)\b/i;
+/* Two lifts in one run with no joining word: "rdl 80x8x3 leg curl 40x10x3". A cut before words that are
+   themselves followed by a weight-by-reps. */
+const TWO_LIFTS = /(?<=\d)\s+(?=[a-z][a-z.' -]*\s\d+(?:\.\d+)?x\d)/;
 
 /** His text, read into lines. Every segment comes back, matched or not, so nothing he typed is lost. */
 export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: string) => number): QuickLine[] {
-  const segs = text.split(new RegExp(SPLIT.source, 'gi')).map((s) => (s ?? '').trim()).filter((s) => /[a-z]/i.test(s));
+  const pieces = norm(text).split(new RegExp(SPLIT.source, 'gi'))
+    .map((s) => (s ?? '').trim()).filter(Boolean)
+    .flatMap((s) => s.split(TWO_LIFTS).map((x) => x.trim()).filter(Boolean));
+  /* A piece with no letters belongs to the lift before it: "rdl 80x8, 90x5, 90x6" and "60x8, 3 sets".
+     Only sets or a count are carried over; anything else ("rdl 80x8, 85, 6") makes the whole line a
+     note, because which number is which is a guess. */
+  const segs: { text: string; bad: boolean }[] = [];
+  for (const s of pieces) {
+    const prev = segs[segs.length - 1];
+    if (/[a-wyz]/.test(s.replace(/\bsets?\b/g, ''))) { segs.push({ text: s, bad: false }); continue; }
+    const count = s.match(/^(?:x(\d+)|(\d+)\s*sets?)$/);
+    if (prev && count) {
+      const gs = [...prev.text.matchAll(GROUP)];
+      if (gs.length === 1 && !gs[0]![3]) prev.text = `${prev.text} x${count[1] ?? count[2]}`;
+      else { prev.text = `${prev.text}, ${s}`; prev.bad = true; }
+    } else if (prev && /^(\s*(?<![\d.])\d+(?:\.\d+)?x\d+(?:x\d+)?)+\s*$/.test(s)) prev.text = `${prev.text} ${s}`;
+    else if (prev) { prev.text = `${prev.text}, ${s}`; prev.bad = true; }
+    else segs.push({ text: s, bad: true });
+  }
   const lines: QuickLine[] = [];
-  for (const raw of segs) {
-    const name = raw.replace(/\d+(?:\.\d+)?\s*(?:kgs?)?\s*(?:[x×*]\s*\d+\s*)*s?\b/gi, ' ').replace(/\bx\s*\d+\b/gi, ' ');
-    const hit = matchLift(name, index, prefer);
-    const sets = hit ? readSets(raw, hit.entry.loadable) : [];
-    /* A NUMBER IT DID NOT READ MEANS IT MAY HAVE READ THE OTHERS WRONG. "leg press 3x10 60kg" parsed as
-       3 kg x 10; "60kg 3x10" the same. Any digit left once the sets are taken out sends the line to the
-       note, where a person reads it, rather than writing a guess into the log. */
-    const leftover = raw.toLowerCase().replace(/kgs?/g, ' ').replace(/\s*[x×*]\s*/g, 'x')
-      .replace(/(\d+(?:\.\d+)?)x(\d+)s?(?:x(\d+))?/g, ' ').replace(/(?:^|[a-z\s])x\d+\b/g, ' ');
-    const stray = hit && hit.entry.loadable && /\d/.test(leftover);
+  for (const { text: raw, bad } of segs) {
+    /* "goblet 30x10x3 instead of lateral lunges": what follows "instead of" is the lift he did NOT do. */
+    const did = raw.split(/\b(?:instead of|in place of|rather than)\b/)[0]!.trim();
+    const name = did.replace(GROUP, ' ').replace(LONE_X, ' ').replace(/\d+(?:\.\d+)?/g, ' ');
+    const hit = /[a-z]/.test(name) ? matchLift(name, index, prefer) : null;
+    const read = hit ? readSets(did, hit.entry.loadable) : { sets: [], sure: false };
+    /* A WORD FROM ANOTHER LIFT'S NAME means the line may be about two lifts: "hanging knee raises between
+       overhead db 3x10" has numbers that could be either (his note #33). Words that name no lift
+       ("between", "felt") are fine. */
+    const foreign = !!hit && (() => {
+      const vocab = vocabOf(index);
+      const own = [hit.entry.name, ...(hit.entry.phrases ?? []), ...(PHRASES[hit.entry.id] ?? [])].flatMap((n) => tokens(n));
+      /* ...and a word that names nothing at all: "sl rdl 16x8x3" logged the barbell RDL at 16 kg, because
+         "sl" was ignored. A word the matcher cannot place is a word it may have misread. */
+      return tokens(name).some((w) => !WEAK.has(w) && !own.some((x) => x === w || (!vocab.has(w) && near(w, x))));
+    })();
+    const ok = !!hit && !bad && !foreign && read.sure && read.sets.length > 0 && !UNSURE.test(did) && !NEGATE.test(raw) && !COUNT_WORDS.test(did);
     lines.push({
       raw,
       match: hit ? { id: hit.entry.id, name: hit.entry.name } : null,
-      sets,
-      ok: !!hit && sets.length > 0 && !stray,
+      sets: ok ? read.sets : [],
+      ok,
     });
   }
   return lines;
+}
+
+
+/** THE INDEX THE PAGE READS HIS TEXT AGAINST, built once here so the page and quick-log.test.ts read the
+ *  same names. Until 2026-12-03 the test built its own (no aliases, no programme-only lifts), so a green
+ *  test said nothing about the page: "curl" and "press" passed there and logged a lift on the phone. */
+type Named = { id: string; name: string; bodyweight?: boolean; alts?: { id: string; name: string; bodyweight?: boolean }[] };
+type Days = Record<string, { blocks: { exercises: Named[] }[] }>;
+export function buildQuickIndex(
+  movements: { movements?: Record<string, { variants?: { id: string; name: string; loadable?: boolean; aliases?: string[] }[] }> } | null | undefined,
+  days: Days,
+): QuickEntry[] {
+  const out: QuickEntry[] = [];
+  const seen = new Set<string>();
+  for (const mv of Object.values(movements?.movements ?? {})) {
+    for (const v of mv.variants ?? []) {
+      if (seen.has(v.id)) continue;
+      seen.add(v.id);
+      out.push({ id: v.id, name: v.name, loadable: v.loadable !== false, phrases: (v.aliases ?? []).map((a) => a.replace(/-/g, ' ')) });
+    }
+  }
+  for (const d of Object.values(days)) for (const b of d.blocks) for (const ex of b.exercises) {
+    for (const e of [ex, ...(ex.alts ?? [])]) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      out.push({ id: e.id, name: e.name, loadable: !e.bodyweight });
+    }
+  }
+  return out;
+}
+
+/** How a tie between two lifts is broken: on the day's card (its alternatives included) first, then
+ *  anywhere in the week (alternatives included: the machine abduction is only an alt, and counting
+ *  primaries alone let "hip abduction" read as the cable lift off Lower 2). */
+export function quickPreferFor(days: Days, dayKey: string): (id: string) => number {
+  const ids = (d: { blocks: { exercises: Named[] }[] }) => d.blocks.flatMap((b) => b.exercises.flatMap((e) => [e.id, ...(e.alts ?? []).map((a) => a.id)]));
+  const onCard = new Set(days[dayKey] ? ids(days[dayKey]!) : []);
+  const inWeek = new Set(Object.values(days).flatMap(ids));
+  return (id: string) => (onCard.has(id) ? 2 : inWeek.has(id) ? 1 : 0);
+}
+
+/** WHAT "SAME AGAIN" PUTS IN THE BOX: every set he did, one `WxR` per set (or `WxRxN` when all match),
+ *  and only lines that READ BACK as exactly those sets on that lift. Until the 2026-12-03 adversary review
+ *  it wrote `name top x reps x count`, so "leg press 140x8 160x6 180x5" came back as three sets of 180x5
+ *  and one tap on Log would have put 540 kg of sets he never lifted into the history. A lift whose text
+ *  does not survive the round trip (a name with digits, a set with no weight) is left out of the box
+ *  rather than written as a guess; it still shows on the "instead" line above. */
+export function sameAgainText(
+  lifts: { id: string; name: string; sets: QuickSet[] }[],
+  index: QuickEntry[],
+  prefer?: (id: string) => number,
+): string {
+  const out: string[] = [];
+  for (const l of lifts) {
+    const entry = index.find((e) => e.id === l.id);
+    if (!entry || !l.sets.length) continue;
+    const loadable = entry.loadable;
+    if (l.sets.some((s) => s.reps == null || (loadable ? s.weight == null : s.weight != null))) continue;
+    const same = l.sets.every((s) => s.weight === l.sets[0]!.weight && s.reps === l.sets[0]!.reps);
+    const nums = loadable
+      ? (same ? `${l.sets[0]!.weight}x${l.sets[0]!.reps}x${l.sets.length}` : l.sets.map((s) => `${s.weight}x${s.reps}`).join(' '))
+      : (same ? `${l.sets[0]!.reps}x${l.sets.length}` : l.sets.map((s) => `${s.reps}x1`).join(' '));
+    /* Names as stored, then as catalogued: whichever reads back as this lift with these sets. */
+    const clean = (n: string) => n.replace(/\([^)]*\)/g, ' ').replace(/[^a-zA-Z\s-]/g, ' ').replace(/\b(with|woth|wiht|then|and|paired)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    for (const name of [clean(l.name), clean(entry.name)]) {
+      if (!name) continue;
+      const line = `${name} ${nums}`;
+      const back = parseQuickLog(line, index, prefer);
+      const b = back[0];
+      if (back.length === 1 && b && b.ok && b.match?.id === l.id
+        && JSON.stringify(b.sets.map((s) => [s.weight, s.reps])) === JSON.stringify(l.sets.map((s) => [s.weight, s.reps]))) {
+        out.push(line);
+        break;
+      }
+    }
+  }
+  return out.join('\n');
 }
 
 /** "60 kg x 8, 3 sets" / "140 x 8, 160 x 6, 180 x 5" / "10 reps, 3 sets", for the preview line. */

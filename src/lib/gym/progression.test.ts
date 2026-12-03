@@ -736,6 +736,75 @@ check(
   '182.5 x 8',
 );
 
+/* ---- a heavy day must not send the card back 20 to 30% (2026-12-03 audit) ----------------------- */
+/* HIS REAL RDL, Pizarro, kg. 12-03 in the app: 80x8, 90x5, 90x6. Two sets under 8 sent the engine
+   looking for a weight done for every set in the window, and it found 09-08 (61.2): the card said
+   61.2 x 8, 23% under the 80 x 8 he made that morning. It may not fall below the heaviest weight he
+   made the bottom of the range at in the last session. */
+const RDL_1203 = logged0('2026-12-03', [[80, 8], [90, 5], [90, 6]]);
+const RDL_HIST: LastSession[] = [
+  RDL_1203,
+  logged0('2026-11-23', [[60, 10], [70, 7], [75, 7]]),
+  logged0('2026-09-08', [[61.2, 12], [74.8, 8], [74.8, 8]]),
+];
+check(
+  'RDL 80x8 90x5 90x6: back to the 80 he made for 8, never the 61.2 of September',
+  suggest(RDL_1203, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2.5, today: '2026-12-04', recent: RDL_HIST, history: RDL_HIST })),
+  (s) => s.weight === 80 && s.reps === 8,
+  '80 x 8',
+);
+/* The overshoot side: a session with NO set at the bottom of the range still falls back, but by about
+   10% at most, never to a weight from months ago. His OHP 12-03: 70x5 x3 against 6 to 8. */
+const OHP_1203 = logged0('2026-12-03', [[70, 5], [70, 5], [70, 5]]);
+const OHP_HIST: LastSession[] = [OHP_1203, logged0('2026-11-27', [[50, 5], [50, 5], [50, 5]]), logged0('2026-08-04', [[47.6, 6], [47.6, 6], [47.6, 6]])];
+check(
+  'OHP 70x5 x3, range 6-8: within about 10% of 70, not the 47.6 of August',
+  suggest(OHP_1203, plan({ type: 'weighted', targetReps: 6, rangeWidth: 2, increment: 2.5, today: '2026-12-04', recent: OHP_HIST, history: OHP_HIST })),
+  (s) => s.weight != null && s.weight >= 62.5 && s.weight < 70 && s.reps === 6,
+  '62.5 to 67.5 x 6',
+);
+/* A ramp whose heavier sets miss the bottom by one rep is a climb, not a warm-up: 11-23 RDL 60x10,
+   70x7, 75x7 read as "hit 10 at 60: up to 62.5", 17% under his top set. */
+const RDL_1123 = logged0('2026-11-23', [[60, 10], [70, 7], [75, 7]]);
+check(
+  'RDL 60x10 70x7 75x7: the working weight is 75, one rep short twice',
+  suggest(RDL_1123, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2.5, today: '2026-11-26', recent: [RDL_1123], history: [RDL_1123] })),
+  (s) => s.weight === 75,
+  '75 (hold, build to 8)',
+);
+
+/* THE OVERSHOOT SIDE, from the 2026-12-03 adversary: each of these was asked too heavy by the first
+   version of the three rules above. */
+const older = logged0('2026-11-01', [[70, 8], [70, 8], [70, 8]]);
+const MISS = logged0('2026-12-03', [[100, 3], [100, 2], [100, 2]]);
+check(
+  'a big miss (100x3/2/2, range 8-10) never asks more than his best set supports for 8',
+  suggest(MISS, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2.5, today: '2026-12-04', recent: [MISS, older], history: [MISS, older] })),
+  (s) => s.weight != null && s.weight <= 87.5,
+  '87.5 or less (100 x 3 is a max of about 110; 90 x 8 needs 114)',
+);
+const FAILED_AT = logged0('2026-12-03', [[80, 8], [80, 5], [80, 4]]);
+check(
+  '80x8, 80x5, 80x4: one good set at a weight he then failed is not a floor',
+  suggest(FAILED_AT, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2.5, today: '2026-12-04', recent: [FAILED_AT, older], history: [FAILED_AT, older] })),
+  (s) => s.weight != null && s.weight < 80,
+  'under 80',
+);
+const WARMUP = logged0('2026-12-03', [[20, 15], [40, 5], [60, 5]]);
+check(
+  '20x15, 40x5, 60x5 (range 6-8): a warm-up ramp, never 60 x 6',
+  suggest(WARMUP, plan({ type: 'weighted', targetReps: 6, rangeWidth: 2, increment: 2.5, today: '2026-12-04', recent: [WARMUP], history: [WARMUP] })),
+  (s) => s.weight != null && s.weight < 60,
+  'under 60',
+);
+const SPIKE = logged0('2026-12-03', [[60, 8], [100, 7], [70, 7]]);
+check(
+  '60x8, 100x7, 70x7: one heavy set is not the working weight',
+  suggest(SPIKE, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2.5, today: '2026-12-04', recent: [SPIKE], history: [SPIKE] })),
+  (s) => s.weight != null && s.weight < 100,
+  'under 100',
+);
+
 console.log('-'.repeat(70));
 console.log(`${ran} cases, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -3,76 +3,132 @@
  *   node --experimental-strip-types src/lib/gym/quick-log.test.ts
  *
  * THE CASES ARE HIS OWN NOTES, verbatim, #63 to #87 (2026-11-22 to 12-03): the text the box exists to
- * read. A case that fails means the page would show him a wrong line, or send a set to the note. */
+ * read. A case that fails means the page would show him a wrong line, or send a set to the note.
+ *
+ * SAME INDEX AND SAME TIE RULE AS THE PAGE, since 2026-12-03: `buildQuickIndex` and `quickPreferFor`
+ * are what page.tsx and GymClient call. The first version of this file built its own index, and the
+ * parser replay found "curl" and "press" passing here while logging a lift on the phone. Each case
+ * names the day the page would be on (default Lower 2). */
 import fs from 'node:fs';
-import { parseQuickLog, describeSets, type QuickEntry } from './quick-log.mts';
+import { parseQuickLog, describeSets, sameAgainText, buildQuickIndex, quickPreferFor } from './quick-log.mts';
 
 const root = new URL('../../../content/gym/', import.meta.url);
 const movements = JSON.parse(fs.readFileSync(new URL('movements.json', root), 'utf8'));
 const program = JSON.parse(fs.readFileSync(new URL('program.json', root), 'utf8'));
-
-const index: QuickEntry[] = [];
-for (const mv of Object.values(movements.movements) as { variants?: { id: string; name: string; loadable?: boolean }[] }[]) {
-  for (const v of mv.variants ?? []) index.push({ id: v.id, name: v.name, loadable: v.loadable !== false });
-}
-const inWeek = new Set<string>();
-for (const d of Object.values(program.days) as { blocks: { exercises: { id: string }[] }[] }[]) {
-  for (const b of d.blocks) for (const e of b.exercises) inWeek.add(e.id);
-}
-const prefer = (id: string) => (inWeek.has(id) ? 1 : 0);
+const index = buildQuickIndex(movements, program.days);
+const preferOn = (day: string) => quickPreferFor(program.days, day);
 
 type Want = { id: string | null; sets?: [number | null, number | null][]; ok?: boolean };
-const cases: [string, Want[]][] = [
+const S3 = (w: number | null, r: number): [number | null, number][] => [[w, r], [w, r], [w, r]];
+/* [text, wanted lines, day]. `ok: false` means the line goes to the note: nothing written as a set. */
+const cases: [string, Want[], string?][] = [
   ['Did bb row 60x8x3 with goblet db 30x10x3', [
-    { id: 'bb-row', sets: [[60, 8], [60, 8], [60, 8]] },
-    { id: 'heavy-goblet-squat', sets: [[30, 10], [30, 10], [30, 10]] },
+    { id: 'bb-row', sets: S3(60, 8) },
+    { id: 'heavy-goblet-squat', sets: S3(30, 10) },
   ]],
   ['Did overhead bb shoulder 70kgx5x3 super set woth sumo squat db 36kgx 10 x 3', [
-    { id: 'bb-overhead-press', sets: [[70, 5], [70, 5], [70, 5]] },
-    { id: 'sumo-goblet-squat', sets: [[36, 10], [36, 10], [36, 10]] },
+    { id: 'bb-overhead-press', sets: S3(70, 5) },
+    { id: 'sumo-goblet-squat', sets: S3(36, 10) },
   ]],
   ['Leg press 140x8 160x6 180x5', [{ id: 'leg-press', sets: [[140, 8], [160, 6], [180, 5]] }]],
-  ['Seated shoulder press db 26x8x3', [{ id: 'db-seated-ohp', sets: [[26, 8], [26, 8], [26, 8]] }]],
+  ['Seated shoulder press db 26x8x3', [{ id: 'db-seated-ohp', sets: S3(26, 8) }]],
   ['Leg extension 70kgx10x3\nSeated leg curls 50kgx10x3', [
-    { id: 'leg-extension', sets: [[70, 10], [70, 10], [70, 10]] },
-    { id: 'leg-curl', sets: [[50, 10], [50, 10], [50, 10]] },
+    { id: 'leg-extension', sets: S3(70, 10) },
+    { id: 'leg-curl', sets: S3(50, 10) },
   ]],
-  ['Barbell curls 38kg x8x3', [{ id: 'bb-curl', sets: [[38, 8], [38, 8], [38, 8]] }]],
+  ['Barbell curls 38kg x8x3', [{ id: 'bb-curl', sets: S3(38, 8) }]],
   ['Did standing bb shoulder press 50kgx5x3  with goblet squat 28x9x3', [
-    { id: 'bb-overhead-press', sets: [[50, 5], [50, 5], [50, 5]] },
-    { id: 'heavy-goblet-squat', sets: [[28, 9], [28, 9], [28, 9]] },
+    { id: 'bb-overhead-press', sets: S3(50, 5) },
+    { id: 'heavy-goblet-squat', sets: S3(28, 9) },
   ]],
   ['ez bar overhead 38x6x3 with ez curls 38x8x3', [
-    { id: 'ez-overhead-tricep-extension', sets: [[38, 6], [38, 6], [38, 6]] },
-    { id: 'bb-curl', sets: [[38, 8], [38, 8], [38, 8]] },
+    { id: 'ez-overhead-tricep-extension', sets: S3(38, 6) },
+    { id: 'bb-curl', sets: S3(38, 8) },
   ]],
-  ['32.9 x 9 tricpe push down x3', [{ id: 'tricep-pushdown', sets: [[32.9, 9], [32.9, 9], [32.9, 9]] }]],
-  ['hanging knee raises 10x3', [{ id: 'hanging-leg-raise', sets: [[null, 10], [null, 10], [null, 10]] }]],
-  ['rdl 80x8x3', [{ id: 'romanian-deadlift', sets: [[80, 8], [80, 8], [80, 8]] }]],
-  ['hip thrust 57x10x3', [{ id: 'machine-hip-thrust', sets: [[57, 10], [57, 10], [57, 10]] }]],
+  ['32.9 x 9 tricpe push down x3', [{ id: 'tricep-pushdown', sets: S3(32.9, 9) }]],
+  ['hanging knee raises 10x3', [{ id: 'hanging-leg-raise', sets: S3(null, 10) }]],
+  ['rdl 80x8x3', [{ id: 'romanian-deadlift', sets: S3(80, 8) }]],
+  ['rdl 80x8 90x5 90x6', [{ id: 'romanian-deadlift', sets: [[80, 8], [90, 5], [90, 6]] }]],
+  ['hip thrust 57x10x3', [{ id: 'machine-hip-thrust', sets: S3(57, 10) }]],
   /* Nothing a lift could be: it must come back unmatched, so the page saves it as a note. */
   ['Pec fly machines are shit on here', [{ id: 'pec-deck-fly', ok: false }]],
   ['gym os packed so im kind of winging it', [{ id: null }]],
   /* The 2026-12-03 adversary's inputs: each was written to the log as the wrong thing. */
-  ['hip abduction machine 40x10x3', [{ id: 'machine-hip-abduction', sets: [[40, 10], [40, 10], [40, 10]] }]],
+  ['hip abduction machine 40x10x3', [{ id: 'machine-hip-abduction', sets: S3(40, 10) }]],
   ['Hip Abduction Machine 40x10x3', [{ id: 'machine-hip-abduction' }]],
-  ['curl 16x10x3', [{ id: null }]],
-  ['squat 80x5x3', [{ id: null }]],
+  ['curl 16x10x3', [{ id: null }], 'up1'],
+  ['squat 80x5x3', [{ id: null }], 'lo1'],
   ['overhead press 40x8x3', [{ id: null }]],
-  ['leg press 3x10 60kg', [{ id: 'leg-press', ok: false }]],
-  ['leg press 60kg 3x10', [{ id: 'leg-press', ok: false }]],
+  ['leg press 3x10 60kg', [{ id: 'leg-press', ok: false }], 'lo1'],
+  ['leg press 60kg 3x10', [{ id: 'leg-press', ok: false }], 'lo1'],
+  /* A set count after a comma belongs to the lift before it, only when that lift has one set and no count. */
+  ['bb row 60x8, 3 sets', [{ id: 'bb-row', sets: S3(60, 8) }]],
+  ['bb row 60x8, x3', [{ id: 'bb-row', sets: S3(60, 8) }]],
+  ['leg press 140x8 160x6, 3 sets', [{ id: 'leg-press', ok: false }]],
+  /* Sets after a comma carry on the lift before them. */
+  ['rdl 80x8, 90x5, 90x6', [{ id: 'romanian-deadlift', sets: [[80, 8], [90, 5], [90, 6]] }]],
+  ['pulldown 50x12,50x10', [{ id: 'lat-pulldown', sets: [[50, 12], [50, 10]] }], 'up1'],
+
+  /* THE 2026-12-03 PARSER REPLAY: every line here was LOGGED as something he did not do. */
+  /* Two lifts in one run, no joining word: split, each its own. */
+  ['rdl 80x8x3 leg curl 40x10x3', [{ id: 'romanian-deadlift', sets: S3(80, 8) }, { id: 'leg-curl', sets: S3(40, 10) }]],
+  /* His note #64: "3and" had no word boundary. The pushdown is 32.9 x 9, three sets; the knee raise ten. */
+  ['32.9 x 9 tricpe push x3and 10 hanging knee', [{ id: 'tricep-pushdown', sets: S3(32.9, 9) }, { id: 'hanging-leg-raise', sets: [[null, 10]] }], 'up1'],
+  /* What follows "instead of" is what he did NOT do. */
+  ['did bb row 60x8x3 in place of single arm row', [{ id: 'bb-row', sets: S3(60, 8) }], 'up2'],
+  ['did goblet squat 30x10x3 instead of lateral lunges', [{ id: 'heavy-goblet-squat', sets: S3(30, 10) }], 'lo3'],
+  ['instead of bb row did db row 30x10x3', [{ id: null }], 'up2'],
+  ['swapped bb row for db row 30x10x3', [{ ok: false } as Want], 'up2'],
+  /* Did not happen. */
+  ['hip thrust 57x10x3 skipped', [{ id: 'machine-hip-thrust', ok: false }]],
+  ['didnt do hip thrust 57x10x3', [{ id: 'machine-hip-thrust', ok: false }]],
+  ['rdl 80x8x3 failed', [{ id: 'romanian-deadlift', ok: false }]],
+  /* A lone pair where either number could be a set count (his note #80, "bb rdl 80x3"). */
+  ['bb rdl 80x3', [{ id: 'romanian-deadlift', ok: false }]],
+  ['rdl 3x8', [{ id: 'romanian-deadlift', ok: false }]],
+  ['farmers carry 3x40', [{ id: 'farmer-carry', ok: false }], 'lo1'],
+  /* Bodyweight: sets first or reps first, read by size; a third number is a weight, so a note. */
+  ['hanging leg raise 3x10', [{ id: 'hanging-leg-raise', sets: S3(null, 10) }]],
+  ['Hanging knee raises between overhead db 3x10', [{ ok: false } as Want]],
+  ['glute bridge 57x10x3', [{ ok: false } as Want]],
+  /* Digits that belong to another number. */
+  ['hip thrust 57x10.5x3', [{ id: 'machine-hip-thrust', ok: false }]],
+  ['leg press 100x8-10x3', [{ id: 'leg-press', ok: false }], 'lo1'],
+  /* Units and sides the log cannot hold as typed. */
+  ['rdl 80x8x3 lb', [{ id: 'romanian-deadlift', ok: false }]],
+  ['bb row 25x8x3 per side', [{ id: 'bb-row', ok: false }], 'up2'],
+  ['Did farmer carry x2 x 120 s', [{ ok: false } as Want], 'lo1'],
+  /* Counts and zeros that are typos, not sets. */
+  ['rdl 80x8x12', [{ id: 'romanian-deadlift', ok: false }]],
+  ['rdl 80x0x3', [{ id: 'romanian-deadlift', ok: false }]],
+  ['rdl 80x8 85x6 x3', [{ id: 'romanian-deadlift', ok: false }]],
+  /* Numbers after a comma that are not sets: the whole line is a note, nothing silently dropped. */
+  ['rdl 80x8, 85, 6', [{ id: 'romanian-deadlift', ok: false }]],
+  ['hip thrust 32,5x10x3', [{ ok: false } as Want]],
+  /* The 2026-12-03 adversary: a second group in a comment, a plan, a count word, an unknown word. */
+  ['rdl 80x8x3 (was 75x8x3)', [{ id: 'romanian-deadlift', ok: false }]],
+  ['rdl 85x8x3 planned, did 80x8x3', [{ ok: false } as Want, { ok: false } as Want]],
+  ['rdl 80x8 three sets', [{ id: 'romanian-deadlift', ok: false }]],
+  ['rdl 80x8x3 tried', [{ id: 'romanian-deadlift', ok: false }]],
+  ['rdl 80x8x3?', [{ id: 'romanian-deadlift', ok: false }]],
+  ['sl rdl 16x8x3', [{ ok: false } as Want]],
+  ['db curl 16x10x3 each arm', [{ ok: false } as Want], 'up2'],
+  /* One generic word is not a lift. */
+  ['press 40x8x3', [{ id: null }], 'lo1'],
+  ['row 40x8x3', [{ id: null }], 'up2'],
 ];
 
 let failed = 0;
-for (const [text, want] of cases) {
-  const got = parseQuickLog(text, index, prefer);
+for (const [text, want, day = 'lo2'] of cases) {
+  const got = parseQuickLog(text, index, preferOn(day));
   const problems: string[] = [];
   if (got.length !== want.length) problems.push(`${got.length} lines, wanted ${want.length}`);
   want.forEach((w, i) => {
     const g = got[i];
     if (!g) return;
-    if ((g.match?.id ?? null) !== w.id) problems.push(`line ${i + 1} read as ${g.match?.id ?? 'nothing'}, wanted ${w.id ?? 'nothing'}`);
-    if (w.ok !== undefined && g.ok !== w.ok) problems.push(`line ${i + 1} ok=${g.ok}, wanted ${w.ok}`);
+    if ('id' in w && (g.match?.id ?? null) !== w.id) problems.push(`line ${i + 1} read as ${g.match?.id ?? 'nothing'}, wanted ${w.id ?? 'nothing'}`);
+    const wantOk = w.ok ?? (w.sets ? true : undefined);
+    if (wantOk !== undefined && g.ok !== wantOk) problems.push(`line ${i + 1} ok=${g.ok}, wanted ${wantOk}`);
     if (w.sets) {
       const gs = JSON.stringify(g.sets.map((s) => [s.weight, s.reps]));
       if (gs !== JSON.stringify(w.sets)) problems.push(`line ${i + 1} sets ${gs}, wanted ${JSON.stringify(w.sets)}`);
@@ -80,10 +136,37 @@ for (const [text, want] of cases) {
   });
   if (problems.length) {
     failed++;
-    console.log(`FAIL  ${JSON.stringify(text)}\n      ${problems.join('\n      ')}`);
+    console.log(`FAIL  [${day}] ${JSON.stringify(text)}\n      ${problems.join('\n      ')}`);
   } else {
-    console.log(`ok    ${JSON.stringify(text)} -> ${got.map((g) => `${g.match?.name ?? 'NOTE'} [${describeSets(g.sets, 'kg')}]`).join(' | ')}`);
+    console.log(`ok    [${day}] ${JSON.stringify(text)} -> ${got.map((g) => (g.ok ? `${g.match?.name} [${describeSets(g.sets, 'kg')}]` : 'NOTE')).join(' | ')}`);
   }
 }
-console.log(`${cases.length} cases, ${failed} failed`);
+
+/* "SAME AGAIN" MUST READ BACK AS EXACTLY WHAT HE DID. The 2026-12-03 adversary: it built
+   "Leg Press 180x5x3" from 140x8 160x6 180x5. Each case: the lifts in, the box text out, and the box
+   text parsed again must give the same sets on the same lift. */
+const again: [{ id: string; name: string; sets: [number | null, number | null][] }[], string, string][] = [
+  [[{ id: 'leg-press', name: 'Leg Press', sets: [[140, 8], [160, 6], [180, 5]] }], 'Leg Press 140x8 160x6 180x5', 'lo1'],
+  [[{ id: 'bb-row', name: 'BB Row', sets: S3(60, 8) }], 'BB Row 60x8x3', 'lo2'],
+  [[{ id: 'hanging-leg-raise', name: 'Hanging Leg Raise', sets: S3(null, 10) }], 'Hanging Leg Raise 10x3', 'lo2'],
+  /* Uneven bodyweight sets have no form the box reads back exactly: left out, never approximated. */
+  [[{ id: 'hanging-leg-raise', name: 'Hanging Leg Raise', sets: [[null, 10], [null, 8]] }], '', 'lo2'],
+  /* A loadable lift with a set missing its weight cannot be written without a guess: left out. */
+  [[{ id: 'bb-row', name: 'BB Row', sets: [[60, 8], [null, 8]] }], '', 'lo2'],
+  /* A stored name with punctuation the splitter would cut on. */
+  [[{ id: 'bb-row', name: 'BB Row (overhand, wide)', sets: [[60, 8], [60, 8]] }], 'BB Row 60x8x2', 'lo2'],
+  /* A single set that is ambiguous alone ("rdl 80x3") is written with its count, which is not. */
+  [[{ id: 'romanian-deadlift', name: 'BB Romanian Deadlift', sets: [[80, 3]] }], 'BB Romanian Deadlift 80x3x1', 'lo2'],
+];
+for (const [lifts, want, day] of again) {
+  const text = sameAgainText(lifts.map((l) => ({ ...l, sets: l.sets.map(([weight, reps]) => ({ weight, reps })) })), index, preferOn(day));
+  const back = text ? parseQuickLog(text, index, preferOn(day)) : [];
+  const roundTrip = back.every((b, i) => b.ok && b.match?.id === lifts[i]?.id);
+  if (text !== want || !roundTrip) {
+    failed++;
+    console.log(`FAIL  same again ${JSON.stringify(lifts.map((l) => l.name))} -> ${JSON.stringify(text)}, wanted ${JSON.stringify(want)}`);
+  } else console.log(`ok    same again -> ${JSON.stringify(text)}`);
+}
+
+console.log(`${cases.length + again.length} cases, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -31,8 +31,22 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   an empty card to it and fills it; anything else is an off-plan set; an unreadable line becomes a note.
   He sees every parsed line before it saves. When it misreads one of his phrasings, add the phrase to
   `PHRASES` in that file and a case to the test. Probe: `quickLogRoutesEachLine`.
+- **Ambiguous goes to the note, never a pick (2026-12-03 parser replay of his 82 notes).** A line is
+  logged only when the lift and every number are certain: a lone `80x3` (three reps or three sets?), a
+  bodyweight `57x10x3`, a range `8-10`, `lb`, `per side`, seconds, a count over 10, a zero, "skipped",
+  "didnt", "swapped", a word naming a second lift, and a single generic word ("press", "curl") all go
+  to the note. "X instead of Y" logs X. Two lifts typed with no joining word are split. Sets after a
+  comma carry on the lift before them. The test builds its index with `buildQuickIndex`, the same call
+  the page makes; never give it its own.
+- Card sets from the quick log go out with `ifEmpty`: a row another device already filled is refused
+  (409), not overwritten, and the refused sets come back into the box under the conflict notice.
 - Above it, `getLastDayExtras` (db.ts) shows what he swapped or added the last time he trained that day,
-  and "Same again" puts it in the box.
+  and "Same again" puts it in the box: every set as he did it (`sameAgainText`), and only lines that
+  parse back to exactly those sets.
+- **Rows filled from his notes (`estimated = true`) feed the card when they are his newest session of
+  that lift and under six weeks old** (`getExerciseHistories`); a measured session always wins. Until
+  2026-12-03 they were invisible, and the RDL card asked 62.5 after he had done 80. A session with two
+  sets under the range no longer falls back below what he made the bottom of the range at last time.
 - Weekly, with the Sunday export, the health-sync skill runs `scripts/gym-review.mjs` and the designer
   moves the week toward what he actually does.
 

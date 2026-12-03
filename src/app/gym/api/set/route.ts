@@ -63,6 +63,7 @@ export async function POST(req: Request) {
       suggW: b.suggW,
       suggR: b.suggR,
       estimated: b.estimated ?? null,
+      ifEmpty: b.ifEmpty === true,
       /* A SET DONE IN ANOTHER LIFT'S REST, on a partner he chose at the rack.
        *
        * It goes through this UPSERT and not through `appendOffPlanSet` above, and the difference is

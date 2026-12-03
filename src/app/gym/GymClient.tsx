@@ -17,7 +17,7 @@ import {
 } from '@/lib/gym/program-shared';
 import type { Gear } from '@/lib/gym/program-shared';
 import { NOTE_KINDS, NOTE_KIND_LABELS, type NoteKind } from '@/lib/gym/note-kinds';
-import { parseQuickLog, describeSets, type QuickEntry } from '@/lib/gym/quick-log.mts';
+import { parseQuickLog, describeSets, sameAgainText, quickPreferFor, type QuickEntry } from '@/lib/gym/quick-log.mts';
 
 /* WHICH BLOCK A FILLED REST BELONGS TO, found by the LEAD LIFT'S ID rather than by a stored index.
  *
@@ -57,7 +57,7 @@ interface Props {
   /** Every name the quick-log box can read his text as (catalogue variants, aliases, programme slots). */
   quickIndex: QuickEntry[];
   /** Per day key, what he did OFF the card the last time he trained that day. See getLastDayExtras. */
-  dayExtras: Record<string, { date: string; lifts: { id: string; name: string; weight: number | null; reps: number | null; sets: number }[] }>;
+  dayExtras: Record<string, { date: string; lifts: { id: string; name: string; weight: number | null; reps: number | null; sets: number; all: { weight: number | null; reps: number | null }[] }[] }>;
   /* NO `streak` PROP. It was passed in and read by the line removed on 2026-08-27 below, and a prop
      that arrives and is never read is the exact shape of the `rir` column this repo dropped the same
      day: declared in an interface, sent on every render, used by nothing. Removing it also drops a
@@ -888,7 +888,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * far has been `ex.name` written where `eff.name` was meant, and the two are only different after
    * a swap, so it survives any test done without one. Today's log carries the proof:
    * `exercise_id: box-jump` next to `exercise_name: "Broad Jump"`, a row that contradicts itself. */
-  function autosave(slotId: string, eff: Exercise, idx: number, entry: SetEntry, fillFor?: string) {
+  function autosave(slotId: string, eff: Exercise, idx: number, entry: SetEntry, fillFor?: string, ifEmpty?: boolean): Promise<boolean> | null {
     const p = plan[eff.id];
     const key = `set:${date}:${eff.id}:${idx}`;
     /* ONLY A CHANGE IS SAVED, since 2026-09-27. Every blur posted, so an empty box tapped and left
@@ -896,9 +896,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
        on a second device. The box is compared with what was last asked of the server for this set,
        or failing that what the server confirmed, or failing that an empty set. */
     const sig = sigOf(entry.weight, entry.reps, entry.done);
-    if (sig === (requestedRef.current.get(key) ?? confirmedRef.current.get(key) ?? EMPTY_SIG)) return;
+    if (sig === (requestedRef.current.get(key) ?? confirmedRef.current.get(key) ?? EMPTY_SIG)) return null;
     requestedRef.current.set(key, sig);
-    void write(key, '/gym/api/set', {
+    return write(key, '/gym/api/set', {
       date, day: activeDay, dayTitle: day.title,
       exerciseId: eff.id, exerciseName: eff.name, setIdx: idx + 1,
       weight: entry.weight === '' ? null : Number(entry.weight),
@@ -912,6 +912,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       /* The lead lift, when this set was done in its rest. Undefined everywhere else, and the route
          only accepts a non-empty string, so a prescribed set cannot acquire one by accident. */
       fillFor: fillFor ?? null,
+      ...(ifEmpty ? { ifEmpty: true } : {}),
     });
   }
 
@@ -1066,15 +1067,35 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    *
    * Every row goes through `write`, so the offline queue and the 401 handling cover it. */
   const [quick, setQuick] = useState('');
+  /* Ranks ids for a tie: on today's card (or its alternatives) first, then the week. Shared by the
+     preview and by "Same again", so the box text reads back exactly as it was built. */
+  const quickPrefer = useMemo(() => quickPreferFor(program.days, activeDay), [program, activeDay]);
   const quickLines = useMemo(() => {
     if (!quick.trim()) return [];
-    const onCard = new Set(day.blocks.flatMap((b) => b.exercises.flatMap((e) => [e.id, ...(e.alts ?? []).map((a) => a.id)])));
-    const inWeek = new Set(Object.values(program.days).flatMap((d) => d.blocks.flatMap((b) => b.exercises.map((e) => e.id))));
-    return parseQuickLog(quick, quickIndex, (id) => (onCard.has(id) ? 2 : inWeek.has(id) ? 1 : 0));
-  }, [quick, quickIndex, day, program]);
+    return parseQuickLog(quick, quickIndex, quickPrefer);
+  }, [quick, quickIndex, quickPrefer]);
 
-  function logQuick() {
+  /* A LINE THAT GOES PAST THE CARD SAYS SO in the preview (2026-12-03 adversary): with every set on the
+     card already logged, "rdl 80x8x3" adds sets 4 to 6. He may have done more, or be logging the same
+     sets twice; he is the one who knows, so the preview tells him before he taps. Counts only the card
+     the line would fill (the lift itself on the card, today's swaps included). */
+  function overCard(id: string, adding: number): string {
+    for (const b of blocks) for (const e of b.exercises) {
+      if (!e.log || effOf(e).id !== id) continue;
+      const have = (sets[id] ?? []).filter(performed).length;
+      return have > 0 && have + adding > e.sets ?` (already ${have} logged, makes ${have + adding})` : '';
+    }
+    return '';
+  }
+
+  async function logQuick() {
     const toNote: string[] = [];
+    /* REFUSED LINES COME BACK TO THE BOX. Card sets go out with `ifEmpty`, so a row another device (or
+       a stale tab) already filled is refused rather than overwritten (409). The line he typed is then
+       the only copy of those numbers, so it is put back in the box under the conflict notice instead of
+       being cleared with the rest. A write that only queued (offline, locked) is still owed and retried:
+       its line is not put back, or it would be logged twice. */
+    const cardWrites: { name: string; parts: string[]; keys: string[]; done: Promise<boolean>[] }[] = [];
     const claimed = new Set<string>();
     /* PER-SUBMIT STATE, since the 2026-12-03 adversary review. `sets` and `swaps` are this render's, and
        nothing re-renders between two lines of one submit: "leg press 60x8x3, leg press 80x6x2" started
@@ -1103,13 +1124,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       if (target) {
         const arr = sets[target.eff.id] ?? [];
         let idx = nextIdx.get(target.eff.id) ?? 0;
+        const cw = { name: ln.match.name.replace(/[^a-zA-Z\s-]/g, ' ').replace(/\s+/g, ' ').trim(), parts: [] as string[], keys: [] as string[], done: [] as Promise<boolean>[] };
         for (const s of ln.sets) {
           while (performed(arr[idx])) idx++;
           const entry: SetEntry = { weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps), done: true };
           updateSet(target.eff.id, idx, entry);
-          autosave(target.slot.id, target.eff, idx, entry);
+          const w = autosave(target.slot.id, target.eff, idx, entry, undefined, true);
+          if (w) { cw.parts.push(s.weight != null ? `${s.weight}x${s.reps ?? ''}` : `${s.reps ?? ''}x1`); cw.keys.push(`set:${date}:${target.eff.id}:${idx}`); cw.done.push(w); }
           idx++;
         }
+        cardWrites.push(cw);
         nextIdx.set(target.eff.id, idx);
         continue;
       }
@@ -1130,6 +1154,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       });
     }
     setQuick('');
+    const back: string[] = [];
+    for (const cw of cardWrites) {
+      const res = await Promise.all(cw.done);
+      /* Only the refused sets: the ones that landed are logged, and putting them back would log them twice. */
+      const refused = cw.parts.filter((_, i) => !res[i] && !pendingRef.current.has(cw.keys[i]!));
+      if (refused.length) back.push(`${cw.name} ${refused.join(' ')}`);
+    }
+    if (back.length) setQuick((cur) => [...back, cur].filter((s) => s.trim()).join('\n'));
   }
 
   /** Sends the note, and clears the box only if it actually landed. A queued note stays on screen
@@ -1520,7 +1552,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       {(() => {
         const ex = dayExtras[activeDay];
         if (!ex || ex.date === date || !ex.lifts.length) return null;
-        const text = ex.lifts.map((l) => (l.weight != null ? `${l.name} ${l.weight}x${l.reps ?? ''}x${l.sets}` : `${l.name} ${l.reps ?? ''}x${l.sets}`)).join('\n');
+        const text = sameAgainText(ex.lifts.map((l) => ({ id: l.id, name: l.name, sets: l.all })), quickIndex, quickPrefer);
         return (
           <div className="lasttime">
             <span className="lasttime-k">Last {splitName(day)}, instead</span>{' '}
@@ -1531,7 +1563,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
               </span>
             ))}
             {' '}
-            <button className="swap-toggle" onClick={() => setQuick(text)}>Same again</button>
+            {text && <button className="swap-toggle" onClick={() => setQuick(text)}>Same again</button>}
           </div>
         );
       })()}
@@ -1552,7 +1584,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           <div className="extra-list">
             {quickLines.map((ln, i) => (
               <div className="extra-item" key={i}>
-                {ln.ok && ln.match ? `${ln.match.name}: ${describeSets(ln.sets, U)}` : `Note: ${ln.raw}`}
+                {ln.ok && ln.match ? `${ln.match.name}: ${describeSets(ln.sets, U)}${overCard(ln.match.id, ln.sets.length)}` : `Note: ${ln.raw}`}
               </div>
             ))}
           </div>

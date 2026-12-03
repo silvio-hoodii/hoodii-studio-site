@@ -188,7 +188,14 @@ export function workingWeight(sets: SetRecord[], bottom?: number): number | null
    * two or more sets still beats any single set, which the mode below already guarantees. */
   if (bottom != null && Math.max(...counts.values()) === 1) {
     const inRange = sets.filter((s) => s.weight != null && (s.reps ?? 0) >= bottom).map((s) => s.weight as number);
-    if (inRange.length) return Math.max(...inRange);
+    if (inRange.length) {
+      const top = Math.max(...inRange);
+      /* TWO OR MORE HEAVIER SETS ONE REP SHORT of the range are a climb, not a warm-up (his RDL 11-23:
+         60x10, 70x7, 75x7 read as "hit 10 at 60: up to 62.5"). Only within 25% of the in-range weight:
+         20x15, 40x5, 60x5 is a warm-up ramp to one heavy pair, never "60 x 6" (2026-12-03 adversary). */
+      const near = sets.filter((s) => s.weight != null && (s.weight as number) > top && (s.weight as number) <= top * 1.25 && (s.reps ?? 0) === bottom - 1).map((s) => s.weight as number);
+      return near.length >= 2 ? Math.max(...near) : top;
+    }
   }
   let best: number | null = null;
   let bestN = -1;
@@ -653,8 +660,23 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
   if (below >= 2 || overshot) {
     const needed = Math.max(2, Math.min(3, sets.length));
     const proven = provenTarget(plan.history ?? plan.recent ?? [last as LastSession], ww, bottom, top, needed, assisted);
+    /* NOT BELOW WHAT HE MADE LAST SESSION (2026-12-03): his RDL 80x8, 90x5, 90x6 fell back to the 61.2
+       of September. The floor is the heaviest weight at which EVERY set he did reached the bottom of
+       the range: 80x8 then 90s counts 80; 80x8, 80x5, 80x4 does not (he failed at 80 the same day). */
+    const lastIn = assisted ? [] : sets.filter((s) => s.weight != null && (s.reps ?? 0) >= bottom && (s.weight as number) <= ww
+      && sets.every((o) => o.weight !== s.weight || (o.reps ?? 0) >= bottom)).map((s) => s.weight as number);
+    const lastFloor = lastIn.length ? Math.max(...lastIn) : null;
+    if (proven && below >= 2 && lastFloor != null && proven.weight < lastFloor) {
+      return { weight: lastFloor, reps: bottom, reason: `Got ${wd} at ${ww}, under ${bottom}: back to ${lastFloor} x ${bottom}, made in your last session.` };
+    }
     if (proven) {
       const reps = below >= 2 ? bottom : proven.reps;
+      /* NOT MORE THAN ~10% UNDER what he lifted, and never more than his best set says he can do for
+         the bottom of the range (Epley: weight x (1 + reps/30)). 100x3/2/2 in 8 to 10 capped at 90 asked
+         for a max of 114 when his best set says 110 (2026-12-03 adversary); this gives 85. */
+      const bestE1 = Math.max(...sets.filter((s) => s.weight === ww).map((s) => ww * (1 + (s.reps ?? 0) / 30)));
+      const capW = assisted ? proven.weight : Math.max(proven.weight, floorLoad(Math.min(ww * 0.9, bestE1 / (1 + bottom / 30)), increment, ladder));
+      if (capW !== proven.weight) return { weight: capW, reps: bottom, reason: `Got ${wd} at ${ww}, under ${bottom}: ${capW} x ${bottom}.` };
       return {
         weight: proven.weight,
         reps,

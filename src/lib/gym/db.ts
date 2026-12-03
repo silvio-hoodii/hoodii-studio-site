@@ -93,6 +93,10 @@ export interface SetInput {
   suggW?: number | string | null;
   suggR?: number | string | null;
   estimated?: boolean | null;
+  /** WRITE ONLY INTO AN EMPTY ROW. Sent by the quick log, which picks the next free set from THIS
+   *  device's state: a set logged on another device (or a stale tab) is not in that state, and without
+   *  this flag the quick log's set 1 overwrote it (2026-12-03 adversary). Refused as a SetConflict. */
+  ifEmpty?: boolean;
   /** THE LEAD LIFT WHOSE REST THIS SET WAS DONE IN, when he filled that rest himself at the rack.
    *
    *  Null on every prescribed set and on every set appended through the off-plan box. Set only by
@@ -206,7 +210,12 @@ export async function upsertSet(s: SetInput) {
       logged_at     = excluded.logged_at,
       suggested_weight = coalesce(excluded.suggested_weight, gym_set.suggested_weight),
       suggested_reps   = coalesce(excluded.suggested_reps, gym_set.suggested_reps),
-      estimated     = coalesce(excluded.estimated, gym_set.estimated),
+      /* A number he RETYPES on a note-filled row is his, not an estimate any more (2026-12-03 audit):
+         coalesce kept the flag, so his corrected set stayed out of progression. */
+      estimated     = case when excluded.estimated is not null then excluded.estimated
+                           when gym_set.weight is distinct from excluded.weight
+                             or gym_set.reps is distinct from excluded.reps then false
+                           else gym_set.estimated end,
       /* NOT coalesce, unlike the two lines above it. Those keep an existing value because a later
          write that omits a suggestion must not erase the one recorded when the card was first read.
          This is the opposite case: he can change his mind about which partner is in a rest, so
@@ -215,9 +224,12 @@ export async function upsertSet(s: SetInput) {
          query. That is exactly how this file failed to compile the first time.) */
       fill_for      = excluded.fill_for,
       off_plan      = excluded.off_plan
-    where (coalesce(gym_set.fill_for, '') = coalesce(excluded.fill_for, '')
-           and coalesce(gym_set.off_plan, false) = coalesce(excluded.off_plan, false))
-       or (gym_set.reps is null and gym_set.weight is null)
+    where ((coalesce(gym_set.fill_for, '') = coalesce(excluded.fill_for, '')
+            and coalesce(gym_set.off_plan, false) = coalesce(excluded.off_plan, false))
+           or (gym_set.reps is null and gym_set.weight is null))
+      and (${!!s.ifEmpty} = false or (gym_set.reps is null and gym_set.weight is null)
+           /* the same numbers again: a retried write whose first attempt landed, not an overwrite */
+           or (gym_set.weight is not distinct from excluded.weight and gym_set.reps is not distinct from excluded.reps))
     returning set_idx
   `;
   /* THE ONE COLLISION THE TWO CLIENT FILTERS CANNOT SEE: a fill set landing on a key that already
@@ -383,13 +395,32 @@ export async function getExerciseHistories(
     with fam as (
       select * from unnest(${reqs}::text[], ${members}::text[]) as f(req, member)
     ),
-    hist as (
+    measured as (
       select f.req, g.date, g.set_idx, g.exercise_id, g.weight, g.reps
         from gym_set g
         join fam f on g.exercise_id = f.member
        where g.date < ${beforeDate} and ${HISTORY}
          and not (g.id = any(${EXCLUDED_SET_IDS}::bigint[]))
     ),
+    newest as (select req, max(date) as d from measured group by req),
+    /* A SESSION FILLED FROM HIS NOTES COUNTS WHEN IT IS HIS LATEST, since 2026-12-03. Rows an agent
+       wrote from a note carry estimated = true when the note lacked a number (filled from his latest
+       weight and the plan's reps, his 2026-11-27 ruling). HISTORY hid them all, so his 11-26 and 11-27
+       RDL (70, then 80) never reached the card and it asked 62.5 on 12-03; the farmer carry read "back
+       after 65 days" a week after he carried 20 kg. They count only when NEWER than every measured
+       session of the lift and within six weeks: the May backfills HISTORY was written for are older
+       than his measured sets and stay out, and a measured session always wins once there is one. */
+    noted as (
+      select f.req, g.date, g.set_idx, g.exercise_id, g.weight, g.reps
+        from gym_set g
+        join fam f on g.exercise_id = f.member
+        left join newest nw on nw.req = f.req
+       where g.date < ${beforeDate} and g.date >= to_char(${beforeDate}::date - 42, 'YYYY-MM-DD')
+         and coalesce(g.estimated, false) = true and ${PERFORMED} and g.reps is not null and g.reps > 0
+         and (nw.d is null or g.date > nw.d)
+         and not (g.id = any(${EXCLUDED_SET_IDS}::bigint[]))
+    ),
+    hist as (select * from measured union all select * from noted),
     ranked as (
       select req, date, dense_rank() over (partition by req order by date desc) as rk
         from (select distinct req, date from hist) d
@@ -682,7 +713,11 @@ export async function getLastSessionSummary(): Promise<LastSessionSummary | null
  *  Per day key: the newest date he trained it, and every lift from that date that was off the card
  *  (`off_plan`), a swap (`swapped_from`) or a partner he chose (`fill_for`). Heaviest set each, with
  *  the set count. HISTORY, so a recalled or excluded set never comes back as a suggestion. */
-export interface DayExtra { id: string; name: string; weight: number | null; reps: number | null; sets: number }
+export interface DayExtra {
+  id: string; name: string; weight: number | null; reps: number | null; sets: number;
+  /** Every set, in the order he did them: what "Same again" rebuilds (sameAgainText in quick-log.mts). */
+  all: { weight: number | null; reps: number | null }[];
+}
 export async function getLastDayExtras(): Promise<Record<string, { date: string; lifts: DayExtra[] }>> {
   const rows = await sql`
     with last_day as (
@@ -700,8 +735,9 @@ export async function getLastDayExtras(): Promise<Record<string, { date: string;
     const w = r.weight == null ? null : Number(r.weight);
     const reps = r.reps == null ? null : Number(r.reps);
     const cur = d.lifts.find((x) => x.id === r.exercise_id);
-    if (!cur) { d.lifts.push({ id: r.exercise_id, name: r.exercise_name ?? r.exercise_id, weight: w, reps, sets: 1 }); continue; }
+    if (!cur) { d.lifts.push({ id: r.exercise_id, name: r.exercise_name ?? r.exercise_id, weight: w, reps, sets: 1, all: [{ weight: w, reps }] }); continue; }
     cur.sets++;
+    cur.all.push({ weight: w, reps });
     if ((w ?? -1) > (cur.weight ?? -1) || ((w ?? -1) === (cur.weight ?? -1) && (reps ?? 0) > (cur.reps ?? 0))) { cur.weight = w; cur.reps = reps; }
   }
   return out;

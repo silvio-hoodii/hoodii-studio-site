@@ -2,7 +2,7 @@ import { loadProgram, loadWarmups, loadCooldowns, loadExtraSuggestions, loadMove
 import { computeFillOptions } from '@/lib/gym/fill';
 import { computeNextUp } from '@/lib/gym/cycle';
 import { getNotes, countNotes, getLoggedHistory, getLastSessionSummary, getCarriedSession, getLastDayExtras } from '@/lib/gym/db';
-import type { QuickEntry } from '@/lib/gym/quick-log.mts';
+import { buildQuickIndex, type QuickEntry } from '@/lib/gym/quick-log.mts';
 import { splitName } from '@/lib/gym/program-shared';
 import { barbellIds, variantType, gear, historyTravels, GYM_SINCE } from '@/lib/gym/ladder';
 import type { DayKey, Program } from '@/lib/gym/types';
@@ -102,26 +102,7 @@ export default async function GymHome() {
   /* WHAT THE QUICK-LOG BOX CAN READ HIS TEXT AS: every catalogue variant, its aliases as extra
      names, and every slot or alternative the programme names. Built here so the catalogue reaches
      the phone as a list of names and nothing more. */
-  const quickIndex: QuickEntry[] = [];
-  const seenQuick = new Set<string>();
-  for (const mv of Object.values(movements?.movements ?? {})) {
-    for (const v of mv.variants) {
-      if (seenQuick.has(v.id)) continue;
-      seenQuick.add(v.id);
-      quickIndex.push({ id: v.id, name: v.name, loadable: v.loadable !== false, phrases: (v.aliases ?? []).map((a) => a.replace(/-/g, ' ')) });
-    }
-  }
-  for (const d of Object.values(program.days)) {
-    for (const block of d.blocks) {
-      for (const ex of block.exercises) {
-        for (const e of [ex, ...(ex.alts ?? [])]) {
-          if (seenQuick.has(e.id)) continue;
-          seenQuick.add(e.id);
-          quickIndex.push({ id: e.id, name: e.name, loadable: !('bodyweight' in e && e.bodyweight) });
-        }
-      }
-    }
-  }
+  const quickIndex: QuickEntry[] = buildQuickIndex(movements, program.days);
   /* COUNTED IN THE DATABASE, NOT IN THE ARRAY. `getNotes` caps at 20 and `notes.filter(...)` could
      only ever see what survived the cap, so an unhandled note older than the twentieth would vanish
      from the count with nothing on screen admitting it. Finding 37. */
