@@ -1,13 +1,10 @@
 import type { MetadataRoute } from 'next';
 
-/* The front page and nothing else. Every other route is noindex, a write API, or gone (see
- * docs/agents/retired-routes.md). No lastModified: it would be stamped at build time, which says
- * "changed whenever I last deployed", and a date that is confidently wrong is worse than none. */
+/* NOTHING TO LIST since 2026-12-03. The front page was the only indexed URL, and it now redirects to
+ * /gym (his ruling of 2026-12-02: the gym is the only thing on this site he uses), which is noindex in
+ * src/app/gym/layout.tsx. A sitemap naming a redirect, or a page that asks not to be indexed, gives a
+ * crawler two answers to one question. Kept as an empty file rather than deleted so robots.txt's
+ * sitemap line does not point at a 404. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    /* No trailing slash: the canonical this site emits for the front page is
-     * `https://hoodii.studio`, and a sitemap that names a different string for the same page is
-     * two answers to one question. */
-    { url: 'https://hoodii.studio', changeFrequency: 'monthly', priority: 1 },
-  ];
+  return [];
 }

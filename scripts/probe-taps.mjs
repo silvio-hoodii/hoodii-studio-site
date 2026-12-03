@@ -105,7 +105,7 @@ if (!BASE) {
  * the gym, the login (with ?to= carried, because its exit link is derived from it) and the Spotify
  * redirect page. The sub-tab routes are gone; SUBTAB_SOURCES below stays as the mechanism that
  * refuses a ?s= path with no known tab list, so a tabbed page added later cannot be mis-measured. */
-const DEFAULT_PATHS = ['/', '/gym', '/login', '/login?to=/gym', '/callback'];
+const DEFAULT_PATHS = ['/gym', '/login', '/login?to=/gym', '/callback'];
 const PATHS = process.argv.length > 3 ? process.argv.slice(3) : DEFAULT_PATHS;
 
 /* A PATH THAT IS NOT A PATH IS A FALSE PASS, and this cost a run on 2026-08-28.

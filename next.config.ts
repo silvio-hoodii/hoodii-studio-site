@@ -109,10 +109,14 @@ const nextConfig: NextConfig = {
        * redirect is cached by the browser forever, and these are decisions that could be reversed.
        * `/gym/conditioning` is the page that became those routes on 2026-08-27. */
       ...['work', 'french', 'run', 'reading', 'kitchen', 'curio', 'music', 'health', 'swim', 'bike', 'me'].flatMap((app) => [
-        { source: `/${app}`, destination: '/', permanent: false },
-        { source: `/${app}/:path*`, destination: '/', permanent: false },
+        { source: `/${app}`, destination: '/gym', permanent: false },
+        { source: `/${app}/:path*`, destination: '/gym', permanent: false },
       ]),
       { source: '/gym/conditioning', destination: '/gym', permanent: false },
+      /* THE FRONT PAGE IS THE GYM since 2026-12-03, his ruling of 2026-12-02: "hoodii studio only thing i
+       * use is the gym app". The static name page (src/app/page.tsx) is deleted; 307, not 308, so it can
+       * come back. Every retired route above goes straight to /gym rather than through two hops. */
+      { source: '/', destination: '/gym', permanent: false },
       /* The vercel.app copy of the whole site, sent home.
        *
        * Silvio, 2026-08-14: "why do we need the Hoodii Studio site, Vercel app? We can erase that."

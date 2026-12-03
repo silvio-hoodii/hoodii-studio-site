@@ -4,6 +4,10 @@ moved: 2026-10-18, verbatim from AGENTS.md, which now points here. Not re-audite
 
 # Removed layers: the portfolio and the 3D world
 
+## The front page went on 2026-12-03
+
+His ruling, 2026-12-02: *"hoodii studio only thing i use is the gym app"*. `/` now 307s to `/gym` (`next.config.ts`), `src/app/page.tsx` and `hub.css` are deleted, the sitemap is empty, and `content/curio`, `content/french`, `content/kitchen` and `content/usage` are gone (the curio sync scripts named tables dropped on 2026-12-02). Kept: `/api/music/sync` and its crons, `/callback`, `/login`, `/api/unlock`, `content/health/sync.mjs`, `content/music/`. Everything is in git at the commit before.
+
 ## The site was stripped on 2026-11-02
 
 His ruling, 2026-11-02: *"lets turn off kitchen os then, get rid of goodreads, gym might come back but not sure ... hoodii studio as a whole has not been used ... lets strip it down"*. Kitchen, Reading, Curio, Music (the page), Health, Swim, Bike, the usage beacon and the service worker are gone, and `/` is a static page: his name, a link to the gym, no database and no network at render. **It must never again regenerate from data**, and no new copy about him goes on it. Kept on purpose: `/gym` and its write API (parked, unchanged), `/login`, `/api/unlock`, `/callback`, and `/api/music/sync` with its hourly cron. Every table is kept. The tag `before-strip-2026-11-02` (and the commit it names) recovers everything.

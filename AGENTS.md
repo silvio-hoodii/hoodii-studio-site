@@ -8,11 +8,11 @@ This version has breaking changes. APIs, conventions, and file structure may all
 
 # hoodii-studio-site
 
-**Stripped on 2026-11-02 on Silvio's ruling ("hoodii studio as a whole has not been used"). Kitchen, Reading, Curio, Music (the page), Health, Swim and Bike are gone; `/` is static; the gym is parked, not removed. The tag `before-strip-2026-11-02` (and the commit it names) recovers everything.**
+**Stripped on 2026-11-02 on Silvio's ruling ("hoodii studio as a whole has not been used"). Kitchen, Reading, Curio, Music (the page), Health, Swim and Bike are gone; the gym stayed. On 2026-12-03 `/` became a redirect to `/gym` (below). The tag `before-strip-2026-11-02` (and the commit it names) recovers everything.**
 
 ## What this repo is
 
-**Silvio's name, a static front page, a parked gym log and one collector.** Built for an audience of one.
+**A gym log and one collector.** Built for an audience of one. **Since 2026-12-03 `/` redirects to `/gym`** (his ruling of 2026-12-02: "hoodii studio only thing i use is the gym app"); the static name page is deleted, and so are `content/curio`, `content/french`, `content/kitchen` and `content/usage` (their tables were dropped or are read elsewhere; git has the files).
 What is left is listed under Surfaces; everything else is in git at the tag above.
 
 ## Read this file before touching X
@@ -66,17 +66,17 @@ Every PAGE is public. Only WRITES need the cookie, per the reasoning in `src/pro
 
 | Route | What | Writes gated |
 |---|---|---|
-| `/` | **Static since 2026-11-02**: his name, a link to the gym, the person JSON-LD (no location). No database and no network at render, and it must never again regenerate from data (`docs/agents/removed.md`) | n/a |
-| `/gym` | Lifting log and a note box, two full-body sessions (A and B) alternating since 2026-10-11. **Parked, unchanged**: he may come back to it. The full row, his binding rules and the history: `docs/agents/gym.md` | yes (`/gym/api/*`) |
+| `/` | **307 to `/gym` since 2026-12-03** (`next.config.ts`). The static name page of 2026-11-02 is deleted; `docs/agents/removed.md` has both strips | n/a |
+| `/gym` | **In use** at Smart Fit Pizarro since 2026-11-18: five days (`lo1 up1 lo2 up2 lo3`) in rotation, the quick log at the top of each day, a note box. The full row, his binding rules and the history: `docs/agents/gym.md` | yes (`/gym/api/*`) |
 | `/gym/log` | The whole lifting record | no writes |
 | `/login` | **ONE login route since 2026-09-04.** The guard is `safeReturnTo` in `src/lib/return-to.ts`: same-origin, never `/login` itself, tested in `return-to.test.ts`. The old per-app login paths 307 here | public |
 | `/api/unlock` | The inline unlock the gym's `SaveBlocked` posts to, so a locked device types the password where the write failed. **Was `/kitchen/api/unlock` until 2026-11-02**; the old path 307s here | public by necessity |
 | `/api/music/sync` | **Cron, hourly (24 entries in `vercel.json`). LOAD-BEARING:** it writes `music_play`, `music_top` and `music_sync`, silvioneyra.com's Songs reads `music_play`, and Spotify returns only the last 50 plays, so a missed run is a loss nobody can recover. Bearer `CRON_SECRET`. Detail: `docs/agents/music.md` | bearer |
 | `/callback` | Shows a Spotify auth code so re-auth needs no local server. Never exchanges it. **It is the redirect URI registered in the Spotify app**, so it stays | n/a |
-| `robots.txt`, `sitemap.xml`, `icon`, `apple-icon`, `opengraph-image`, `manifest` | Plumbing. The sitemap lists `/` only | n/a |
+| `robots.txt`, `sitemap.xml`, `icon`, `apple-icon`, `opengraph-image`, `manifest` | Plumbing. The sitemap is empty since 2026-12-03 (`/` redirects, `/gym` is noindex); the manifest starts at `/gym` | n/a |
 | Retired routes | Every deleted route and where it 307s now: `docs/agents/retired-routes.md` | n/a |
 
-**Scripts used from OUTSIDE this repo, which must stay at these paths** (HealthOS, ReadLaterOS, CuriosityOS, skills and silvioneyra-com call them): `scripts/read-source.mjs`, `scripts/walmart-price.mjs`, `scripts/check-ladder.mjs`, `scripts/revalidate.mjs` (a no-op that exits 0 since 2026-11-02, kept because two laptop scripts still call it), `content/curio/sync.mjs`, `content/curio/sync-saves.mjs`, `content/health/sync.mjs`, `content/gym/program.json`. The tables they fill are read by HealthOS and silvioneyra-com, so **no table is ever dropped from here**.
+**Scripts used from OUTSIDE this repo, which must stay at these paths** (HealthOS, ReadLaterOS, CuriosityOS, skills and silvioneyra-com call them): `scripts/read-source.mjs`, `scripts/walmart-price.mjs`, `scripts/check-ladder.mjs`, `scripts/revalidate.mjs` (a no-op that exits 0 since 2026-11-02, kept because two laptop scripts still call it), `content/health/sync.mjs` (the book's Swims read what it writes), `content/gym/program.json`. The tables they fill are read by HealthOS and silvioneyra-com, so **no table is dropped from here** (the 2026-12-02 Neon cleanup dropped the kitchen, curio-save, reading and french tables on his ruling; branch `snapshot-before-cleanup-2026-12-02` holds them).
 ## How to ship
 
 Production deploys from `main`: `git push origin main` is the deploy, and there is no staging.
@@ -114,7 +114,7 @@ replaced. Pick a port nothing holds: `netstat -ano | grep LISTENING | grep :30`.
 ## Domain status
 
 `hoodii.studio` serves this repo as of 2026-08-10. `hoodii-platform/apps/hoodii-site/` (the old
-monorepo app, 2D portfolio) is retired and should be archived, not edited. This repo is also public
+monorepo app, 2D portfolio) is retired and should be archived, not edited (still present at hoodii-platform/apps/hoodii-site as of 2026-11-13). This repo is also public
 on GitHub as of 2026-08-10 (`silvio-hoodii/hoodii-studio-site`). Git history was scanned clean of
 secrets first; keep it that way: dependency/API keys go in `.env.local` (gitignored) or Vercel env
 vars, never inline.
@@ -125,5 +125,5 @@ vars, never inline.
 - **No "Hoodii" branding.** His name plus the domain. No Hoodii logos, no Hoodii Inc framing.
 - **Voice is "I" (first person).** Personal site, not a company.
 - **No em dashes.** Zero tolerance, per `feedback_copy_no_ai_tells`.
-- **Honest states only.** A card for an app that is not here yet renders as a dashed, unlinked
+- **Honest states only.** (History: the front page renders no cards since the 2026-11-02 strip; `src/app/page.tsx` has none. The rule applies if cards return.) A card for an app that is not here yet renders as a dashed, unlinked
   placeholder saying so. Never a link that 404s.

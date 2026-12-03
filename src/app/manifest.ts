@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     /* What appears under the icon on a home screen. Kept to one word: iOS truncates at roughly
        twelve characters and "Silvio Neyra" already clips on a narrow phone. */
     short_name: 'Silvio',
-    start_url: '/',
+    start_url: '/gym',
     display: 'standalone',
     /* Derived from the tokens like the root layout's themeColor, but LIGHT unconditionally, and
        that is a limitation rather than a choice. A manifest holds one value and has no media query,
