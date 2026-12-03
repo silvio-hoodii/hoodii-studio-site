@@ -231,12 +231,12 @@
     "$keepWhy": "goal.keep: the things he asked for, each in his words. validate.mjs refuses a week where none of an entry's slot ids is prescribed (2026-10-11, after the arms vanished in the move to two sessions). Removing an entry needs his words."
   },
   "acceptedGaps": {
-    "adductors": "Inner-thigh work since 2026-11-18 is the Cossack squat (Lower 1 and Lower 3, 6 direct sets a week) plus the squats and lunges as helpers. The adduction machine is one tap away.",
-    "abs": "Direct trunk work: the hanging leg raise (Lower 1 and Upper 2) and the Pallof press (Lower 2), plus the carries. The leg raise is bodyweight, so loaded abs are 3 by the coverage count; accepted. The squat and the RDL load the trunk as well."
+    "adductors": "Inner-thigh work since 2026-12-03 is the Cossack squat (Lower 3, 3 direct sets a week) plus the squats and lunges as helpers. The adduction machine is one tap away.",
+    "abs": "Direct trunk work: the hanging leg raise (Lower 2), plus the carries (Lower 1, Lower 2). The leg raise is bodyweight, so loaded abs are counted low; accepted. The squats, the RDL and the standing presses load the trunk as well."
   },
   "frozen": {
     "until": "2027-01-13",
-    "daysHash": "25e6aafc97e04226",
+    "daysHash": "4d9da53ac4f64448",
     "changes": [
       {
         "on": "2026-09-06",
@@ -354,6 +354,12 @@
         "hisWords": "One with plates one with pun db goes up to 36",
         "hash": "c964483909cf1a92",
         "what": "Pizarro has two hip thrust machines, one plate-loaded and one pin-loaded. The week uses the plate-loaded one on Lower 2 (replacing the Smith hip thrust, suitcase carry kept in its rest) and Lower 3. Dumbbells top out at 36 kg."
+      },
+      {
+        "on": "2026-12-03",
+        "hisWords": "So I want you to figure out everything, what the audit is going to say, and implement it. I don't want to work out with an older version now.",
+        "hash": "4d9da53ac4f64448",
+        "what": "Rebuilt from what he actually trained 2026-11-19 to 11-28 (gym_set and notes #60 to #85), under his 2026-11-27 brief: \"all the questions you are asking should be handle by who is designing the program\". IN, because he added them on his own: barbell row (Upper 2, hammer curl in its rest), standing barbell overhead press (Upper 2), standing DB press (Lower 2, in the hip thrust's rest), seated DB press with the Cossack (Lower 3, his note #78), leg extension + seated leg curl taking turns (Lower 1, notes #83), pushdown + fixed-bar curl (Lower 1, #82 #84), fixed EZ overhead extension + curl (Upper 1, #85). OUT, skipped every time they were offered: face pull (0 of 2), back extension, Pallof, Bulgarian split squat, rear-delt pec deck, abduction machine (the cable version replaces it, note #60). Lower 1 and Lower 3 no longer share an exercise (his note #80): the Cossack is Lower 3 only, the farmer carry Lower 1 only, the leg curl Lower 1 only. Seated and lying leg curl are separate lifts now. Sets: Lower 1 24, Upper 1 24, Lower 2 21, Upper 2 21, Lower 3 18."
       }
     ],
     "$why": "Fifty-three commits to this file in twenty-four days and twenty-two reversals. Every one was individually defensible and the week never landed. The gate makes \"an agent redesigns the week\" unrepresentable until the review date. To change the week before then, add {on, hisWords, hash} to `changes` with his quoted sentence of at least eight words and the new hash from --print-hash. The commit message should carry the same words."
@@ -499,76 +505,9 @@
         },
         {
           "role": "main",
-          "pairing": "sequence",
-          "label": "Back of the thigh",
-          "why": "The hamstrings directly, on the machine. Take the seated one if there are both. Alone because dumbbells are not allowed in the machine area.",
-          "exercises": [
-            {
-              "id": "leg-curl",
-              "name": "Leg Curl Machine",
-              "sets": 3,
-              "reps": "10",
-              "rest": "90s",
-              "zone": "machines",
-              "station": "leg-curl",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Seated or lying, whichever the gym has. Line your knee up with the round pivot on the side of the machine, the pad just above your heels. Curl your heels toward your bum, hold one second, then let it back over three seconds until your legs are nearly straight. Hips stay down on the seat. First time: pick a weight you could lift 15 times and stop at 10.",
-              "alts": [
-                {
-                  "id": "stability-ball-ham-curl",
-                  "name": "Stability Ball Hamstring Curl",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "On the floor, heels on a ball, hips up. Roll the ball in toward your bum by bending the knees, keep the hips up, roll it out slowly. 3x10."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Sideways",
-          "why": "The glute muscles that move the leg out to the side, which a squat barely touches. Alone because dumbbells are not allowed in the machine area.",
-          "exercises": [
-            {
-              "id": "machine-hip-abduction",
-              "name": "Hip Abduction Machine",
-              "sets": 3,
-              "reps": "12",
-              "rest": "60s",
-              "zone": "machines",
-              "station": "hip-abduction",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 6,
-              "cue": "DRAFT, tell the note box what is wrong with it. The machine where you sit with pads on the OUTSIDE of your knees and push your legs apart. Set the start lever so your knees begin together. Sit tall, push out as far as your hips open, hold one second, come back slowly. A short range is normal here; the Cossack and 90/90 work on opening. Add weight only if the range stays the same.",
-              "alts": [
-                {
-                  "id": "cable-hip-abduction",
-                  "name": "Cable Hip Abduction",
-                  "zone": "cable",
-                  "station": "cable-adjustable",
-                  "cue": "Ankle strap on the low pulley, stand side-on and sweep the far leg out to the side and back slowly. 12 a side."
-                },
-                {
-                  "id": "banded-hip-abduction",
-                  "name": "Banded Hip Abduction",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Band above the knees, sitting on the end of a bench, push the knees apart and back slowly. 20."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Front of the thigh",
-          "why": "The quads alone, a short finish on the same row of machines. Alone because dumbbells are not allowed in the machine area.",
+          "pairing": "alternate",
+          "label": "Thighs, front then back",
+          "why": "The fronts and backs of the thighs on two machines that stand side by side, taking turns. You did exactly this pair on 27 Nov.",
           "exercises": [
             {
               "log": true,
@@ -583,72 +522,74 @@
               "rangeWidth": 4,
               "cue": "DRAFT, tell the note box what is wrong with it. Knees lined up with the machine's pivot, pad just above the ankles. Straighten your legs fully and hold one second, then lower slowly.",
               "alts": []
+            },
+            {
+              "id": "leg-curl",
+              "name": "Seated Leg Curl",
+              "sets": 3,
+              "reps": "10",
+              "rest": "60s",
+              "zone": "machines",
+              "station": "leg-curl",
+              "log": true,
+              "progression": "weight",
+              "rangeWidth": 4,
+              "cue": "DRAFT, tell the note box what is wrong with it. The SEATED leg curl beside the leg extension. Pad on your lower calves, thigh pad snug. Curl your heels down and under, pause, let it back up slowly. Your 50 kg x 10 is the start.",
+              "alts": [
+                {
+                  "id": "stability-ball-ham-curl",
+                  "name": "Stability Ball Hamstring Curl",
+                  "zone": "benchDb",
+                  "station": null,
+                  "cue": "On the floor, heels on a ball, hips up. Roll the ball in toward your bum by bending the knees, keep the hips up, roll it out slowly. 3x10."
+                }
+              ],
+              "whyHere": "backs of the thighs on two machines that stand side by side, taking turns"
             }
           ]
         },
         {
           "role": "main",
-          "pairing": "fill",
-          "label": "Hips, curl in the rest",
-          "why": "A deep side-to-side squat with a dumbbell: hip range and the inner thighs, loaded so it keeps improving. And the curl rides in its rest, both in the dumbbell area.",
+          "pairing": "alternate",
+          "label": "Arms at the cable",
+          "why": "Triceps on the cable, then the fixed-bar curl beside it, taking turns. The pair you added yourself on 27 Nov.",
           "exercises": [
             {
               "log": true,
-              "id": "cossack-squat",
-              "name": "Cossack Squat",
+              "id": "tricep-pushdown",
+              "name": "Tricep Pushdown",
               "sets": 3,
-              "reps": "6/side",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": null,
+              "reps": "10",
+              "rest": "60s",
+              "zone": "cable",
+              "station": "cable-adjustable",
               "progression": "weight",
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Feet very wide, toes slightly out, a dumbbell held at your chest. Sit down over ONE leg until that thigh is deep, the other leg straight with its toes pointing up. Heel of the bent leg stays down. Stand back up through the middle and go to the other side. Start with no weight or a light dumbbell; depth first.",
-              "alts": [
-                {
-                  "id": "db-lateral-lunge",
-                  "name": "DB Lateral Lunge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Step wide to one side, sit back over that leg with the other straight, push back to standing. Less depth than the Cossack."
-                }
-              ]
+              "rangeWidth": 4,
+              "cue": "DRAFT, tell the note box what is wrong with it. Rope or bar at the top of the cable. Elbows pinned to your sides, push down until your arms are straight, squeeze, back up slowly only to where the elbows stay still.",
+              "alts": []
             },
             {
-              "id": "bicep-curl",
-              "name": "DB Biceps Curl",
-              "zone": "rack",
-              "station": null,
-              "cue": "Standing, a dumbbell in each hand, elbows still at your sides, no swinging. Curl up, squeeze at the top, lower slowly all the way.",
+              "name": "BB Curl (fixed bar)",
               "sets": 3,
               "reps": "8",
               "rest": "90s",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 6,
+              "zone": "cable",
+              "station": null,
+              "rangeWidth": 4,
+              "cue": "DRAFT, tell the note box what is wrong with it. One of the fixed bars, straight or EZ. Elbows pinned to your sides, curl up without swinging your back, lower slowly. Your 38 kg bar x 8 is the start.",
               "alts": [
                 {
-                  "id": "db-hammer-curl",
-                  "name": "DB Hammer Curl",
-                  "sets": 3,
-                  "reps": "10",
-                  "rest": "45s",
-                  "zone": "benchDb",
+                  "id": "bicep-curl",
+                  "name": "DB Biceps Curl",
+                  "zone": "cable",
                   "station": null,
-                  "log": true,
-                  "cue": "Standing, a dumbbell in each hand, palms facing your thighs the whole way, like holding two hammers. Curl both up together until the dumbbells reach shoulder height, elbows staying at your sides, then lower slowly. Your torso does not rock. If your elbows drift forward or your back leans, go lighter.",
-                  "progression": "weight",
-                  "rangeWidth": 5
-                },
-                {
-                  "id": "incline-db-curl",
-                  "name": "Incline DB Curl",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "A dumbbell in each hand on the incline bench. Sit with the backs of your upper arms flat on the slanted pad and keep them there. Curl up until your forearms are vertical, squeeze, then lower ALL THE WAY until the arms are straight. The pad is the point: it makes swinging impossible, so the weight will feel heavier than a standing curl. Start lighter than you think."
+                  "cue": "Dumbbells, palms up, elbows still."
                 }
               ],
-              "whyHere": "the curl rides in its rest, both in the dumbbell area"
+              "id": "bb-curl",
+              "log": true,
+              "progression": "weight",
+              "whyHere": "the fixed-bar curl beside it, taking turns"
             }
           ]
         },
@@ -828,8 +769,8 @@
         {
           "role": "main",
           "pairing": "fill",
-          "label": "Row, triceps in the rest",
-          "why": "The back, on the plate-loaded high row you used on your first day. Log one side. The overhead triceps ride in its rest, because dumbbells are allowed beside a plate-loaded machine: the push at the end of every swim stroke.",
+          "label": "Row, rear shoulders in the rest",
+          "why": "The back, on the plate-loaded high row. Log one side. The reverse fly rides in its rest, because dumbbells are allowed beside a plate-loaded machine: the backs of the shoulders that hold your posture.",
           "exercises": [
             {
               "log": true,
@@ -861,19 +802,27 @@
               ]
             },
             {
-              "id": "db-overhead-tricep-extension",
-              "name": "DB Overhead Tricep Extension",
+              "id": "db-reverse-fly",
+              "name": "DB Reverse Fly",
               "zone": "machines",
               "station": null,
-              "cue": "Sit on the end of the bench, back tall, one dumbbell held in both hands above your head, arms straight. Bend only at the elbows to lower it behind your head until you feel the stretch in the back of your arms, elbows pointing up and staying close. Straighten back up. Upper arms stay still the whole set.",
+              "cue": "DRAFT, tell the note box what is wrong with it. Light dumbbells. Hinge forward until your chest is nearly level with the floor, arms hanging, a small bend in the elbows. Open your arms out to the sides until they are level with your shoulders, squeeze between the shoulder blades, lower slowly. Light and slow beats heavy and swung.",
               "sets": 3,
-              "reps": "8",
+              "reps": "12",
               "rest": "90s",
+              "rangeWidth": 6,
+              "alts": [
+                {
+                  "id": "face-pull",
+                  "name": "Face Pull",
+                  "zone": "cable",
+                  "station": "cable-adjustable",
+                  "cue": "Rope at face height, pull to your forehead, elbows high."
+                }
+              ],
               "log": true,
               "progression": "weight",
-              "rangeWidth": 4,
-              "alts": [],
-              "whyHere": "The overhead triceps ride in its rest"
+              "whyHere": "the reverse fly rides in its rest, because dumbbells are allowed beside a plate-loaded machine"
             }
           ]
         },
@@ -909,74 +858,54 @@
         },
         {
           "role": "main",
-          "pairing": "fill",
-          "label": "Posture, curl in the rest",
-          "why": "The backs of the shoulders that hold your posture, light and slow. The curl rides in its rest: the adjustable cable stands on the free-weight floor, so dumbbells are allowed there.",
+          "pairing": "alternate",
+          "label": "Arms, fixed EZ bars",
+          "why": "Overhead triceps and the curl with the fixed bars, taking turns: what you did on 28 Nov.",
           "exercises": [
             {
-              "id": "face-pull",
-              "name": "Face Pull",
-              "sets": 3,
-              "reps": "12",
-              "rest": "60s",
-              "zone": "cable",
-              "station": "cable-adjustable",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 6,
-              "cue": "DRAFT, tell the note box what is wrong with it. Rope on the cable column at forehead height. Hold the rope ends with thumbs toward you, step back until the arms are straight. Pull the rope to your face, splitting the ends past your ears, elbows high and wide, and squeeze the shoulder blades together for one second. Back slowly. Light: if your lower back leans back, it is too heavy.",
-              "alts": [
-                {
-                  "id": "db-reverse-fly",
-                  "name": "DB Reverse Fly",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Standing, a dumbbell in each hand, chest forward to about 45 degrees, back flat. Open your arms out to the sides until your hands are level with your shoulders, squeeze, lower slowly. Light."
-                },
-                {
-                  "id": "cable-reverse-fly",
-                  "name": "Cable Reverse Fly",
-                  "zone": "cable",
-                  "station": "cable-adjustable",
-                  "cue": "At the cable column, a handle in each hand, arms crossed in front. Open the arms out to the sides until the hands are level with the shoulders, squeeze, back slowly. Light."
-                }
-              ]
-            },
-            {
-              "id": "bicep-curl",
-              "name": "DB Biceps Curl",
-              "zone": "cable",
-              "station": null,
-              "cue": "Standing, a dumbbell in each hand, elbows still at your sides, no swinging. Curl up, squeeze at the top, lower slowly all the way.",
+              "name": "EZ Bar Overhead Extension (fixed bar)",
               "sets": 3,
               "reps": "8",
-              "rest": "60s",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 6,
+              "rest": "90s",
+              "zone": "cable",
+              "station": null,
+              "rangeWidth": 4,
+              "cue": "DRAFT, tell the note box what is wrong with it. One of the fixed EZ bars, standing or sitting tall. Bar overhead, arms straight. Bend only at the elbows to lower it behind your head, elbows pointing up, then straighten. Your 38 kg x 6 is the start.",
               "alts": [
                 {
-                  "id": "db-hammer-curl",
-                  "name": "DB Hammer Curl",
-                  "sets": 3,
-                  "reps": "10",
-                  "rest": "45s",
+                  "id": "db-overhead-tricep-extension",
+                  "name": "DB Overhead Tricep Extension",
                   "zone": "benchDb",
                   "station": null,
-                  "log": true,
-                  "cue": "Standing, a dumbbell in each hand, palms facing your thighs the whole way, like holding two hammers. Curl both up together until the dumbbells reach shoulder height, elbows staying at your sides, then lower slowly. Your torso does not rock. If your elbows drift forward or your back leans, go lighter.",
-                  "progression": "weight",
-                  "rangeWidth": 5
-                },
-                {
-                  "id": "incline-db-curl",
-                  "name": "Incline DB Curl",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "A dumbbell in each hand on the incline bench. Sit with the backs of your upper arms flat on the slanted pad and keep them there. Curl up until your forearms are vertical, squeeze, then lower ALL THE WAY until the arms are straight. The pad is the point: it makes swinging impossible, so the weight will feel heavier than a standing curl. Start lighter than you think."
+                  "cue": "One dumbbell held in both hands overhead, same movement."
                 }
               ],
-              "whyHere": "The curl rides in its rest"
+              "id": "ez-overhead-tricep-extension",
+              "log": true,
+              "progression": "weight"
+            },
+            {
+              "name": "BB Curl (fixed bar)",
+              "sets": 3,
+              "reps": "8",
+              "rest": "90s",
+              "zone": "cable",
+              "station": null,
+              "rangeWidth": 4,
+              "cue": "DRAFT, tell the note box what is wrong with it. One of the fixed bars, straight or EZ. Elbows pinned to your sides, curl up without swinging your back, lower slowly. Your 38 kg bar x 8 is the start.",
+              "alts": [
+                {
+                  "id": "bicep-curl",
+                  "name": "DB Biceps Curl",
+                  "zone": "cable",
+                  "station": null,
+                  "cue": "Dumbbells, palms up, elbows still."
+                }
+              ],
+              "id": "bb-curl",
+              "log": true,
+              "progression": "weight",
+              "whyHere": "the curl with the fixed bars, taking turns"
             }
           ]
         }
@@ -994,9 +923,9 @@
         "pigeon"
       ],
       "$time": {
-        "sets": 24,
-        "fitMin": 75,
-        "fitPlus75thMin": 90,
+        "sets": 21,
+        "fitMin": 67,
+        "fitPlus75thMin": 80,
         "how": "minutes = 10 + 2.7 x sets, from his watch: 21 to 25 sets took 57 to 94 minutes (2026-09-28 to 10-11), and his first Pizarro session was about 26 sets in about 70 minutes (2026-11-18, his words). The slow 2026-08 sessions are left out."
       },
       "blocks": [
@@ -1070,8 +999,8 @@
         {
           "role": "main",
           "pairing": "fill",
-          "label": "Glutes, heavy, suitcase carry in the rest",
-          "why": "The glutes alone. Squats and hip thrusts built about the same glute in a head-to-head study, so the week has both. And the suitcase carry rides in its rest, one dumbbell carried to the plate-loaded hip thrust machine.",
+          "label": "Glutes, overhead press in the rest",
+          "why": "The glutes, heavy, on the plate-loaded hip thrust machine. The standing dumbbell overhead press rides in its rest: you press overhead most sessions, so it is in the week now.",
           "exercises": [
             {
               "id": "machine-hip-thrust",
@@ -1119,139 +1048,27 @@
               ]
             },
             {
-              "log": true,
-              "id": "suitcase-carry",
-              "name": "Suitcase Carry",
+              "name": "Standing DB Overhead Press",
               "sets": 3,
-              "reps": "40s",
+              "reps": "8",
               "rest": "2 min",
               "zone": "machines",
               "station": null,
-              "progression": "weight",
-              "rangeWidth": 4,
-              "bodyweight": false,
-              "cue": "DRAFT, tell the note box what is wrong with it. One heavy dumbbell in one hand, walk tall without leaning toward it, 20 seconds a side. The free side of your body does the work.",
-              "alts": [],
-              "whyHere": "the suitcase carry rides in its rest, one dumbbell carried to the plate-loaded hip thrust machine"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Glutes, lighter",
-          "why": "More glute work on the back extension: round the upper back slightly and drive up with your hips.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "back-extension",
-              "name": "45-Degree Back Extension",
-              "sets": 3,
-              "reps": "10",
-              "rest": "60s",
-              "zone": "machines",
-              "station": "back-extension",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Pad just below your hip bones. Round your upper back slightly and squeeze your glutes to come up until your body is straight, not past it. Hold a plate at your chest when 14 is easy.",
-              "alts": []
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Sideways",
-          "why": "The glute muscles that move the leg out to the side, which a hinge barely touches.",
-          "exercises": [
-            {
-              "id": "machine-hip-abduction",
-              "name": "Hip Abduction Machine",
-              "sets": 3,
-              "reps": "12",
-              "rest": "60s",
-              "zone": "machines",
-              "station": "hip-abduction",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 6,
-              "cue": "DRAFT, tell the note box what is wrong with it. The machine where you sit with pads on the OUTSIDE of your knees and push your legs apart. Set the start lever so your knees begin together. Sit tall, push out as far as your hips open, hold one second, come back slowly. A short range is normal here; the Cossack and 90/90 work on opening. Add weight only if the range stays the same.",
-              "alts": [
-                {
-                  "id": "cable-hip-abduction",
-                  "name": "Cable Hip Abduction",
-                  "zone": "cable",
-                  "station": "cable-adjustable",
-                  "cue": "Ankle strap on the low pulley, stand side-on and sweep the far leg out to the side and back slowly. 12 a side."
-                },
-                {
-                  "id": "banded-hip-abduction",
-                  "name": "Banded Hip Abduction",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Band above the knees, sitting on the end of a bench, push the knees apart and back slowly. 20."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Trunk",
-          "why": "The stomach muscles resisting a twist, at the cable column, before the single-leg work.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "cable-pallof",
-              "name": "Cable Pallof Press",
-              "sets": 3,
-              "reps": "10/side",
-              "rest": "45s",
-              "zone": "cable",
-              "station": "cable-adjustable",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Cable at chest height, stand side-on, both hands on the handle at your chest. Press straight out and hold 2 seconds without letting it twist you, bring it back. Both sides.",
-              "alts": []
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "One leg at a time",
-          "why": "One leg at a time, where you feel the glutes most. Lean slightly forward.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "bulgarian-split-squat",
-              "name": "Bulgarian Split Squat",
-              "sets": 3,
-              "reps": "8/leg",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": "bench",
-              "progression": "weight",
               "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Back foot laces-down on the bench, front foot far enough forward that you can sink straight down. Dumbbells at your sides. Lean your chest slightly forward to put it in the glute, lower until the back knee nearly touches the floor, push up through the front heel.",
-              "alts": [
-                {
-                  "id": "reverse-lunge",
-                  "name": "Reverse Lunge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Step straight back, back knee toward the floor, push up through the front heel."
-                }
-              ]
+              "cue": "DRAFT, tell the note box what is wrong with it. Standing beside the hip thrust machine. Dumbbells at your shoulders, squeeze your bum and stomach so your back does not arch, press straight up, lower to ear height. Start a little under your 26 kg seated weight.",
+              "id": "db-overhead-press",
+              "log": true,
+              "alts": [],
+              "progression": "weight",
+              "whyHere": "the standing dumbbell overhead press rides in its rest"
             }
           ]
         },
         {
           "role": "main",
-          "pairing": "sequence",
-          "label": "Step-up",
-          "why": "Your step-ups, kept in the week on your words: one leg driving you up onto the bench.",
+          "pairing": "fill",
+          "label": "Step-up, suitcase carry in the rest",
+          "why": "Your step-ups: one leg driving you up onto the bench. The suitcase carry rides in its rest with one of the same dumbbells.",
           "exercises": [
             {
               "id": "db-step-up",
@@ -1292,6 +1109,103 @@
                   "cue": "Step forward into each lunge and keep travelling. Harder on balance and on the front knee. 8/leg."
                 }
               ]
+            },
+            {
+              "log": true,
+              "id": "suitcase-carry",
+              "name": "Suitcase Carry",
+              "sets": 3,
+              "reps": "40s",
+              "rest": "2 min",
+              "zone": "benchDb",
+              "station": null,
+              "progression": "weight",
+              "rangeWidth": 4,
+              "bodyweight": false,
+              "cue": "DRAFT, tell the note box what is wrong with it. One heavy dumbbell in one hand, walk tall without leaning toward it, 20 seconds a side. The free side of your body does the work.",
+              "alts": [],
+              "whyHere": "the suitcase carry rides in its rest with one of the same dumbbells"
+            }
+          ]
+        },
+        {
+          "role": "main",
+          "pairing": "alternate",
+          "label": "Sideways and stomach",
+          "why": "The glutes that move the leg out to the side, on the low cable, then the hanging leg raise at the hang beside it, taking turns.",
+          "exercises": [
+            {
+              "id": "cable-hip-abduction",
+              "name": "Cable Hip Abduction",
+              "zone": "cable",
+              "station": "cable-adjustable",
+              "cue": "DRAFT, tell the note box what is wrong with it. Ankle strap on the low pulley. Stand side-on, the strapped leg the one farther from the cable, a hand on the frame. Sweep that leg out to the side, toes forward, hold one second, come back slowly. Small range is fine; your hips decide it.",
+              "sets": 3,
+              "reps": "12/side",
+              "rest": "60s",
+              "rangeWidth": 6,
+              "alts": [
+                {
+                  "id": "machine-hip-abduction",
+                  "name": "Hip Abduction Machine",
+                  "zone": "machines",
+                  "station": "hip-abduction",
+                  "cue": "Pads on the outside of your knees, push your legs apart."
+                }
+              ],
+              "log": true,
+              "progression": "weight"
+            },
+            {
+              "id": "hanging-leg-raise",
+              "name": "Hanging Leg Raise",
+              "sets": 3,
+              "reps": "10",
+              "rest": "60s",
+              "zone": "cable",
+              "station": "cable-hang",
+              "log": true,
+              "cue": "DRAFT, tell the note box what is wrong with it. Hang from the bar, hands shoulder width, shoulders pulled down away from your ears. Brace your stomach, then lift your legs nearly straight until your feet reach hip height, curling your hips up at the top. Lower over two seconds without swinging. When ten clean reps are easy, lift higher.",
+              "progression": "reps",
+              "bodyweight": true,
+              "alts": [
+                {
+                  "id": "plank-shoulder-taps",
+                  "name": "Plank w/ Shoulder Taps",
+                  "zone": "benchDb",
+                  "station": null,
+                  "cue": "On the floor. High plank on your hands, feet wide apart for balance. Tap one hand to the opposite shoulder, put it back, tap with the other. Success looks like: your hips do not rock side to side as the hand leaves the floor. If they rock, put your feet wider. 3x10 each side.",
+                  "sets": 3,
+                  "reps": "10/side"
+                },
+                {
+                  "id": "band-pallof",
+                  "name": "Band Pallof Press",
+                  "zone": "rack",
+                  "station": "rack",
+                  "cue": "Band anchored at chest height on a rack post, stand sideways, both hands on the band at your chest. Press straight out and resist the twist, hold 2 seconds. Only if every cable column is taken: there is no way to record which band you used, so the number cannot move."
+                },
+                {
+                  "id": "hollow-hold",
+                  "name": "Hollow Hold",
+                  "zone": "benchDb",
+                  "station": null,
+                  "cue": "Lower back pressed flat into the floor, arms overhead and legs straight and lifted, so your body makes a shallow banana. Bend the knees or keep arms at your sides if the back lifts. 3x20s.",
+                  "sets": 3,
+                  "reps": "20s"
+                },
+                {
+                  "id": "side-plank",
+                  "name": "Side Plank",
+                  "zone": "benchDb",
+                  "station": null,
+                  "cue": "On one forearm, body in a straight line from head to heels, hips lifted and held up. Drop to the knees if the hips sag. 3x30s per side.",
+                  "sets": 3,
+                  "reps": "30s/side"
+                }
+              ],
+              "rangeWidth": 5,
+              "whyHere": "the hanging leg raise at the hang beside it, taking turns"
             }
           ]
         }
@@ -1308,9 +1222,9 @@
         "thoracic"
       ],
       "$time": {
-        "sets": 24,
-        "fitMin": 75,
-        "fitPlus75thMin": 90,
+        "sets": 21,
+        "fitMin": 67,
+        "fitPlus75thMin": 80,
         "how": "minutes = 10 + 2.7 x sets, from his watch: 21 to 25 sets took 57 to 94 minutes (2026-09-28 to 10-11), and his first Pizarro session was about 26 sets in about 70 minutes (2026-11-18, his words). The slow 2026-08 sessions are left out."
       },
       "blocks": [
@@ -1401,82 +1315,31 @@
         },
         {
           "role": "main",
-          "pairing": "sequence",
-          "label": "Posture",
-          "why": "The backs of the shoulders, on the same machine as the pec fly turned round. Alone because dumbbells are not allowed in the machine area.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "pec-deck-rear-delt",
-              "name": "Rear Delt Machine",
-              "sets": 3,
-              "reps": "12",
-              "rest": "60s",
-              "zone": "machines",
-              "station": "pec-deck",
-              "progression": "weight",
-              "rangeWidth": 6,
-              "cue": "DRAFT, tell the note box what is wrong with it. Sit facing the pad of the pec fly machine, handles in front at shoulder height. Open your arms out to the sides until the hands are level with your shoulders, squeeze one second, back slowly. Light.",
-              "alts": [
-                {
-                  "id": "cable-reverse-fly",
-                  "name": "Cable Reverse Fly",
-                  "zone": "cable",
-                  "station": "cable-adjustable",
-                  "cue": "A handle in each hand, arms crossed in front, open out to the sides, squeeze, back slowly. Light."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
           "pairing": "fill",
-          "label": "Row, hammer curl in the rest",
-          "why": "A row one arm at a time, with the dumbbells, for the middle of the back. And the hammer curl rides in its rest, at the same bench.",
+          "label": "Row at the rack, hammer curl in the rest",
+          "why": "The barbell row, the way you did it on 24 Nov, for the middle of the back. And the hammer curl rides in its rest, dumbbells carried to the rack.",
           "exercises": [
             {
-              "id": "db-single-arm-row",
-              "name": "DB Single-Arm Row",
+              "id": "bb-row",
+              "name": "BB Row",
+              "zone": "rack",
+              "station": "rack",
+              "cue": "DRAFT, tell the note box what is wrong with it. Same hinge as the RDL: knees soft, chest over the bar, back flat. Pull the bar to your lower ribs, elbows back, squeeze the shoulder blades together for a moment, lower under control. If your back rounds or you stand up to move it, the weight is too heavy. Log the total with the bar.",
               "sets": 3,
-              "reps": "8/arm",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": "bench",
-              "log": true,
-              "cue": "DRAFT, tell the note box what is wrong with it. Same bench as the press, set flat for this. One knee and the same-side hand on the bench, the other foot on the floor, back flat. Dumbbell hanging straight down. Pull it to your hip by driving the ELBOW back past your ribs, pause, lower all the way until the shoulder stretches. All reps on one arm, then the other. Your back does not twist to lift it.",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "firstWeight": {
-                "weight": 22,
-                "say": "First try: start with a 22 kg dumbbell and work up until 8 an arm feels hard, about 2 left in the tank. Log that weight."
-              },
+              "reps": "8",
+              "rest": "2 min",
+              "rangeWidth": 2,
               "alts": [
                 {
-                  "id": "bb-row",
-                  "name": "BB Row",
-                  "zone": "rack",
-                  "station": "rack",
-                  "cue": "Hinge forward until your chest is roughly parallel to the floor, knees slightly bent, back flat. Breathe in and brace. Pull the bar to your belly button by driving your ELBOWS back past your ribs, then lower it all the way under control. Same bar as the bench: change the plates, not the rack. If you have to stand up to move the bar, it is too heavy."
-                },
-                {
-                  "id": "seated-cable-row",
-                  "name": "Seated Cable Row",
-                  "zone": "cable",
-                  "station": "cable-row",
-                  "cue": "Tall chest, pull the handle to your stomach, squeeze the shoulder blades, let it stretch all the way forward."
-                },
-                {
-                  "id": "chest-supported-row",
-                  "name": "Chest-Supported DB Row",
+                  "id": "db-single-arm-row",
+                  "name": "DB Single-Arm Row",
                   "zone": "benchDb",
                   "station": "bench",
-                  "cue": "Same bench as the press, one notch steeper, lying face down with your chest on the pad and a dumbbell in each hand. Pull your elbows back past your ribs and squeeze your shoulder blades together, then lower until the arms are straight. The bench holds your back still, so nothing can cheat.",
-                  "sets": 3,
-                  "reps": "8",
-                  "rest": "90s"
+                  "cue": "One hand and knee on the bench, pull the dumbbell to your hip. 8 an arm."
                 }
-              ]
+              ],
+              "log": true,
+              "progression": "weight"
             },
             {
               "log": true,
@@ -1485,86 +1348,66 @@
               "sets": 3,
               "reps": "10",
               "rest": "90s",
-              "zone": "benchDb",
+              "zone": "rack",
               "station": null,
               "progression": "weight",
               "rangeWidth": 4,
               "cue": "DRAFT, tell the note box what is wrong with it. Palms facing each other, elbows at your sides, curl up without swinging, lower slowly.",
               "alts": [],
-              "whyHere": "the hammer curl rides in its rest, at the same bench"
+              "whyHere": "the hammer curl rides in its rest, dumbbells carried to the rack"
             }
           ]
         },
         {
           "role": "main",
           "pairing": "fill",
-          "label": "Triceps, leg raise in the rest",
-          "why": "The backs of the arms at the cable, the push at the end of a swim stroke. The hanging leg raise rides in its rest, from the hanging spot in the cable zone: legs lifted straight without swinging.",
+          "label": "Overhead press, rear shoulders in the rest",
+          "why": "The standing barbell press, in the same rack, which you have added on your own twice. The reverse fly rides in its rest for posture.",
           "exercises": [
             {
-              "log": true,
-              "id": "tricep-pushdown",
-              "name": "Tricep Pushdown",
+              "name": "BB Overhead Press",
               "sets": 3,
-              "reps": "10",
-              "rest": "60s",
-              "zone": "cable",
-              "station": "cable-adjustable",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Rope or bar at the top of the cable. Elbows pinned to your sides, push down until your arms are straight, squeeze, back up slowly only to where the elbows stay still.",
-              "alts": []
-            },
-            {
-              "id": "hanging-leg-raise",
-              "name": "Hanging Leg Raise",
-              "sets": 3,
-              "reps": "10",
-              "rest": "60s",
-              "zone": "cable",
-              "station": "cable-hang",
-              "log": true,
-              "cue": "DRAFT, tell the note box what is wrong with it. Hang from the bar, hands shoulder width, shoulders pulled down away from your ears. Brace your stomach, then lift your legs nearly straight until your feet reach hip height, curling your hips up at the top. Lower over two seconds without swinging. When ten clean reps are easy, lift higher.",
-              "progression": "reps",
-              "bodyweight": true,
+              "reps": "6",
+              "rest": "2 min",
+              "zone": "rack",
+              "station": "rack",
+              "rangeWidth": 2,
+              "cue": "DRAFT, tell the note box what is wrong with it. Standing, bar on the front of your shoulders, hands just outside them. Squeeze your bum and stomach so your lower back does not arch. Press straight up and move your head back out of the way, then through once the bar passes your forehead. Lock out over the middle of your foot. Log the total with the bar (15 kg a side = 50).",
               "alts": [
                 {
-                  "id": "plank-shoulder-taps",
-                  "name": "Plank w/ Shoulder Taps",
+                  "id": "db-seated-ohp",
+                  "name": "Seated DB Shoulder Press",
                   "zone": "benchDb",
-                  "station": null,
-                  "cue": "On the floor. High plank on your hands, feet wide apart for balance. Tap one hand to the opposite shoulder, put it back, tap with the other. Success looks like: your hips do not rock side to side as the hand leaves the floor. If they rock, put your feet wider. 3x10 each side.",
-                  "sets": 3,
-                  "reps": "10/side"
-                },
-                {
-                  "id": "band-pallof",
-                  "name": "Band Pallof Press",
-                  "zone": "rack",
-                  "station": "rack",
-                  "cue": "Band anchored at chest height on a rack post, stand sideways, both hands on the band at your chest. Press straight out and resist the twist, hold 2 seconds. Only if every cable column is taken: there is no way to record which band you used, so the number cannot move."
-                },
-                {
-                  "id": "hollow-hold",
-                  "name": "Hollow Hold",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Lower back pressed flat into the floor, arms overhead and legs straight and lifted, so your body makes a shallow banana. Bend the knees or keep arms at your sides if the back lifts. 3x20s.",
-                  "sets": 3,
-                  "reps": "20s"
-                },
-                {
-                  "id": "side-plank",
-                  "name": "Side Plank",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "On one forearm, body in a straight line from head to heels, hips lifted and held up. Drop to the knees if the hips sag. 3x30s per side.",
-                  "sets": 3,
-                  "reps": "30s/side"
+                  "station": "bench",
+                  "cue": "Bench upright, dumbbells at your shoulders, press up until the arms are straight, lower to ear height."
                 }
               ],
-              "rangeWidth": 5,
-              "whyHere": "The hanging leg raise rides in its rest"
+              "id": "bb-overhead-press",
+              "log": true,
+              "progression": "weight"
+            },
+            {
+              "id": "db-reverse-fly",
+              "name": "DB Reverse Fly",
+              "zone": "rack",
+              "station": null,
+              "cue": "DRAFT, tell the note box what is wrong with it. Light dumbbells. Hinge forward until your chest is nearly level with the floor, arms hanging, a small bend in the elbows. Open your arms out to the sides until they are level with your shoulders, squeeze between the shoulder blades, lower slowly. Light and slow beats heavy and swung.",
+              "sets": 3,
+              "reps": "12",
+              "rest": "90s",
+              "rangeWidth": 6,
+              "alts": [
+                {
+                  "id": "face-pull",
+                  "name": "Face Pull",
+                  "zone": "cable",
+                  "station": "cable-adjustable",
+                  "cue": "Rope at face height, pull to your forehead, elbows high."
+                }
+              ],
+              "log": true,
+              "progression": "weight",
+              "whyHere": "the reverse fly rides in its rest for posture"
             }
           ]
         }
@@ -1581,9 +1424,9 @@
         "hip90"
       ],
       "$time": {
-        "sets": 24,
-        "fitMin": 75,
-        "fitPlus75thMin": 90,
+        "sets": 18,
+        "fitMin": 59,
+        "fitPlus75thMin": 70,
         "how": "minutes = 10 + 2.7 x sets, from his watch: 21 to 25 sets took 57 to 94 minutes (2026-09-28 to 10-11), and his first Pizarro session was about 26 sets in about 70 minutes (2026-11-18, his words). The slow 2026-08 sessions are left out."
       },
       "blocks": [
@@ -1612,8 +1455,8 @@
         {
           "role": "main",
           "pairing": "fill",
-          "label": "Hips, farmer carry in the rest",
-          "why": "The deep side-to-side squat again, for hip range and the inner thighs. And the farmer carry rides in its rest, in the dumbbell area.",
+          "label": "Hips, overhead press in the rest",
+          "why": "The deep side-to-side squat, for hip range and the inner thighs. The seated dumbbell overhead press rides in its rest on the bench beside you: your own pairing of 26 Nov.",
           "exercises": [
             {
               "log": true,
@@ -1638,51 +1481,19 @@
               ]
             },
             {
-              "id": "farmer-carry",
-              "name": "Farmer Carry",
+              "name": "Seated DB Overhead Press",
               "sets": 3,
-              "reps": "40s",
+              "reps": "8",
               "rest": "90s",
               "zone": "benchDb",
-              "station": null,
+              "station": "bench",
+              "rangeWidth": 2,
+              "cue": "DRAFT, tell the note box what is wrong with it. Bench upright. Dumbbells at your shoulders, palms forward. Press up until your arms are straight, lower to ear height. Back stays on the pad. Your 26 kg x 8 is the start.",
+              "id": "db-seated-ohp",
               "log": true,
-              "cue": "DRAFT, tell the note box what is wrong with it. Heaviest dumbbells you can hold for the time. Grip the handle dead in the middle so the dumbbell hangs level, squeeze hard, shoulders down, arms tight against your sides, and take short quick steps: long steps start the swing. Walk tall. When the time is easy, take the next dumbbell up.",
-              "progression": "time",
-              "timed": true,
-              "bodyweight": false,
-              "alts": [
-                {
-                  "id": "db-hold",
-                  "name": "DB Static Hold",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Heavy dumbbells held at your sides, standing still and tall for the seconds shown. Use this when the floor is too crowded to walk.",
-                  "timed": true,
-                  "bodyweight": false
-                },
-                {
-                  "id": "kb-farmer-carry",
-                  "name": "KB Farmer Carry",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Kettlebells instead, if the gym has them. Use this one when the dumbbells are taken, not when you want it heavier. They hang differently and swing a little, so the grip works harder at the same weight."
-                },
-                {
-                  "id": "kb-suitcase-hold",
-                  "name": "KB Suitcase Hold",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "One kettlebell in one hand, stand still and tall for the seconds shown. Use this if the floor is too crowded to walk."
-                },
-                {
-                  "id": "suitcase-carry",
-                  "name": "Suitcase Carry",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "One dumbbell only. Much harder on the side you are NOT carrying, because it has to stop you leaning. Swap hands each set."
-                }
-              ],
-              "whyHere": "the farmer carry rides in its rest, in the dumbbell area"
+              "alts": [],
+              "progression": "weight",
+              "whyHere": "the seated dumbbell overhead press rides in its rest on the bench beside you"
             }
           ]
         },
@@ -1797,73 +1608,6 @@
                   "cue": "On the floor. Lie on your back, one heel planted close to your butt, the other leg lifted and held straight out. Push through the planted heel and lift your hips until your body is a straight line from knee to shoulder, then lower slowly. Success looks like: you feel it in the back of the planted thigh and the butt cheek, not in your lower back. If you feel your lower back, your hips went too high. 3x12 each side.",
                   "sets": 3,
                   "reps": "12/side"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Back of the thigh",
-          "why": "The hamstrings directly, on the machine.",
-          "exercises": [
-            {
-              "id": "leg-curl",
-              "name": "Leg Curl Machine",
-              "sets": 3,
-              "reps": "10",
-              "rest": "90s",
-              "zone": "machines",
-              "station": "leg-curl",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Seated or lying, whichever the gym has. Line your knee up with the round pivot on the side of the machine, the pad just above your heels. Curl your heels toward your bum, hold one second, then let it back over three seconds until your legs are nearly straight. Hips stay down on the seat. First time: pick a weight you could lift 15 times and stop at 10.",
-              "alts": [
-                {
-                  "id": "stability-ball-ham-curl",
-                  "name": "Stability Ball Hamstring Curl",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "On the floor, heels on a ball, hips up. Roll the ball in toward your bum by bending the knees, keep the hips up, roll it out slowly. 3x10."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Posture",
-          "why": "The backs of the shoulders that hold your posture, light and slow.",
-          "exercises": [
-            {
-              "id": "face-pull",
-              "name": "Face Pull",
-              "sets": 3,
-              "reps": "12",
-              "rest": "60s",
-              "zone": "cable",
-              "station": "cable-adjustable",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 6,
-              "cue": "DRAFT, tell the note box what is wrong with it. Rope on the cable column at forehead height. Hold the rope ends with thumbs toward you, step back until the arms are straight. Pull the rope to your face, splitting the ends past your ears, elbows high and wide, and squeeze the shoulder blades together for one second. Back slowly. Light: if your lower back leans back, it is too heavy.",
-              "alts": [
-                {
-                  "id": "db-reverse-fly",
-                  "name": "DB Reverse Fly",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Standing, a dumbbell in each hand, chest forward to about 45 degrees, back flat. Open your arms out to the sides until your hands are level with your shoulders, squeeze, lower slowly. Light."
-                },
-                {
-                  "id": "cable-reverse-fly",
-                  "name": "Cable Reverse Fly",
-                  "zone": "cable",
-                  "station": "cable-adjustable",
-                  "cue": "At the cable column, a handle in each hand, arms crossed in front. Open the arms out to the sides until the hands are level with the shoulders, squeeze, back slowly. Light."
                 }
               ]
             }

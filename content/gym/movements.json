@@ -443,11 +443,21 @@
       "variants": [
         {
           "id": "leg-curl",
-          "name": "Leg Curl Machine",
+          "name": "Seated Leg Curl",
           "implement": "machine",
           "zone": "machines",
           "station": "leg-curl",
-          "loadable": true
+          "loadable": true,
+          "note": "The SEATED leg curl beside the leg extension in his row of 2026-11-27. His seated sets: 50 kg x 10 x 3 on 2026-11-27 (note #83). The 110 kg sets of 11-19 and 11-23 were a different machine and moved to lying-leg-curl on 2026-12-03."
+        },
+        {
+          "id": "lying-leg-curl",
+          "name": "Lying Leg Curl",
+          "implement": "machine",
+          "zone": "machines",
+          "station": null,
+          "loadable": true,
+          "note": "History only, not in the week. Holds the 110 kg leg curl sets of 2026-11-19 and 11-23, taken to be the lying machine because the seated one took 50 kg on 11-27; the two stacks are not comparable, so they no longer share one progression."
         },
         {
           "id": "stability-ball-ham-curl",
@@ -1300,6 +1310,15 @@
             "tricep-pushdown-alt"
           ],
           "$station": "MOVED TO THE ADJUSTABLE COLUMN 2026-09-06 on his words: \"The lat pull down is a station within the cable station, but it is only used for lat pulldowns. Same thing as the cable seated row... the straight arm pull down is the one that I do standing and that I can move around the pulley thing. It is the same place where I could do tricep pushdowns.\" An equipment fact only he could know; the catalogue had it wrong and called two exercises he cannot do together one station."
+        },
+        {
+          "id": "ez-overhead-tricep-extension",
+          "name": "EZ Bar Overhead Extension (fixed bar)",
+          "implement": "barbell",
+          "zone": "benchDb",
+          "station": null,
+          "loadable": true,
+          "note": "Fixed EZ bar, no plates. First logged 2026-11-28, note #85: 38 kg x 6 x 3, taking turns with the fixed-bar curl."
         },
         {
           "id": "db-overhead-tricep-extension",

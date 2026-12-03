@@ -1105,7 +1105,10 @@ const CASES = [
       /* 2026-11-19: was lat pulldown + cable Pallof on two cable columns, whose adjacency is only
          carried from Calgary now. A plate-loaded machine and a carried dumbbell is the same claim with
          no fixture question: quads against biceps. */
-      const target = rebuildBlockAs(p, 'hack-squat', 'db-hammer-curl');
+      /* 2026-12-03: the partner was db-hammer-curl until the rebuilt week put the hammer curl in
+         Upper 2, the day this helper now picks, and the case failed on a duplicate id instead. The DB
+         curl is out of the week, and the claim stays true: quads against biceps. */
+      const target = rebuildBlockAs(p, 'hack-squat', 'bicep-curl');
       const partner = target.exercises[1];
       const clause = `${partner.name} goes in the rest because the ${target.exercises[0].name} does not use it.`;
       partner.whyHere = clause;
