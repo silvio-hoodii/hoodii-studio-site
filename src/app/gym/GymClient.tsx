@@ -17,6 +17,7 @@ import {
 } from '@/lib/gym/program-shared';
 import type { Gear } from '@/lib/gym/program-shared';
 import { NOTE_KINDS, NOTE_KIND_LABELS, type NoteKind } from '@/lib/gym/note-kinds';
+import { parseQuickLog, describeSets, type QuickEntry } from '@/lib/gym/quick-log.mts';
 
 /* WHICH BLOCK A FILLED REST BELONGS TO, found by the LEAD LIFT'S ID rather than by a stored index.
  *
@@ -53,6 +54,10 @@ interface Props {
   /** The most recent session with logged work and the heaviest set of each lift in it. Rendered
    *  under the day title. His words, 2026-09-06: "I don't even know what I did last session." */
   lastSession: { date: string; day: string | null; title: string | null; lifts: { id: string; name: string; weight: number | null; reps: number | null }[] } | null;
+  /** Every name the quick-log box can read his text as (catalogue variants, aliases, programme slots). */
+  quickIndex: QuickEntry[];
+  /** Per day key, what he did OFF the card the last time he trained that day. See getLastDayExtras. */
+  dayExtras: Record<string, { date: string; lifts: { id: string; name: string; weight: number | null; reps: number | null; sets: number }[] }>;
   /* NO `streak` PROP. It was passed in and read by the line removed on 2026-08-27 below, and a prop
      that arrives and is never read is the exact shape of the `rir` column this repo dropped the same
      day: declared in an interface, sent on every render, used by nothing. Removing it also drops a
@@ -219,7 +224,7 @@ const swapKey = (date: string) => `gym:swaps:${date}`;
 /** Where a running rest timer's end time is kept, so a discarded tab comes back with it. */
 const TIMER_KEY = 'gym:timer';
 
-export default function GymClient({ program, warmups, cooldowns, extraSuggestions, nextUp, fillOptions, lastSession, sessionDate, barbellIds, gear }: Props) {
+export default function GymClient({ program, warmups, cooldowns, extraSuggestions, nextUp, fillOptions, lastSession, sessionDate, barbellIds, gear, quickIndex, dayExtras }: Props) {
   const U = gear.unit;
   /* `todayDay` first. `nextDay` is what to train NEXT, and once today's first set lands the cycle
    * has already advanced past today, so opening on it showed a different workout with every box
@@ -899,7 +904,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       weight: entry.weight === '' ? null : Number(entry.weight),
       reps: entry.reps === '' ? null : Number(entry.reps),
       done: entry.done,
-      swappedFrom: swaps[slotId] ? slotId : null,
+      /* `eff.id !== slotId` as well, since 2026-12-03: the quick log swaps a slot and writes its sets in
+         the same tick, before `swaps` has re-rendered, and the row still has to say what it replaced. */
+      swappedFrom: swaps[slotId] || eff.id !== slotId ? slotId : null,
       suggW: p?.suggestion.weight ?? null,
       suggR: p?.suggestion.reps ?? null,
       /* The lead lift, when this set was done in its rest. Undefined everywhere else, and the route
@@ -1043,6 +1050,78 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       weight: null, reps: Number(reps),
     });
     setExtraLog((prev) => [...prev, { id, name, weight: '', reps }]);
+  }
+
+  /* ---- THE QUICK LOG, since 2026-12-03 ----
+   *
+   * His words that day: "because it's so damn hard for me to, in the UX UI, swap an exercise, then I
+   * just find myself taking notes ... I just have to do it fast so I don't lose time." The gym decides
+   * what is free; the plan cannot know. So he types what he did the way he already writes notes
+   * ("bb row 60x8x3 with goblet db 30x10x3"), the page shows how it read it, and one tap logs it:
+   *
+   *   a lift on a card today          fills that card's next empty sets, ticked
+   *   an alternative on a card        swaps the card to it (only while the card is empty), then fills it
+   *   anything else he names          an off-plan set, exactly like the "Did something else" box
+   *   a line it cannot read           saved as a note, the thing that happened before this existed
+   *
+   * Every row goes through `write`, so the offline queue and the 401 handling cover it. */
+  const [quick, setQuick] = useState('');
+  const quickLines = useMemo(() => {
+    if (!quick.trim()) return [];
+    const onCard = new Set(day.blocks.flatMap((b) => b.exercises.flatMap((e) => [e.id, ...(e.alts ?? []).map((a) => a.id)])));
+    const inWeek = new Set(Object.values(program.days).flatMap((d) => d.blocks.flatMap((b) => b.exercises.map((e) => e.id))));
+    return parseQuickLog(quick, quickIndex, (id) => (onCard.has(id) ? 2 : inWeek.has(id) ? 1 : 0));
+  }, [quick, quickIndex, day, program]);
+
+  function logQuick() {
+    const toNote: string[] = [];
+    const claimed = new Set<string>();
+    for (const ln of quickLines) {
+      if (!ln.ok || !ln.match) { toNote.push(ln.raw); continue; }
+      const id = ln.match.id;
+      let target: { slot: Exercise; eff: Exercise } | null = null;
+      for (const b of blocks) for (const e of b.exercises) {
+        if (!target && e.log && effOf(e).id === id) target = { slot: e, eff: effOf(e) };
+      }
+      if (!target) {
+        for (const b of blocks) for (const e of b.exercises) {
+          if (target || !e.log || swaps[e.id] || claimed.has(e.id)) continue;
+          const alt = (e.alts ?? []).find((a) => a.id === id);
+          if (!alt || (sets[e.id] ?? []).some(performed) || effIdsNow.has(alt.id) || fillIdsNow.has(alt.id)) continue;
+          swapExercise(e.id, alt);
+          claimed.add(e.id);
+          target = { slot: e, eff: effectiveExercise(e, alt) };
+        }
+      }
+      if (target) {
+        const arr = sets[target.eff.id] ?? [];
+        let idx = 0;
+        for (const s of ln.sets) {
+          while (performed(arr[idx])) idx++;
+          const entry: SetEntry = { weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps), done: true };
+          updateSet(target.eff.id, idx, entry);
+          autosave(target.slot.id, target.eff, idx, entry);
+          idx++;
+        }
+        continue;
+      }
+      ln.sets.forEach((s, i) => {
+        void write(`extra:${date}:${id}:${Date.now()}:${i}`, '/gym/api/set', {
+          date, day: activeDay, dayTitle: day.title,
+          exerciseId: id, exerciseName: ln.match!.name, offPlan: true,
+          weight: s.weight, reps: s.reps,
+        });
+      });
+      setExtraLog((prev) => [...prev, ...ln.sets.map((s) => ({
+        id, name: ln.match!.name, weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps),
+      }))]);
+    }
+    if (toNote.length) {
+      void write(`note:${date}:${Date.now()}:${noteSeq.current++}`, '/gym/api/note', {
+        date, day: activeDay, dayTitle: day.title, body: toNote.join('\n'),
+      });
+    }
+    setQuick('');
   }
 
   /** Sends the note, and clears the box only if it actually landed. A queued note stays on screen
@@ -1426,6 +1505,56 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           )}
         </div>
       )}
+
+      {/* LAST TIME ON THIS DAY, WHAT HE DID INSTEAD, since 2026-12-03. The page adjusts to the gym he
+        * actually finds: what he swapped or added the last time he trained this day, and one tap puts it
+        * in the quick log to log again or edit. Hidden on the day it happened (it is already logged). */}
+      {(() => {
+        const ex = dayExtras[activeDay];
+        if (!ex || ex.date === date || !ex.lifts.length) return null;
+        const text = ex.lifts.map((l) => (l.weight != null ? `${l.name} ${l.weight}x${l.reps ?? ''}x${l.sets}` : `${l.name} ${l.reps ?? ''}x${l.sets}`)).join('\n');
+        return (
+          <div className="lasttime">
+            <span className="lasttime-k">Last {splitName(day)}, instead</span>{' '}
+            {ex.lifts.map((l, i) => (
+              <span key={l.id} className="tnum">
+                {i > 0 && ' · '}
+                {l.name}{l.weight != null ? ` ${l.weight}` : ''}{l.reps != null ? `×${l.reps}` : ''}
+              </span>
+            ))}
+            {' '}
+            <button className="swap-toggle" onClick={() => setQuick(text)}>Same again</button>
+          </div>
+        );
+      })()}
+
+      {/* THE QUICK LOG. Type it like a note; see logQuick for where each line goes. */}
+      <div className="extra-box">
+        <div className="section-label">Quick log</div>
+        <textarea
+          className="quick-box"
+          value={quick}
+          onChange={(e) => setQuick(e.target.value)}
+          rows={2}
+          placeholder="bb row 60x8x3 with goblet 30x10x3"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        {quickLines.length > 0 && (
+          <div className="extra-list">
+            {quickLines.map((ln, i) => (
+              <div className="extra-item" key={i}>
+                {ln.ok && ln.match ? `${ln.match.name}: ${describeSets(ln.sets, U)}` : `Note: ${ln.raw}`}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="note-actions">
+          <button className="btn" onClick={logQuick} disabled={!quickLines.length || sessionRead !== 'ready'}>
+            Log it
+          </button>
+        </div>
+      </div>
 
       {/* THREE PARAGRAPHS WERE HERE AND THEY ARE NOT COMING BACK. Removed 2026-08-27 on his ruling,
         * with the blurb under the h1 in page.tsx. Read this before restoring any of them.

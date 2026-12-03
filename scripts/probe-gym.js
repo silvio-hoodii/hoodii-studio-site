@@ -1611,6 +1611,49 @@
       };
     },
 
+    /* THE QUICK LOG, 2026-12-03. One line of his shorthand naming a lift on the card, one naming a
+       lift off it, and one that is not a lift. The first must fill the card's own set rows (card writes,
+       numbered 1 to 3, not off-plan), the second must append off-plan sets, the third must go to the
+       note route, and the card must show the numbers. Runs on Upper 2, where the barbell row is a slot. */
+    async quickLogRoutesEachLine() {
+      await drain();
+      const prevMode = state.mode;
+      state.mode = 'ok';
+      /* Earlier tests leave the session read failing or answered from a fixture; this one needs a real ready page. */
+      state.sessionFail = false; state.sessionRows = null; state.sessionDelay = 0;
+      const tab = $$('.tab').find((t) => /^upper 2$/i.test(text(t)));
+      if (tab && !tab.classList.contains('on')) { tab.click(); await settled(); } else { await rehydrate(); }
+      await settled();
+      const box = $$('.extra-box textarea')[0];
+      if (!box) { state.mode = prevMode; return { pass: false, detail: 'no quick-log textarea in an .extra-box' }; }
+      const rowCard = $$('.ex[data-slot]').find((c) => c.dataset.slot === 'bb-row');
+      if (!rowCard) { state.mode = prevMode; return { pass: false, detail: 'no bb-row card on Upper 2' }; }
+      const before = firstInputs(rowCard).map((i) => i.value);
+      const mark = since();
+      type(box, 'bb row 61x8x3 with ez curls 38x8x3\nthe pec fly machines are shit');
+      await sleep(100);
+      const preview = $$('.extra-item', box.closest('.extra-box')).map(text);
+      const btn = $$('button', box.closest('.extra-box')).find((b) => /log it/i.test(text(b)));
+      btn?.click();
+      await waitFor(() => mark().filter((c) => c.url.includes('/gym/api/')).length >= 7, 3000);
+      const calls = mark();
+      const card = calls.filter((c) => c.url.includes('/gym/api/set') && c.body?.exerciseId === 'bb-row');
+      const off = calls.filter((c) => c.url.includes('/gym/api/set') && c.body?.offPlan === true);
+      const notes = calls.filter((c) => c.url.includes('/gym/api/note'));
+      const after = firstInputs(cardBySlot('bb-row')).map((i) => i.value);
+      state.mode = prevMode;
+      const pass = preview.length === 3
+        && card.length === 3 && card.every((c) => !c.body.offPlan && c.body.weight === 61 && c.body.reps === 8)
+        && JSON.stringify(card.map((c) => c.body.setIdx).sort()) === '[1,2,3]'
+        && off.length === 3 && off.every((c) => c.body.exerciseId === 'bb-curl' && c.body.weight === 38)
+        && notes.length === 1 && /pec fly/.test(notes[0].body?.body ?? '')
+        && after[0] === '61' && box.value === '';
+      return {
+        pass,
+        detail: { preview, cardWrites: card.map((c) => c.body), offPlan: off.length, notes: notes.map((n) => n.body?.body), before, after },
+      };
+    },
+
     /* EXACTLY ONE LANDED FINISH across a full run, since 2026-09-27. It passed on any number of posts
        as long as their bodies matched, so a finish sent three times read green. Refused attempts
        (401, 409, no network) are counted separately: they are the tests above doing their job.

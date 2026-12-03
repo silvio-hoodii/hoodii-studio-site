@@ -495,7 +495,8 @@
 }
 
 /* ---- note from the floor ---- */
-.training .note-box {
+.training .note-box,
+.training .quick-box {
   width: 100%;
   font-family: var(--font-sans);
   /* 16px, same non-negotiable as the set inputs: below it iOS zooms the page on focus, and here
@@ -509,6 +510,7 @@
   color: var(--foreground);
   resize: vertical;
 }
+.training .quick-box:focus,
 .training .note-box:focus { outline: none; border-color: var(--foreground); }
 .training .note-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .training .note-actions .btn { min-height: 44px; }

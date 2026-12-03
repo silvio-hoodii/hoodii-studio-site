@@ -1,7 +1,8 @@
 import { loadProgram, loadWarmups, loadCooldowns, loadExtraSuggestions, loadMovements } from '@/lib/gym/program';
 import { computeFillOptions } from '@/lib/gym/fill';
 import { computeNextUp } from '@/lib/gym/cycle';
-import { getNotes, countNotes, getLoggedHistory, getLastSessionSummary, getCarriedSession } from '@/lib/gym/db';
+import { getNotes, countNotes, getLoggedHistory, getLastSessionSummary, getCarriedSession, getLastDayExtras } from '@/lib/gym/db';
+import type { QuickEntry } from '@/lib/gym/quick-log.mts';
 import { splitName } from '@/lib/gym/program-shared';
 import { barbellIds, variantType, gear, historyTravels, GYM_SINCE } from '@/lib/gym/ladder';
 import type { DayKey, Program } from '@/lib/gym/types';
@@ -31,7 +32,7 @@ export default async function GymHome() {
   const now = today();
   const [
     program, warmups, cooldowns, extraSuggestions, movements,
-    nextUp, notes, logRows, logTotal, noteCount, loggedHistory, lastSession, carried,
+    nextUp, notes, logRows, logTotal, noteCount, loggedHistory, lastSession, carried, dayExtras,
   ] = await Promise.all([
     loadProgram(),
     loadWarmups(),
@@ -46,6 +47,7 @@ export default async function GymHome() {
     getLoggedHistory((id) => !historyTravels(id), GYM_SINCE),
     getLastSessionSummary(),
     getCarriedSession(now),
+    getLastDayExtras().catch(() => ({})),
   ]);
 
   /* THE DATE THIS LOAD'S SESSION IS WRITTEN UNDER, decided once, here, since 2026-09-27. Today, unless
@@ -97,6 +99,29 @@ export default async function GymHome() {
       }
     }
   }
+  /* WHAT THE QUICK-LOG BOX CAN READ HIS TEXT AS: every catalogue variant, its aliases as extra
+     names, and every slot or alternative the programme names. Built here so the catalogue reaches
+     the phone as a list of names and nothing more. */
+  const quickIndex: QuickEntry[] = [];
+  const seenQuick = new Set<string>();
+  for (const mv of Object.values(movements?.movements ?? {})) {
+    for (const v of mv.variants) {
+      if (seenQuick.has(v.id)) continue;
+      seenQuick.add(v.id);
+      quickIndex.push({ id: v.id, name: v.name, loadable: v.loadable !== false, phrases: (v.aliases ?? []).map((a) => a.replace(/-/g, ' ')) });
+    }
+  }
+  for (const d of Object.values(program.days)) {
+    for (const block of d.blocks) {
+      for (const ex of block.exercises) {
+        for (const e of [ex, ...(ex.alts ?? [])]) {
+          if (seenQuick.has(e.id)) continue;
+          seenQuick.add(e.id);
+          quickIndex.push({ id: e.id, name: e.name, loadable: !('bodyweight' in e && e.bodyweight) });
+        }
+      }
+    }
+  }
   /* COUNTED IN THE DATABASE, NOT IN THE ARRAY. `getNotes` caps at 20 and `notes.filter(...)` could
      only ever see what survived the cap, so an unhandled note older than the twentieth would vanish
      from the count with nothing on screen admitting it. Finding 37. */
@@ -124,6 +149,7 @@ export default async function GymHome() {
         program={programForPage} warmups={warmups} cooldowns={cooldowns} extraSuggestions={extraSuggestions}
         nextUp={nextUpForPage} fillOptions={fillOptions} lastSession={lastSession}
         sessionDate={sessionDate} barbellIds={barbellIds()} gear={gear()}
+        quickIndex={quickIndex} dayExtras={dayExtras}
       />
 
       {/* THE LAST FIVE SESSIONS. Below the workout and above the note box, which is the order he

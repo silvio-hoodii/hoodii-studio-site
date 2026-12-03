@@ -23,6 +23,19 @@ starts about 10% under (his "easy return" ruling) and the card prints the real d
 
 **The Stations tab (2026-11-02, on his request while he has no gym).** A timed circuit for up to three people on home gear: `src/lib/gym/stations.ts` holds the exercises and the clock, `src/app/gym/StationsTab.tsx` the screen. Sets go under `FREE_DAY`, reps only, with `st-` ids and the gear in the name, so it cannot move the rotation or a suggestion. A complement, not a programme change: the frozen week in `program.json` is untouched.
 
+**THE QUICK LOG AND "LAST <DAY>, INSTEAD" (2026-12-03), because the gym, not the plan, decides what is
+free.** His words: "it's so damn hard for me to, in the UX UI, swap an exercise, then I just find myself
+taking notes". From 11-22 to 12-03 most of every session came in through the note box. Now:
+- A box at the top of the day reads his note shorthand (`src/lib/gym/quick-log.mts`, tested on his real
+  notes by `quick-log.test.ts` in verify). A lift on a card fills that card's sets; an alternative swaps
+  an empty card to it and fills it; anything else is an off-plan set; an unreadable line becomes a note.
+  He sees every parsed line before it saves. When it misreads one of his phrasings, add the phrase to
+  `PHRASES` in that file and a case to the test. Probe: `quickLogRoutesEachLine`.
+- Above it, `getLastDayExtras` (db.ts) shows what he swapped or added the last time he trained that day,
+  and "Same again" puts it in the box.
+- Weekly, with the Sunday export, the health-sync skill runs `scripts/gym-review.mjs` and the designer
+  moves the week toward what he actually does.
+
 ## The gym gates (moved from Commits and deploy)
 
 - **Touching `content/gym/program.json`? Run `node scripts/check-ladder.mjs`.** It reads his real

@@ -672,6 +672,41 @@ export async function getLastSessionSummary(): Promise<LastSessionSummary | null
   return { date: head.s_date, day: head.s_day, title: head.s_title ?? null, lifts: [...byId.values()] };
 }
 
+/** WHAT HE DID INSTEAD, LAST TIME ON EACH DAY. Added 2026-12-03 on his words: "for when the next
+ *  session hits, kind of something analyzing what i end up doing and if the next session needs
+ *  adjusting". The gym decides what is free, not the plan: on 12-03 the glute machines were taken and
+ *  he did a barbell row with a goblet squat and a standing press with a sumo squat. So when a day
+ *  comes round again, the page shows what he did off the card the last time he trained THAT day, and
+ *  one tap puts it in the quick-log box to log again or edit.
+ *
+ *  Per day key: the newest date he trained it, and every lift from that date that was off the card
+ *  (`off_plan`), a swap (`swapped_from`) or a partner he chose (`fill_for`). Heaviest set each, with
+ *  the set count. HISTORY, so a recalled or excluded set never comes back as a suggestion. */
+export interface DayExtra { id: string; name: string; weight: number | null; reps: number | null; sets: number }
+export async function getLastDayExtras(): Promise<Record<string, { date: string; lifts: DayExtra[] }>> {
+  const rows = await sql`
+    with last_day as (
+      select day, max(date) as date from gym_set where ${HISTORY} and day is not null group by day
+    )
+    select l.day, l.date, g.exercise_id, g.exercise_name, g.weight, g.reps
+      from last_day l
+      join gym_set g on g.day = l.day and g.date = l.date
+     where ${HISTORY} and (g.off_plan or g.swapped_from is not null or g.fill_for is not null)
+     order by l.day, (g.logged_at is null) asc, g.logged_at asc, g.id asc
+  `;
+  const out: Record<string, { date: string; lifts: DayExtra[] }> = {};
+  for (const r of rows as unknown as { day: string; date: string; exercise_id: string; exercise_name: string | null; weight: number | null; reps: number | null }[]) {
+    const d = (out[r.day] ??= { date: String(r.date), lifts: [] });
+    const w = r.weight == null ? null : Number(r.weight);
+    const reps = r.reps == null ? null : Number(r.reps);
+    const cur = d.lifts.find((x) => x.id === r.exercise_id);
+    if (!cur) { d.lifts.push({ id: r.exercise_id, name: r.exercise_name ?? r.exercise_id, weight: w, reps, sets: 1 }); continue; }
+    cur.sets++;
+    if ((w ?? -1) > (cur.weight ?? -1) || ((w ?? -1) === (cur.weight ?? -1) && (reps ?? 0) > (cur.reps ?? 0))) { cur.weight = w; cur.reps = reps; }
+  }
+  return out;
+}
+
 /* `getTrainingDates` was here and is GONE, 2026-08-26. It existed to power a consecutive-day streak
  * counted off this table alone, which was one of two streaks in the app. The survivor is
  * `getTrainingStreak` in ./week.ts, which runs the same distinct-date query against `gym_set` AND
