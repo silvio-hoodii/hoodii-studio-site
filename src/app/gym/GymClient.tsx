@@ -354,6 +354,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * fires from an onBlur and must not depend on having re-rendered since the last one; the count
    * is state because the banner shows it. */
   const pendingRef = useRef<Map<string, PendingWrite>>(new Map());
+  /* The quick log's tie-break for the tab on screen, for the 409 put-back in `sendNow` (which is
+     memoised and must not read a stale tab). Kept current by an effect next to `quickPrefer`. */
+  const quickPreferRef = useRef<(id: string) => number>(() => 0);
   /* ONE WRITE IN FLIGHT PER KEY, since 2026-09-27. Two quick saves of one set went out together and
      could land out of order, so the older value won. `inflightRef` holds the chain for a key and
      `latestRef` the newest body waiting on it: a write that arrives while another is out waits, then
@@ -499,15 +502,18 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           const held = (await r.json().catch(() => null) as { held?: { weight: number | null; reps: number | null } | null } | null)?.held;
           if (held) confirmedRef.current.set(key, sigOf(held.weight, held.reps, held.weight != null || held.reps != null));
           revertSet(key);
-          const b = body as { date?: string; exerciseName?: string; weight?: number | null; reps?: number | null };
+          const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null };
           if (b.date === date && (b.weight != null || b.reps != null)
             && !(held && held.weight === b.weight && held.reps === b.reps)) {
-            const name = String(b.exerciseName ?? '').replace(/[^a-zA-Z\s-]/g, ' ').replace(/\s+/g, ' ').trim();
-            const part = b.weight != null ? `${b.weight}x${b.reps ?? ''}` : `${b.reps}x1`;
-            if (name) {
-              setQuickDone(null);
-              setQuick((cur) => [cur, `${name} ${part}`].filter((s) => s.trim()).join('\n'));
-            }
+            /* A line that READS BACK as this lift and this set (`sameAgainText` checks the round trip):
+               "Incline Chest Press (plate-loaded, kg a side) 60x8" would have read as a note while the
+               notice said "tap Log". A set with no line that survives goes in by name anyway, so the
+               numbers are kept; the preview then says "Note:" and does not promise a set. */
+            const sets = [{ weight: b.weight ?? null, reps: b.reps ?? null }];
+            const line = sameAgainText([{ id: String(b.exerciseId ?? ''), name: String(b.exerciseName ?? ''), sets }], quickIndex, quickPreferRef.current)
+              || `${String(b.exerciseName ?? '').trim()} ${b.weight != null ? `${b.weight}x${b.reps ?? ''}` : `${b.reps}x1`}`;
+            setQuickDone(null);
+            setQuick((cur) => [cur, line].filter((x) => x.trim()).join('\n'));
           }
         }
         setSaveErr('conflict');
@@ -532,7 +538,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     } catch {
       return queue('offline');
     }
-  }, [persistQueue, revertSet, date]);
+  }, [persistQueue, revertSet, date, quickIndex]);
 
   /* The one place a write leaves this component.
    *
@@ -1092,6 +1098,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   /* Ranks ids for a tie: on today's card (or its alternatives) first, then the week. Shared by the
      preview and by "Same again", so the box text reads back exactly as it was built. */
   const quickPrefer = useMemo(() => quickPreferFor(program.days, activeDay), [program, activeDay]);
+  useEffect(() => { quickPreferRef.current = quickPrefer; }, [quickPrefer]);
   const quickLines = useMemo(() => {
     if (!quick.trim()) return [];
     return parseQuickLog(quick, quickIndex, quickPrefer);
@@ -1321,7 +1328,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       const own = quick.split('\n').map((s) => s.trim()).filter(Boolean);
       const body: string[] = [];
       for (const raw of toNote) {
-        const src = own.find((l) => parseQuickLog(l, quickIndex, quickPrefer).some((x) => x.raw === raw));
+        /* Only a line he typed that goes to the note WHOLE. "bb row 60x8x3 with sl rdl 16x8x3" logs the row;
+           saving the typed line would put the logged row in the note too, and notes get filled into
+           sets later, so it could be logged twice (12-04 review). Such a piece keeps its own text. */
+        const src = own.find((l) => {
+          const pieces = parseQuickLog(l, quickIndex, quickPrefer);
+          return pieces.some((x) => x.raw === raw) && pieces.every((x) => !x.ok || !x.match);
+        });
         const line = src ?? raw;
         if (!body.includes(line)) body.push(line);
       }

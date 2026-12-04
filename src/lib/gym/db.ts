@@ -414,9 +414,11 @@ export async function getExerciseHistories(
          and not (g.id = any(${EXCLUDED_SET_IDS}::bigint[]))
     ),
     newest as (select req, max(date) as d from measured group by req),
-    /* The fewest reps in his newest TYPED session of the lift: the most a noted row may claim. */
+    /* His newest TYPED session of the lift: its fewest reps (the most a noted row may claim) and its
+       heaviest weight (the cap applies only at or above it). */
     lastreps as (
-      select m.req, min(m.reps) as r from measured m join newest nw on nw.req = m.req and m.date = nw.d group by m.req
+      select m.req, min(m.reps) as r, max(coalesce(m.weight, 0)) as w
+        from measured m join newest nw on nw.req = m.req and m.date = nw.d group by m.req
     ),
     /* A SESSION FILLED FROM HIS NOTES COUNTS WHEN IT IS HIS LATEST, since 2026-12-03. Rows an agent
        wrote from a note carry estimated = true when the note lacked a number (filled from his latest
@@ -428,9 +430,12 @@ export async function getExerciseHistories(
        THE WEIGHT COUNTS, THE REPS DO NOT (2026-12-04, adversary #6 of 12-03): a note like "did tricep
        pushdown x3" was filled as 32.9 x 10 from the plan, a rep more than his last typed 32.9 x 9, and
        the card asked for 11. A noted row now claims no more reps than his newest typed session of the
-       lift, so it can hold the weight up but never earn a rep or a weight step on reps nobody typed. */
+       lift, so it can hold the weight up but never earn a rep or a weight step on reps nobody typed.
+       Only AT OR ABOVE that session's weight: a lighter noted session after a heavy triple keeps its reps,
+       or the cap would read it as a failed day and drop the card (12-04 review). */
     noted as (
-      select f.req, g.date, g.set_idx, g.exercise_id, g.weight, least(g.reps, coalesce(lr.r, g.reps)) as reps
+      select f.req, g.date, g.set_idx, g.exercise_id, g.weight, case when lr.r is not null and coalesce(g.weight, 0) >= lr.w
+                                                                   then least(g.reps, lr.r) else g.reps end as reps
         from gym_set g
         join fam f on g.exercise_id = f.member
         left join newest nw on nw.req = f.req

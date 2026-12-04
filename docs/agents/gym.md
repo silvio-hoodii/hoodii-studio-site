@@ -48,8 +48,9 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   (409), not overwritten. Since 2026-12-04 the 409 carries the row's own numbers (`SetConflict.held`),
   the card shows them instead of an empty box, and the refused set goes back into the quick log box.
   That happens in ONE place, the 409 branch of `sendNow`, so a queued write refused on replay comes
-  back too; only for the page's own date. Lines that go to the note are saved as he typed them (his
-  case, his "kg"), not as the parser's normalised text. The Log button sits above the preview, so a
+  back too; only for the page's own date, as a line that reads back as that set (`sameAgainText`).
+  A typed line that goes to the note WHOLE is saved as he typed it (his case, his "kg"); a line half
+  logged keeps only the unread piece, so a logged set never lands in a note. The Log button sits above the preview, so a
   long preview cannot push it under the keyboard.
 - Above it, `getLastDayExtras` (db.ts) shows what he swapped or added the last time he trained that day,
   and "Same again" puts it in the box: every set as he did it (`sameAgainText`), and only lines that
