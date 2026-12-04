@@ -4,7 +4,7 @@ import { equivalentIds } from './equivalent-ids';
 import { asNoteKind, type NoteKind } from './note-kinds';
 import excludedSets from '../../../content/gym/excluded-sets.json';
 import { excludedSetIds } from './excluded-sets';
-import { effectiveStatusSql, finishStampSql, isOpenSql, lastActivitySql, LIVE_HOURS } from './session-end.mts';
+import { alreadyEndedSql, effectiveStatusSql, finishStampSql, isOpenSql, lastActivitySql, LIVE_HOURS } from './session-end.mts';
 
 // Same underlying Neon database as Kitchen (KITCHEN_DATABASE_URL), gym_ prefixed tables, see
 // content/gym/schema.sql. GYM_DATABASE_URL is the self-documenting name for this module, but the
@@ -29,6 +29,7 @@ const CLOSE_AT = LAST_ACTIVITY;
 const SESSION_OPEN = sql.unsafe(isOpenSql('s'));
 const SESSION_STATUS = sql.unsafe(effectiveStatusSql('s'));
 const FINISH_STAMP = sql.unsafe(finishStampSql('s'));
+const ALREADY_ENDED = sql.unsafe(alreadyEndedSql('s'));
 
 const num = (v: unknown): number | null => (v === '' || v === null || v === undefined ? null : Number(v));
 
@@ -490,9 +491,17 @@ export async function finishSession(opts: { date: string; day?: string | null; s
   /* NOT now() WHEN HE LEFT HOURS AGO, since 2026-10-18. A Finish pressed the evening after a morning
      session (same date, so the same tab) stamped a nine-hour session. Inside the live window this is
      now(), as before; outside it, the last activity. See src/lib/gym/session-end.mts. */
+  /* A REPEAT FINISH CHANGES NOTHING, since 2026-12-04. The update had no guard, so a second Finish
+     (another device, a queued replay whose first answer was lost) re-stamped finished_at: a session
+     ended at 10:00 read as four hours long after a press at 14:00, and a "Ran out of time" became
+     "finished", which moves the rotation on. The first ending stands unless a set was logged after
+     it, which is a session he came back to and is ending again.
+     `is not distinct from`: `= null` never matches, so a session with no day could not be finished. */
   const rows = await sql`
-    update gym_session s set status = ${status}, finished_at = ${FINISH_STAMP}
-    where s.date = ${opts.date} and s.day = ${opts.day ?? null}
+    update gym_session s
+       set status = case when ${ALREADY_ENDED} then s.status else ${status} end,
+           finished_at = case when ${ALREADY_ENDED} then s.finished_at else ${FINISH_STAMP} end
+    where s.date = ${opts.date} and s.day is not distinct from ${opts.day ?? null}
     returning s.id
   `;
   return rows.length;
@@ -508,7 +517,7 @@ export async function finishSession(opts: { date: string; day?: string | null; s
 export async function getSessionForHydrate(date: string) {
   return sql`
     select exercise_id, exercise_name, set_idx, weight, reps, done,
-           swapped_from, coalesce(off_plan, false) as off_plan, fill_for
+           swapped_from, coalesce(off_plan, false) as off_plan, fill_for, day
     from gym_set where date = ${date} order by exercise_id, set_idx
   `;
 }

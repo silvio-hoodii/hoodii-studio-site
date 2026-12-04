@@ -139,6 +139,13 @@ export function hoursSinceActivitySql(a: string): string {
   return `extract(epoch from (now() - ${lastActivitySql(a)})) / 3600`;
 }
 
+/** True when the session already has an ending and no set was logged after it: a repeat Finish,
+ *  which must leave the first ending alone (db.ts finishSession). */
+export function alreadyEndedSql(a: string): string {
+  const s = alias(a);
+  return `(${s}.finished_at is not null and ${s}.finished_at >= coalesce((select max(se_e.logged_at) from gym_set se_e where se_e.date = ${s}.date and se_e.day is not distinct from ${s}.day), ${s}.finished_at))`;
+}
+
 /** What a finish write stamps: now() while the session is live, its last activity once it is not.
  *  So a Finish pressed hours after he left records when he left, not when he remembered. */
 export function finishStampSql(a: string): string {

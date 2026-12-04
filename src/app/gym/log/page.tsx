@@ -100,12 +100,17 @@ export default async function GymLogPage() {
   const spansYears = new Set(rows.map((r) => r.date.slice(0, 4))).size > 1;
   const fmt = spansYears ? logDate : shortDate;
   const unlogged = rows.filter((r) => r.setsLogged == null).length;
+  /* A SET FILLED IN FROM A NOTE IS NOT A SET HE TYPED, since 2026-12-04. Rows with `estimated` carry
+     numbers recalled from his note (latest weight, plan reps), and this page printed them exactly like
+     typed ones. They read with a ~ in front, and the key says so only when one is on the page. */
+  const anyEstimated = Object.values(sets).some((list) => list.some((s) => s.estimated));
 
   return (
     <div className="wrap">
       <h1>Lifting, the whole record</h1>
       <p className="lede">
         <Link href="/gym">Back to the workout</Link> · weights in {UNIT}
+        {anyEstimated ? ' · ~ filled in from a note' : ''}
       </p>
 
       <div className={`log log-gymlog${spansYears ? ' log-years' : ''}`}>
@@ -152,12 +157,12 @@ export default async function GymLogPage() {
               );
             }
 
-            const byEx = new Map<string, { name: string; done: string[] }>();
+            const byEx = new Map<string, { id: string; name: string; done: string[] }>();
             for (const s of mine) {
-              const e = byEx.get(s.exerciseId) ?? { name: s.exerciseName ?? s.exerciseId, done: [] };
+              const e = byEx.get(s.exerciseId) ?? { id: s.exerciseId, name: s.exerciseName ?? s.exerciseId, done: [] };
               const unit = timed.has(s.exerciseId) ? 's' : '';
               e.done.push(
-                s.weight != null && s.weight > 0 ? `${s.weight}x${s.reps}${unit}` : `${s.reps}${unit}`,
+                (s.estimated ? '~' : '') + (s.weight != null && s.weight > 0 ? `${s.weight}x${s.reps}${unit}` : `${s.reps}${unit}`),
               );
               byEx.set(s.exerciseId, e);
             }
@@ -167,7 +172,7 @@ export default async function GymLogPage() {
                 <summary>{cells}</summary>
                 <div className="log-sets">
                   {[...byEx.values()].map((e) => (
-                    <div className="log-set-row" key={e.name}>
+                    <div className="log-set-row" key={e.id}>
                       <span className="log-set-name">{e.name}</span>
                       <span className="log-set-vals tnum">{e.done.join('  ')}</span>
                     </div>

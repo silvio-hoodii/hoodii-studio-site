@@ -538,8 +538,15 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
       last3[0]!.min != null && last3[1]!.min != null && last3[2]!.min != null
       && last3[0]!.min! <= last3[1]!.min! && last3[1]!.min! <= last3[2]!.min!;
     const movedUpSince = last3[0]!.w != null && ww > last3[0]!.w;
-    if (sameW && noProgress && !movedUpSince && last3[0]!.min! < top && last3[0]!.w != null) {
-      const dl = stepTo(last3[0]!.w! * 0.9, increment, ladder);
+    /* A DELOAD IS LIGHTER OR IT IS NOT GIVEN, since 2026-12-04. With no rack list, 90% was ROUNDED
+       to the step, so at 10 kg on a 2.5 step 9 rounded back to 10 and the card read "deload to 10"
+       from 10, and kept saying it, because the stall stayed true. Now one step down whenever 90%
+       rounds back to the stalled weight; at the bottom of a rack there is nothing lighter, so no
+       deload line, and the rules below decide. */
+    const stalledW = last3[0]!.w;
+    let dl = stalledW != null ? stepTo(stalledW * 0.9, increment, ladder) : null;
+    if (dl != null && stalledW != null && dl >= stalledW) dl = stepDown(stalledW, increment, ladder);
+    if (sameW && noProgress && !movedUpSince && last3[0]!.min! < top && stalledW != null && dl != null && dl < stalledW && dl > 0) {
       /* The reason carries its own evidence. "Stalled 3 sessions" is not something he can judge;
        * "3 sessions (3, 2 and 2 sets logged)" is, and it is the sentence that would have made the
        * front-squat misfire obvious on the card rather than in an audit. */

@@ -347,7 +347,8 @@
 /* Both of these are underlined text links rather than buttons on purpose, so they do not compete
    with the set rows. They still have to be tappable: measured at 30px, under the floor. */
 .training .swap-toggle,
-.training .swap-revert {
+.training .swap-revert,
+.training .logged-as-show {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -363,6 +364,10 @@
   text-underline-offset: 3px;
 }
 .training .swapped-note { font-family: var(--font-mono); font-size: 12px; color: var(--signal); margin-top: 4px; }
+/* Sets of this slot logged under another of its lifts (GymClient, since 2026-12-04): a fact about
+   today, so the signal colour, same as the swapped note. */
+.training .logged-as { font-family: var(--font-mono); font-size: 12px; color: var(--signal); margin-top: 4px; }
+.training .alt-chip.alt-back { color: var(--foreground); }
 
 /* ---- rest timer bar. Sticky rather than fixed-overlay, same reasoning as .kos .rail. ---- */
 .training .timer-bar {

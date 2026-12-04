@@ -691,21 +691,21 @@
     /* THE ALTERNATIVES ARE VISIBLE CHIPS since 2026-09-06, not a picker behind a tap. The three cases
        below drive `.alt-chip` directly; there is no toggle to open. Renamed from altPickerOpens. */
     async altChipsAreVisible() {
-      const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip', e));
+      const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip:not(.alt-back)', e));
       if (!ex) return { pass: false, detail: 'no exercise offers alternatives' };
-      const opts = $$('.alt-chip', ex).map(text);
+      const opts = $$('.alt-chip:not(.alt-back)', ex).map(text);
       return { pass: opts.length > 0, detail: { on: text($('.ex-name', ex)), alternatives: opts } };
     },
 
     async swapChangesTheCard() {
-      const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip', e));
+      const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip:not(.alt-back)', e));
       if (!ex) return { pass: false, detail: 'no swappable exercise' };
       const slot = ex.dataset.slot;
       const before = text($('.ex-name', ex));
       const beforeEff = ex.dataset.eff;
       const beforeMeta = text($('.ex-meta', ex));
-      const wanted = text($('.alt-chip', ex));
-      $('.alt-chip', ex).click();
+      const wanted = text($('.alt-chip:not(.alt-back)', ex));
+      $('.alt-chip:not(.alt-back)', ex).click();
       await waitFor(() => {
         const c = $$('.ex').find((e) => e.dataset.slot === slot);
         return c && c.dataset.eff !== beforeEff ? c : null;
@@ -775,10 +775,10 @@
        mean writing to his training log. */
     async logDerivedSwapHydrates() {
       if (!state.patched) return { pass: false, detail: 'fetch not patched' };
-      const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip', e) && $('.set-row', e));
+      const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip:not(.alt-back)', e) && $('.set-row', e));
       if (!ex) return { pass: false, detail: 'no swappable exercise that logs sets' };
       const slot = ex.dataset.slot;
-      const opt = $('.alt-chip', ex);
+      const opt = $('.alt-chip:not(.alt-back)', ex);
       if (!opt) return { pass: false, detail: { step: 'find an alternative chip', slot } };
       opt.click();
       const revert = await waitFor(() => {
@@ -831,12 +831,94 @@
       };
     },
 
+    /* 2026-12-04 audit: two sets of the slot, then a chip, and the card showed the alt's empty boxes
+       while the sets sat under an id no card drew. The card must name them, and the way back is a
+       chip in the same row that brings the slot and its sets back. Fixture rows, writes stubbed. */
+    async aSwapAfterLoggingKeepsTheSetsOnScreen() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      const ex = $$('.ex').find((e) => !$('.swapped-note', e) && $('.ex-swap .alt-chip:not(.alt-back)', e) && $('.set-row', e));
+      if (!ex) return { pass: false, detail: 'no unswapped card with alternatives and set rows' };
+      const slot = ex.dataset.slot;
+      const slotName = text($('.ex-name', ex));
+      state.sessionRows = [
+        { exercise_id: slot, exercise_name: slotName, set_idx: 1, weight: 100, reps: 5, done: true, swapped_from: null, off_plan: false, fill_for: null },
+      ];
+      const tabs = $$('.tab');
+      const here = tabs.find((t) => t.classList.contains('on'));
+      const away = tabs.find((t) => !t.classList.contains('on'));
+      if (!here || !away) { state.sessionRows = null; return { pass: false, detail: 'need two tabs' }; }
+      away.click();
+      await waitFor(() => !$$('.ex').some((e) => e.dataset.slot === slot));
+      here.click();
+      const loaded = await waitFor(() => {
+        const c = $$('.ex').find((e) => e.dataset.slot === slot);
+        return c && $$('input', $('.set-row', c))[1]?.value === '5' ? c : null;
+      });
+      if (!loaded) { state.sessionRows = null; return { pass: false, detail: { step: 'fixture set did not load', slot } }; }
+      /* Re-found after a beat: the 5 can already be on screen from an earlier case's sets before
+         the hydrate lands, and the hydrate re-renders the card, so a node held from before is stale. */
+      await sleep(400);
+      const chip = $('.ex-swap .alt-chip:not(.alt-back)', $$('.ex').find((e) => e.dataset.slot === slot));
+      const chipName = chip ? text(chip) : null;
+      chip?.click();
+      const swapped = await waitFor(() => {
+        const c = $$('.ex').find((e) => e.dataset.slot === slot);
+        return c && c.dataset.eff !== slot ? c : null;
+      });
+      const line = swapped ? text($('.logged-as', swapped)) : null;
+      const backChip = swapped ? $('.alt-back', swapped) : null;
+      const backLabel = backChip ? text(backChip) : null;
+      if (backChip) backChip.click();
+      const restored = await waitFor(() => {
+        const c = $$('.ex').find((e) => e.dataset.slot === slot);
+        return c && c.dataset.eff === slot ? c : null;
+      });
+      const repsBack = restored ? $$('input', $('.set-row', restored))[1]?.value : null;
+      state.sessionRows = null;
+      return {
+        pass: !!swapped && !!line && line.includes(slotName) && /100×5/.test(line)
+          && backLabel === `Back to ${slotName}` && repsBack === '5' && !$('.logged-as', restored),
+        detail: { slot, slotName, chipName, effNow: $$('.ex').find((e) => e.dataset.slot === slot)?.dataset.eff, stored: Object.keys(localStorage).filter((k) => k.startsWith('gym:swaps:')).map((k) => localStorage.getItem(k)), slotsWithThisId: $$('.ex').filter((e) => e.dataset.slot === slot).length, line, backLabel, repsBack },
+      };
+    },
+
+    /* Back to X, then sets typed into X: a reload rebuilt the swap from the alt's rows and put the
+       alt back on the card. The slot's own performed sets now keep the card on the slot. */
+    async backToTheSlotSurvivesARehydrate() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      const ex = $$('.ex').find((e) => !$('.swapped-note', e) && $('.ex-swap .alt-chip:not(.alt-back)', e) && $('.set-row', e));
+      if (!ex) return { pass: false, detail: 'no unswapped card with alternatives' };
+      const slot = ex.dataset.slot;
+      const chip = $('.ex-swap .alt-chip:not(.alt-back)', ex);
+      chip.click();
+      const swapped = await waitFor(() => { const c = $$('.ex').find((e) => e.dataset.slot === slot); return c && c.dataset.eff !== slot ? c : null; });
+      if (!swapped) return { pass: false, detail: { step: 'swap did not take', slot } };
+      const altId = swapped.dataset.eff;
+      $('.alt-back', swapped).click();
+      await waitFor(() => { const c = $$('.ex').find((e) => e.dataset.slot === slot); return c && c.dataset.eff === slot ? c : null; });
+      state.sessionRows = [
+        { exercise_id: altId, exercise_name: 'Probe Alt', set_idx: 1, weight: 30, reps: 8, done: true, swapped_from: slot, off_plan: false, fill_for: null },
+        { exercise_id: slot, exercise_name: 'Probe Slot', set_idx: 1, weight: 40, reps: 6, done: true, swapped_from: null, off_plan: false, fill_for: null },
+      ];
+      const tabs = $$('.tab');
+      const here = tabs.find((t) => t.classList.contains('on'));
+      const away = tabs.find((t) => !t.classList.contains('on'));
+      away.click();
+      await waitFor(() => !$$('.ex').some((e) => e.dataset.slot === slot));
+      here.click();
+      const card = await waitFor(() => { const c = $$('.ex').find((e) => e.dataset.slot === slot); return c && $('.logged-as', c) ? c : null; });
+      state.sessionRows = null;
+      const eff = card?.dataset.eff;
+      const line = card ? text($('.logged-as', card)) : null;
+      return { pass: eff === slot && /30×8/.test(line || ''), detail: { slot, altId, eff, line } };
+    },
+
     async 'swapSurvivesReload:before'() {
-      const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip', e));
+      const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip:not(.alt-back)', e));
       if (!ex) return { pass: false, detail: 'no swappable exercise' };
-      const wanted = text($('.alt-chip', ex));
+      const wanted = text($('.alt-chip:not(.alt-back)', ex));
       const from = text($('.ex-name', ex));
-      $('.alt-chip', ex).click();
+      $('.alt-chip:not(.alt-back)', ex).click();
       await waitFor(() => $$('.ex').some((e) => text($('.ex-name', e)) === wanted));
       sessionStorage.setItem('__probeSwap', JSON.stringify({ from, to: wanted }));
       return { pass: cardNames().includes(wanted), detail: { from, to: wanted, namesNow: cardNames(), next: 'reload, re-eval, run swapSurvivesReload:after' } };
@@ -1437,9 +1519,9 @@
       let swapped = $$('.ex').find((e) => $('.swapped-note', e));
       if (!swapped) {
         // Makes its own, because revertRestoresTheOriginal runs before this one.
-        const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip', e) && $('.done-toggle', e));
+        const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip:not(.alt-back)', e) && $('.done-toggle', e));
         if (!ex) return { pass: false, detail: 'no swappable exercise that logs sets' };
-        $('.alt-chip', ex).click();
+        $('.alt-chip:not(.alt-back)', ex).click();
         await waitFor(() => $$('.ex').some((e) => $('.swapped-note', e)));
         swapped = $$('.ex').find((e) => $('.swapped-note', e));
         if (!swapped) return { pass: false, detail: 'swap did not take' };

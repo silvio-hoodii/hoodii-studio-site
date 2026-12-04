@@ -339,6 +339,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [extraName, setExtraName] = useState('');
   const [extraWeight, setExtraWeight] = useState('');
   const [extraReps, setExtraReps] = useState('');
+  const [otherDayIds, setOtherDayIds] = useState<Set<string>>(new Set());
   const [extraLog, setExtraLog] = useState<{ id: string; name: string; weight: string; reps: string }[]>([]);
   /* The free day's cards: picked and not yet logged (cards with a set come back from `extraLog`),
      what is typed in each card's one entry row, and his last session of each for the ghost. */
@@ -347,7 +348,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [freeIn, setFreeIn] = useState<Record<string, { weight: string; reps: string }>>({});
   const [freeLast, setFreeLast] = useState<Record<string, LastSession | null>>({});
   const [timer, setTimer] = useState<{ label: string; targetEnd: number } | null>(null);
-  const [finished, setFinished] = useState(false);
+  /* WHICH DAYS OF THIS DATE ARE FINISHED, not one flag for the page, since 2026-12-04. The flag was
+     never reset, so after finishing one day, the other tab of the same date showed "Session saved"
+     over sets nobody had finished, and its Finish could not be pressed. */
+  const [finishedDays, setFinishedDays] = useState<string[]>([]);
+  const markFinished = (d: string) => setFinishedDays((cur) => (cur.includes(d) ? cur : [...cur, d]));
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   /* Everything owed to the server, and what went wrong last. The queue is a ref because autosave
@@ -416,11 +421,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [exNoteKind, setExNoteKind] = useState<NoteKind | null>(null);
   const [exNoteBody, setExNoteBody] = useState('');
   const [exNoteSent, setExNoteSent] = useState<Record<string, number>>({});
-  const finishWantedRef = useRef(false);
+  /* WHICH DAY AND WHICH ENDING, since 2026-12-04 (adversary). It was a bare flag and the banner's
+     retry called flushAndFinish() with the default, so a blocked "Ran out of time" went out as a plain
+     finish (the rotation moved on), and a retry after switching tabs finished the tab on screen. */
+  const finishWantedRef = useRef<{ day: string; status: 'finished' | 'cutshort' } | null>(null);
   /* Which ending he chose, so a finish that lands LATER through the banner's unlock is still the
    * ending he picked rather than a plain finish. Same reasoning as finishWantedRef above. */
-  const endingRef = useRef<'finished' | 'cutshort'>('finished');
-  const finishLandedRef = useRef(false);
+  const endingRef = useRef<Record<string, 'finished' | 'cutshort'>>({});
+  const finishLandedRef = useRef<Set<string>>(new Set());
   const countSets = () => [...pendingRef.current.keys()].filter((k) => k.startsWith('set:')).length;
 
   /* Mirrors the queue into localStorage, one key per date. Returns nothing; `queueKept` records
@@ -486,7 +494,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         setPendingSets(countSets());
         if (key.startsWith('finish:')) {
           lastFailRef.current = 'nothing';
-          finishWantedRef.current = false;
+          finishWantedRef.current = null;
           return false;
         }
         lastFailRef.current = 'conflict';
@@ -529,7 +537,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       // Recorded here rather than at the call site, so a finish that goes out inside a queue flush
       // counts as landed and is never posted a second time. THIS page's finish only: a replayed
       // finish for another date must not stop today's from being sent.
-      if (key === `finish:${date}`) finishLandedRef.current = true;
+      if (key.startsWith('finish:') && (body as { date?: unknown }).date === date) {
+        finishLandedRef.current.add(String((body as { day?: unknown }).day ?? ''));
+      }
       if (key.startsWith('set:')) {
         const b = body as { weight?: unknown; reps?: unknown; done?: unknown };
         const sig = sigOf(b.weight, b.reps, b.done);
@@ -603,14 +613,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       }
     } catch { /* private mode, a full disk: nothing to replay */ }
     if (!found) return;
-    const ownFinish = pendingRef.current.get(`finish:${date}`);
+    const ownFinishes = [...pendingRef.current.values()].filter((p) => p.key.startsWith('finish:') && (p.body as { date?: unknown })?.date === date);
     void (async () => {
       await retryPending();
       /* THIS session's finish was owed and has now landed: the page says so rather than offering
          the button again. */
-      if (ownFinish && finishLandedRef.current) {
-        endingRef.current = (ownFinish.body as { status?: string })?.status === 'cutshort' ? 'cutshort' : 'finished';
-        setFinished(true);
+      for (const own of ownFinishes) {
+        const b = own.body as { status?: string; day?: unknown };
+        if (!finishLandedRef.current.has(String(b?.day ?? ''))) continue;
+        endingRef.current[String(b?.day ?? '')] = b?.status === 'cutshort' ? 'cutshort' : 'finished';
+        markFinished(String(b?.day ?? ''));
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -728,8 +740,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           exercise_id: string; exercise_name: string | null; set_idx: number;
           weight: number | null; reps: number | null;
           done: boolean; swapped_from: string | null; off_plan: boolean | null;
-          fill_for: string | null;
+          fill_for: string | null; day?: string | null;
         }[];
+        /* Ids logged today only under ANOTHER day's tab (2026-12-04 adversary). Their rows share this
+           date's key space, so they load into `sets`, but "Logged as" on this tab must not offer them:
+           its "show" would put that day's lift on this card, and typing there moves the rows. */
+        const here = new Set<string>(), elsewhere = new Set<string>();
+        for (const r of rows) (r.day && r.day !== activeDay ? elsewhere : here).add(r.exercise_id);
+        setOtherDayIds(new Set([...elsewhere].filter((id) => !here.has(id))));
 
         /* THE FILLED RESTS COME BACK FIRST, because the two branches below both key off knowing
            which ids they are. A fill row is `off_plan = true` and would otherwise land in the
@@ -817,8 +835,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           confirmedRef.current.set(`set:${date}:${s.exercise_id}:${s.set_idx - 1}`, sigOf(s.weight, s.reps, s.done));
         }
         const fromLog: Record<string, Alt> = {};
+        /* "BACK TO X" SURVIVES A RELOAD (2026-12-04 adversary). A swap is rebuilt from rows that carry
+           swapped_from, and the log won over the device, so after Back to X and sets typed into X a
+           reload put the alt back on the card. When the slot's own lift has performed sets under this
+           day, the card stays on it; the alt's sets show as "Logged as". */
+        const slotDone = new Set(rows.filter((r) => !r.off_plan && !(r.day && r.day !== activeDay)
+          && (r.done || (r.reps ?? 0) > 0)).map((r) => r.exercise_id));
         for (const s of rows) {
-          if (!s.swapped_from) continue;
+          if (!s.swapped_from || slotDone.has(s.swapped_from) || (s.day && s.day !== activeDay)) continue;
           const slot = findExercise(day, s.swapped_from);
           const alt = slot?.alts?.find((a) => a.id === s.exercise_id);
           if (alt) fromLog[s.swapped_from] = alt;
@@ -1229,6 +1253,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    *  are alternatives on two blocks, and offering one on the second card while the first was already
    *  doing it put two cards on one (date, exercise, set) key, each writing the other's rows. */
   const effIdsNow = new Set(blocks.flatMap((b) => b.exercises.map((e) => effOf(e).id)));
+  /** Every id already logged as an extra lift today. Its rows are off_plan, so a card swapped onto the
+   *  same id would write into rows the server refuses to cross (409) and the card set would not save.
+   *  Not offered as a chip for that reason (2026-12-04 audit). */
+  const extraIdsNow = new Set(extraLog.map((x) => x.id));
+  /** Can this id go onto a card right now: not on another card, not filling a rest, not an extra. */
+  const freeForCard = (id: string) => !effIdsNow.has(id) && !fillIdsNow.has(id) && !extraIdsNow.has(id);
 
   /* WHERE EACH QUICK-LOG LINE WILL GO, worked out once and used twice: the preview prints it and
      `logQuick` executes it, so what he reads before tapping is what gets written. The 2026-12-03 phone
@@ -1257,7 +1287,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       for (const b of blocks) for (const e of b.exercises) {
         if (!e.log || swaps[e.id] || claimed.has(e.id)) continue;
         const alt = (e.alts ?? []).find((a) => a.id === id);
-        if (!alt || (sets[e.id] ?? []).some(performed) || effIdsNow.has(alt.id) || fillIdsNow.has(alt.id)) continue;
+        if (!alt || (sets[e.id] ?? []).some(performed) || !freeForCard(alt.id)) continue;
         claimed.add(e.id);
         const eff = effectiveExercise(e, alt);
         swappedNow.set(alt.id, { slot: e, eff });
@@ -1427,27 +1457,40 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    *    session is recorded, the screen says nothing, and he presses Finish again.
    *  - It must not post twice. `finishLanded` is set by `write` itself on the finish key, so a
    *    finish that went out as part of a queue flush is not re-sent here. */
-  async function flushAndFinish(status: 'finished' | 'cutshort' = 'finished'): Promise<boolean> {
-    finishWantedRef.current = true;
-    endingRef.current = status;
+  async function flushAndFinish(status: 'finished' | 'cutshort' = 'finished', forDay: string = activeDay): Promise<boolean> {
+    finishWantedRef.current = { day: forDay, status };
+    endingRef.current[forDay] = status;
     /* A NOTE TYPED AND NOT SAVED GOES WITH THE FINISH, since 2026-10-11. He wrote his last note of
        the session, tapped Finish a thumb's width below Save note, and the note never left the phone:
        "I thought by finishing it would save since the buttons are so close". Finishing is the end of
        the session, so everything typed into it is sent. `saveNote` queues it like any write and keeps
        the text on screen if it did not land. */
     if (note.trim()) await saveNote();
+    /* SETS STILL ON THE WIRE GO FIRST, since 2026-12-04. Only a write that already failed sits in
+       pendingRef; one still in flight was not waited for, so a tick and a Finish inside one round
+       trip could reach the server in the wrong order (a first set's Finish answered "nothing
+       logged", or the session ended before its last set). Their failures land in pendingRef. */
+    /* Bounded: a set stuck on a dead connection must not hold Finish forever. After 8 s it goes on,
+       and whatever has not landed is in pendingRef or still owed, which the next step reports. */
+    await Promise.race([
+      Promise.allSettled([...inflightRef.current.values()]),
+      new Promise((r) => setTimeout(r, 8000)),
+    ]);
     if (pendingRef.current.size > 0 && !(await retryPending())) {
       setFinishBlocked(lastFailRef.current ?? 'offline');
       return false;
     }
-    if (!finishLandedRef.current) {
-      if (!(await write(`finish:${date}`, '/gym/api/finish', { date, day: activeDay, status: endingRef.current }))) {
+    if (!finishLandedRef.current.has(forDay)) {
+      /* Keyed by day too: two days' finishes owed on one date were one queue entry, and the second
+         replaced the first. */
+      if (!(await write(`finish:${date}:${forDay}`, '/gym/api/finish', { date, day: forDay, status }))) {
         setFinishBlocked(lastFailRef.current ?? 'offline');
         return false;
       }
     }
     setFinishBlocked(null);
-    setFinished(true);
+    finishWantedRef.current = null;
+    markFinished(forDay);
     return true;
   }
 
@@ -1464,7 +1507,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   /* What the banner's retry means depends on how far he had got. If he was only entering sets, send
    * the sets. If he had already asked to finish, finish. */
   async function retryAll(): Promise<boolean> {
-    return finishWantedRef.current ? flushAndFinish() : retryPending();
+    const wanted = finishWantedRef.current;
+    return wanted ? flushAndFinish(wanted.status, wanted.day) : retryPending();
   }
 
   /* A LIST OF LISTS since 2026-09-04: the region warm-up, then the posture items, on his ask. */
@@ -1881,6 +1925,18 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             /* A barbell lift only: "bar x10" on a cable row or a machine press is an instruction he
                cannot follow. */
             const ramp = block.role === 'main' && isBarbell && targetW != null ? warmupRamp(targetW, gear) : null;
+            /* THE WAY BACK IS A CHIP, since 2026-12-04 (audit proposal 11). After a swap the original
+               was reachable only through "revert" under the cue, a scroll away from the chip he had
+               just tapped; now it sits first in the same row. */
+            const backChip = swap && freeForCard(ex.id) ? { id: ex.id, name: ex.name } : null;
+            const chips = (ex.alts ?? []).filter((a) => freeForCard(a.id));
+            /* NOTHING HE LOGGED LEAVES THE SCREEN, since 2026-12-04. Sets live under the id of the lift
+               performed, and a card renders one id. Two sets of the slot, then a chip, and the card
+               showed the alt's empty boxes while those two sets sat in the table under an id no card
+               drew (the same after a revert, or after two alts on one slot). Every other lift of this
+               slot with a performed set is named on the card with its sets, one tap from showing it. */
+            const loggedAs = [{ id: ex.id, name: ex.name, alt: null as Alt | null }, ...(ex.alts ?? []).map((a) => ({ id: a.id, name: a.name, alt: a as Alt | null }))]
+              .filter((f) => f.id !== eff.id && !effIdsNow.has(f.id) && !fillIdsNow.has(f.id) && !otherDayIds.has(f.id) && (sets[f.id] ?? []).some(performed));
             return (
               /* The slot in the program and the exercise actually filling it. They differ only
                  after a swap, which is exactly when everything here has gone wrong before, and the
@@ -1888,7 +1944,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
               <div className="ex" key={ex.id} data-slot={ex.id} data-eff={eff.id}>
                 <div className="ex-name">{eff.name}</div>
                 <div className="ex-meta">{eff.sets}×{eff.reps} · {eff.rest} rest</div>
-                {ex.alts && ex.alts.some((a) => !effIdsNow.has(a.id) && !fillIdsNow.has(a.id)) && (
+                {(backChip || chips.length > 0) && (
                   <div className="ex-swap">
                     {/* UNDER THE NAME, ABOVE THE SETS, since 2026-12-03: at the foot of the card the row
                         sat 503 to 540px below the name, two or three scrolls per swap (phone audit).
@@ -1907,7 +1963,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                         is filtered in the fill list; the server refuses what slips through both. */}
                     <div className="alt-chips">
                       <span className="alt-chips-k">or</span>
-                      {ex.alts.filter((a) => !effIdsNow.has(a.id) && !fillIdsNow.has(a.id)).map((a) => (
+                      {backChip && (
+                        <button className="alt-chip alt-back" key={backChip.id} onClick={() => revertSwap(ex.id)}>
+                          Back to {backChip.name}
+                        </button>
+                      )}
+                      {chips.map((a) => (
                         <button className="alt-chip" key={a.id} onClick={() => swapExercise(ex.id, a)} title={a.cue}>
                           {a.name}
                         </button>
@@ -1915,6 +1976,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                     </div>
                   </div>
                 )}
+                {loggedAs.map((f) => (
+                  <div className="logged-as" key={f.id}>
+                    Logged as {f.name}: {(sets[f.id] ?? []).filter(performed).map((s) => s!.weight ? `${s!.weight}×${s!.reps || '?'}` : s!.reps ? `${s!.reps} reps` : 'done').join(', ')}
+                    {freeForCard(f.id) && !(backChip && f.id === ex.id) ? (
+                      <> · <button className="logged-as-show" onClick={() => (f.alt ? swapExercise(ex.id, f.alt) : revertSwap(ex.id))}>show</button></>
+                    ) : null}
+                  </div>
+                ))}
 
                 {/* WHY THIS SECOND EXERCISE IS HERE, on its row, no tap. His ruling, 2026-08-27.
                   *
@@ -2394,10 +2463,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       </div>
 
       {!free && !stations && <div style={{ marginTop: 30, marginBottom: 30 }}>
-        {finished ? (
+        {finishedDays.includes(activeDay) ? (
           <p className="lede">
             Session saved. {totals.done}/{totals.total} sets logged.
-            {endingRef.current === 'cutshort' && ' Cut short.'}
+            {endingRef.current[activeDay] === 'cutshort' && ' Cut short.'}
           </p>
         ) : (
           <>

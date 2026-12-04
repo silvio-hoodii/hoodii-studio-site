@@ -210,6 +210,28 @@ check(
   '25: 90% of 30 is 27, and the rung at or below it is 25. A deload that rounds up is not one',
 );
 
+/* 2026-12-04 audit: on a 2.5 kg step with no rack list, 90% of 10 is 9, which ROUNDED back to 10,
+   and the card said "deload to 10" from 10 for as long as the stall lasted. */
+check(
+  'a stalled 10 kg cable deloads to something lighter, not to 10',
+  suggest(session('2026-12-01', 3, 10, 8), plan({
+    type: 'weighted', targetReps: 10, increment: 2.5, loadStep: 2.5,
+    recent: [session('2026-12-01', 3, 10, 8), session('2026-11-27', 3, 10, 8), session('2026-11-24', 3, 10, 8)],
+  })),
+  (s) => s.weight === 7.5 && /deload to 7.5/.test(s.reason),
+  '7.5: one step under the stalled weight',
+);
+
+check(
+  'a stall at the bottom rung gives no deload line, since nothing is lighter',
+  suggest(session('2026-12-01', 3, 10, 8), plan({
+    type: 'weighted', targetReps: 10, increment: 5, ladder: RACK,
+    recent: [session('2026-12-01', 3, 10, 8), session('2026-11-27', 3, 10, 8), session('2026-11-24', 3, 10, 8)],
+  })),
+  (s) => s.weight === 10 && !/deload/i.test(s.reason),
+  '10, no "deload to 10"',
+);
+
 check(
   'no ladder supplied: the barbell and the cable stacks are untouched',
   suggest(session('2026-08-22', 3, 155, 7), plan({ type: 'weighted', targetReps: 5, increment: 5 })),

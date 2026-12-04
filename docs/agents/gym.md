@@ -69,6 +69,20 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   histories, so only one movement on one load scale gets one.
 - Two days trained on one date: the rotation takes the one with the newest set (`logged_at`). Set rows
   still key on (date, exercise, index) without the day, so the same lift on two days of one date shares rows.
+- **Nothing he logged leaves the screen after a swap** (2026-12-04). A card draws one exercise id, so
+  sets of the slot or of another alt (logged before a chip, after a revert, two alts on one slot) are
+  named on the card as "Logged as X: 20×10", with "show" to put X back on the card. After a swap the
+  original is the first chip ("Back to X"). An id already logged as an extra lift is not offered as a
+  chip (its rows are off-plan; a card set on it is refused). Probe: `aSwapAfterLoggingKeepsTheSetsOnScreen`.
+- **A repeat Finish changes nothing** (`alreadyEndedSql`): the first ending and its time stand unless a
+  set was logged after it. Finish waits for sets still in flight, and is per day of the date (queue key
+  `finish:<date>:<day>`), so finishing one day does not show "Session saved" on another tab.
+- A deload is lighter or not given: when 90% rounds back to the stalled weight it is one step down;
+  at the bottom of a rack there is no deload line.
+- `/gym/log` marks note-filled sets with `~`.
+- Not changed, decided 2026-12-04: a session left unfinished with a few sets still advances the
+  rotation after six hours. A "too few sets" rule would have re-offered 12-03's Lower 2, which he logged
+  mostly as extra lifts.
 - Weekly, with the Sunday export, the health-sync skill runs `scripts/gym-review.mjs` and the designer
   moves the week toward what he actually does.
 
