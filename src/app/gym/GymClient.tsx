@@ -487,7 +487,29 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           return false;
         }
         lastFailRef.current = 'conflict';
-        if (key.startsWith('set:')) revertSet(key);
+        if (key.startsWith('set:')) {
+          /* THE BOX SHOWS WHAT THE SERVER HOLDS, AND HIS NUMBERS COME BACK TO THE QUICK LOG (2026-12-04,
+             adversary #9 of 12-03). The revert used to fall back to an empty box when this device had
+             never seen the row (another device filled it), so a logged set looked missing, and the
+             numbers in a queued write refused on replay were dropped with nothing on screen holding
+             them. Now the 409 carries the row, and the refused set goes into the quick log box, where a
+             tap on Log adds it as the next set on that card. Only for this page's date: a line in the
+             box would log under today. One place does this for every refused set, the quick log's
+             own included. */
+          const held = (await r.json().catch(() => null) as { held?: { weight: number | null; reps: number | null } | null } | null)?.held;
+          if (held) confirmedRef.current.set(key, sigOf(held.weight, held.reps, held.weight != null || held.reps != null));
+          revertSet(key);
+          const b = body as { date?: string; exerciseName?: string; weight?: number | null; reps?: number | null };
+          if (b.date === date && (b.weight != null || b.reps != null)
+            && !(held && held.weight === b.weight && held.reps === b.reps)) {
+            const name = String(b.exerciseName ?? '').replace(/[^a-zA-Z\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+            const part = b.weight != null ? `${b.weight}x${b.reps ?? ''}` : `${b.reps}x1`;
+            if (name) {
+              setQuickDone(null);
+              setQuick((cur) => [cur, `${name} ${part}`].filter((s) => s.trim()).join('\n'));
+            }
+          }
+        }
         setSaveErr('conflict');
         return false;
       }
@@ -1252,14 +1274,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     return () => clearTimeout(t);
   }, [quickDone]);
 
-  async function logQuick() {
+  function logQuick() {
     const toNote: string[] = [];
-    /* REFUSED LINES COME BACK TO THE BOX. Card sets go out with `ifEmpty`, so a row another device (or
-       a stale tab) already filled is refused rather than overwritten (409). The line he typed is then
-       the only copy of those numbers, so it is put back in the box under the conflict notice instead of
-       being cleared with the rest. A write that only queued (offline, locked) is still owed and retried:
-       its line is not put back, or it would be logged twice. */
-    const cardWrites: { name: string; parts: string[]; keys: string[]; done: Promise<boolean>[] }[] = [];
+    /* REFUSED SETS COME BACK TO THE BOX. Card sets go out with `ifEmpty`, so a row another device (or
+       a stale tab) already filled is refused rather than overwritten (409). The 409 branch of `sendNow`
+       puts each refused set back into this box, for a quick-log write and a replayed queued one alike.
+       A write that only queued (offline, locked) is still owed and retried, so nothing comes back. */
     const nextIdx = new Map<string, number>();
     let logged = 0;
     quickLines.forEach((ln, li) => {
@@ -1272,16 +1292,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const target = { slot: dest.slot, eff: dest.eff };
         const arr = sets[target.eff.id] ?? [];
         let idx = nextIdx.get(target.eff.id) ?? 0;
-        const cw = { name: ln.match.name.replace(/[^a-zA-Z\s-]/g, ' ').replace(/\s+/g, ' ').trim(), parts: [] as string[], keys: [] as string[], done: [] as Promise<boolean>[] };
         for (const s of ln.sets) {
           while (performed(arr[idx])) idx++;
           const entry: SetEntry = { weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps), done: true };
           updateSet(target.eff.id, idx, entry);
-          const w = autosave(target.slot.id, target.eff, idx, entry, undefined, true);
-          if (w) { cw.parts.push(s.weight != null ? `${s.weight}x${s.reps ?? ''}` : `${s.reps ?? ''}x1`); cw.keys.push(`set:${date}:${target.eff.id}:${idx}`); cw.done.push(w); }
+          void autosave(target.slot.id, target.eff, idx, entry, undefined, true);
           idx++;
         }
-        cardWrites.push(cw);
         nextIdx.set(target.eff.id, idx);
         return;
       }
@@ -1297,23 +1314,23 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       }))]);
     });
     if (toNote.length) {
+      /* HIS WORDS, NOT THE PARSER'S (2026-12-04). `raw` is the normalised text (lowercased, "kg" gone,
+         "60 x 8" collapsed), and that is what the note used to save. Each line he typed that holds an
+         unread piece goes to the note as he typed it; a piece no single line accounts for (merged
+         across lines) falls back to its normalised text, so nothing is dropped. */
+      const own = quick.split('\n').map((s) => s.trim()).filter(Boolean);
+      const body: string[] = [];
+      for (const raw of toNote) {
+        const src = own.find((l) => parseQuickLog(l, quickIndex, quickPrefer).some((x) => x.raw === raw));
+        const line = src ?? raw;
+        if (!body.includes(line)) body.push(line);
+      }
       void write(`note:${date}:${Date.now()}:${noteSeq.current++}`, '/gym/api/note', {
-        date, day: activeDay, dayTitle: day.title, body: toNote.join('\n'),
+        date, day: activeDay, dayTitle: day.title, body: body.join('\n'),
       });
     }
     setQuick('');
     setQuickDone(`Logged ${logged} set${logged === 1 ? '' : 's'}${toNote.length ? `, ${toNote.length} to notes` : ''}`);
-    const back: string[] = [];
-    for (const cw of cardWrites) {
-      const res = await Promise.all(cw.done);
-      /* Only the refused sets: the ones that landed are logged, and putting them back would log them twice. */
-      const refused = cw.parts.filter((_, i) => !res[i] && !pendingRef.current.has(cw.keys[i]!));
-      if (refused.length) back.push(`${cw.name} ${refused.join(' ')}`);
-    }
-    if (back.length) {
-      setQuickDone(null);
-      setQuick((cur) => [...back, cur].filter((s) => s.trim()).join('\n'));
-    }
   }
 
 
@@ -1568,7 +1585,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         * The session's CURRENT name, from the key, not the title stamped when it ran; the date, not
         * the weekday, on his ruling; then the heaviest set of each lift in the order he did them.
         * Nothing here is typed and nothing is a claim: it is his own log read back. */}
-      {lastSession && (
+      {/* Not "Today Lower 2" under the Upper 2 tab (2026-12-03 phone audit): a strip naming today's
+          session belongs on that session's tab. "Last time" still shows on every tab, by his ruling. */}
+      {lastSession && !(lastSession.date === date && lastSession.day && lastSession.day !== activeDay) && (
         <div className="lasttime">
           {/* "TODAY", NOT "LAST TIME", ON THE DAY HE TRAINED. Found within hours of shipping: he
               finished Session A on 2026-09-06, opened the page, and the strip read "Last time Session A,
@@ -1632,6 +1651,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           autoCapitalize="none"
           spellCheck={false}
         />
+        {/* THE BUTTON SITS RIGHT UNDER THE BOX, above the preview (2026-12-04). Below the preview, four
+            typed lines pushed it under the phone keyboard and he had to close the keyboard to log. */}
+        <div className="note-actions">
+          <button className="btn" onClick={logQuick} disabled={!quickLines.length || sessionRead !== 'ready'}>
+            Log it
+          </button>
+          {quickDone && <span className="quiet" role="status">{quickDone}</span>}
+        </div>
         {quickLines.length > 0 && (
           <div className="extra-list">
             {quickLines.map((ln, i) => (
@@ -1641,12 +1668,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             ))}
           </div>
         )}
-        <div className="note-actions">
-          <button className="btn" onClick={logQuick} disabled={!quickLines.length || sessionRead !== 'ready'}>
-            Log it
-          </button>
-          {quickDone && <span className="quiet" role="status">{quickDone}</span>}
-        </div>
         {/* WHAT HE ADDED OFF THE CARD TODAY, here and not only in the list at the foot of the page, about
             5,000px down on a phone (2026-12-03 phone audit). One line: each lift, its sets. */}
         {extraLog.length > 0 && (

@@ -247,14 +247,25 @@ export async function upsertSet(s: SetInput) {
      clause, overwrote his numbers and flipped `off_plan` to false: the off-plan set was gone and
      nothing said so. Comparing both columns makes that overwrite unrepresentable. */
   if (!rows.length) {
-    throw new SetConflict(`${s.exerciseId} set ${s.setIdx} on ${s.date} already holds a set logged under a different card`);
+    /* What the row holds, so the client can show it instead of an empty box over a logged set
+       (2026-12-03 adversary #9: a replayed write refused here left the box blank). */
+    const held = await sql`
+      select weight, reps from gym_set where date = ${s.date} and exercise_id = ${s.exerciseId} and set_idx = ${s.setIdx}
+    `;
+    const h = held[0] as { weight: number | null; reps: number | null } | undefined;
+    throw new SetConflict(
+      `${s.exerciseId} set ${s.setIdx} on ${s.date} already holds a set logged under a different card`,
+      h ? { weight: h.weight == null ? null : Number(h.weight), reps: h.reps == null ? null : Number(h.reps) } : null,
+    );
   }
 }
 
 /** Thrown by upsertSet when a write would overwrite a set of a different kind. The route maps it to
  *  409 and the client drops the write rather than retrying it. */
 export class SetConflict extends Error {
-  constructor(message: string) { super(message); this.name = 'SetConflict'; }
+  constructor(message: string, readonly held: { weight: number | null; reps: number | null } | null = null) {
+    super(message); this.name = 'SetConflict';
+  }
 }
 
 /* AN OFF-PLAN SET IS APPENDED, AND THE SERVER DECIDES WHERE. Added 2026-08-28 for 10-gym P0-1.
@@ -403,18 +414,27 @@ export async function getExerciseHistories(
          and not (g.id = any(${EXCLUDED_SET_IDS}::bigint[]))
     ),
     newest as (select req, max(date) as d from measured group by req),
+    /* The fewest reps in his newest TYPED session of the lift: the most a noted row may claim. */
+    lastreps as (
+      select m.req, min(m.reps) as r from measured m join newest nw on nw.req = m.req and m.date = nw.d group by m.req
+    ),
     /* A SESSION FILLED FROM HIS NOTES COUNTS WHEN IT IS HIS LATEST, since 2026-12-03. Rows an agent
        wrote from a note carry estimated = true when the note lacked a number (filled from his latest
        weight and the plan's reps, his 2026-11-27 ruling). HISTORY hid them all, so his 11-26 and 11-27
        RDL (70, then 80) never reached the card and it asked 62.5 on 12-03; the farmer carry read "back
        after 65 days" a week after he carried 20 kg. They count only when NEWER than every measured
        session of the lift and within six weeks: the May backfills HISTORY was written for are older
-       than his measured sets and stay out, and a measured session always wins once there is one. */
+       than his measured sets and stay out, and a measured session always wins once there is one.
+       THE WEIGHT COUNTS, THE REPS DO NOT (2026-12-04, adversary #6 of 12-03): a note like "did tricep
+       pushdown x3" was filled as 32.9 x 10 from the plan, a rep more than his last typed 32.9 x 9, and
+       the card asked for 11. A noted row now claims no more reps than his newest typed session of the
+       lift, so it can hold the weight up but never earn a rep or a weight step on reps nobody typed. */
     noted as (
-      select f.req, g.date, g.set_idx, g.exercise_id, g.weight, g.reps
+      select f.req, g.date, g.set_idx, g.exercise_id, g.weight, least(g.reps, coalesce(lr.r, g.reps)) as reps
         from gym_set g
         join fam f on g.exercise_id = f.member
         left join newest nw on nw.req = f.req
+        left join lastreps lr on lr.req = f.req
        where g.date < ${beforeDate} and g.date >= to_char(${beforeDate}::date - 42, 'YYYY-MM-DD')
          and coalesce(g.estimated, false) = true and ${PERFORMED} and g.reps is not null and g.reps > 0
          and (nw.d is null or g.date > nw.d)
@@ -611,7 +631,10 @@ export async function getRotationState(
       where s.day = any(${keys})
         and exists (select 1 from gym_set g where g.date = s.date and g.day = s.day and ${PERFORMED} and g.reps is not null and g.reps > 0
                       and coalesce(g.off_plan, false) = false)
-      order by s.date desc
+      /* Two days trained on one date: the one with the newest set is the last (2026-12-04 audit D9;
+         with date alone the pick between them was arbitrary). */
+      order by s.date desc,
+        (select max(g.logged_at) from gym_set g where g.date = s.date and g.day = s.day) desc nulls last
       limit 1
     )
     select

@@ -1236,9 +1236,13 @@
       const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again/i.test(text(b)));
       if (retry) retry.click();
       const cleared = await waitFor(() => !$('.save-blocked'), 3000);
+      /* Since 2026-12-04 the refused number is not dropped: it goes back into the quick log box. */
+      const qb = $('.quick-box');
+      const kept = qb ? qb.value : null;
+      if (qb) type(qb, '');
       return {
-        pass: back === '100' && /another card/i.test(banner || '') && !!cleared,
-        detail: { valueAfter409: w.value, banner, bannerClearedByTryAgain: !!cleared },
+        pass: back === '100' && /another device or card/i.test(banner || '') && /\b120x/.test(kept || '') && !!cleared,
+        detail: { valueAfter409: w.value, banner, quickBox: kept, bannerClearedByTryAgain: !!cleared },
       };
     },
 

@@ -45,14 +45,26 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   partner in the block first); the swap row sits under the card's name; a tick with no weight on a
   lift with no history focuses the weight box instead of writing a weightless set; inputs 44px.
 - Card sets from the quick log go out with `ifEmpty`: a row another device already filled is refused
-  (409), not overwritten, and the refused sets come back into the box under the conflict notice.
+  (409), not overwritten. Since 2026-12-04 the 409 carries the row's own numbers (`SetConflict.held`),
+  the card shows them instead of an empty box, and the refused set goes back into the quick log box.
+  That happens in ONE place, the 409 branch of `sendNow`, so a queued write refused on replay comes
+  back too; only for the page's own date. Lines that go to the note are saved as he typed them (his
+  case, his "kg"), not as the parser's normalised text. The Log button sits above the preview, so a
+  long preview cannot push it under the keyboard.
 - Above it, `getLastDayExtras` (db.ts) shows what he swapped or added the last time he trained that day,
   and "Same again" puts it in the box: every set as he did it (`sameAgainText`), and only lines that
   parse back to exactly those sets.
 - **Rows filled from his notes (`estimated = true`) feed the card when they are his newest session of
   that lift and under six weeks old** (`getExerciseHistories`); a measured session always wins. Until
-  2026-12-03 they were invisible, and the RDL card asked 62.5 after he had done 80. A session with two
+  2026-12-03 they were invisible, and the RDL card asked 62.5 after he had done 80. **Their weight counts,
+  their reps do not** (2026-12-04): a noted row claims no more reps than his newest typed session of the
+  lift, so plan-filled reps cannot earn a rep or a weight step (the pushdown asked 11 off a note). A session with two
   sets under the range no longer falls back below what he made the bottom of the range at last time.
+- Not joined on purpose (2026-12-04): `seated-leg-curl-2` (a second machine, another stack),
+  `db-seated-ohp` and `db-overhead-press` (two slots on two days, different loads). An alias merges
+  histories, so only one movement on one load scale gets one.
+- Two days trained on one date: the rotation takes the one with the newest set (`logged_at`). Set rows
+  still key on (date, exercise, index) without the day, so the same lift on two days of one date shares rows.
 - Weekly, with the Sunday export, the health-sync skill runs `scripts/gym-review.mjs` and the designer
   moves the week toward what he actually does.
 

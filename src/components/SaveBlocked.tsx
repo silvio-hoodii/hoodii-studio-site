@@ -108,9 +108,9 @@ export default function SaveBlocked({
               /* A set already sits on that row under another card: a fill and a swap of the same
                  exercise, or two devices on one date. Not retried, because retrying rewrites his
                  numbers with the other card's. Say which so he knows where to look. */
-              ? 'That exercise already has sets logged today under another card, so this one was not written over them.'
+              ? 'That set already holds numbers saved from another device or card, so this one was not written over them.'
               : `The server refused it (${err}).`}{' '}
-          {err === 'conflict' ? 'Log it as one more set on the card that has it.' : held}{waiting}
+          {err === 'conflict' ? 'Your numbers are back in the quick log box: tap Log to add them as the next set.' : held}{waiting}
         </p>
         <div className="row">
           <button type="button" className="primary" disabled={busy} onClick={() => void retry()}>
