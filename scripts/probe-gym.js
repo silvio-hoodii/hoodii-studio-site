@@ -913,6 +913,25 @@
       return { pass: eff === slot && /30×8/.test(line || ''), detail: { slot, altId, eff, line } };
     },
 
+    /* A card row under a lift no slot on this tab names (week rebuilt under a logged session) was on
+       no card and in no list. It must show under the quick log. */
+    async aSetUnderAnUnknownLiftIsStillListed() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      state.sessionRows = [
+        { exercise_id: 'probe-retired-lift', exercise_name: 'Probe Retired Lift', set_idx: 1, weight: 42, reps: 7, done: true, swapped_from: 'not-a-slot', off_plan: false, fill_for: null },
+      ];
+      const tabs = $$('.tab');
+      const here = tabs.find((t) => t.classList.contains('on'));
+      const away = tabs.find((t) => !t.classList.contains('on'));
+      if (!here || !away) { state.sessionRows = null; return { pass: false, detail: 'need two tabs' }; }
+      away.click();
+      await sleep(400);
+      here.click();
+      const line = await waitFor(() => { const l = $('.unshown'); return l && /Probe Retired Lift 42×7/.test(text(l)) ? l : null; });
+      state.sessionRows = null;
+      return { pass: !!line, detail: { line: line ? text(line) : null, any: $('.unshown') ? text($('.unshown')) : null } };
+    },
+
     async 'swapSurvivesReload:before'() {
       const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip:not(.alt-back)', e));
       if (!ex) return { pass: false, detail: 'no swappable exercise' };
@@ -1797,6 +1816,40 @@
       return {
         pass: landed.length === 1,
         detail: { landedFinishes: landed.length, attempts: all.length, bodies: landed.map((c) => c.body) },
+      };
+    },
+
+    /* LAST ON PURPOSE: it finishes a second day. Two 2026-12-04 fixes. "Session saved" belonged to the
+       page, so another day of the same date showed it with no Finish button; it is per day now. And the
+       ending shown is the one the server KEPT (a repeat finish keeps the first): the fake server answers
+       "finished" to a press of "Ran out of time", and the page must not say "Cut short". */
+    async anotherDayHasItsOwnFinishAndShowsTheKeptEnding() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      state.mode = 'ok';
+      const savedHere = /session saved/i.test(document.body.innerText);
+      const tab = $$('.tab').find((t) => !t.classList.contains('on') && !/free|stations/i.test(text(t)));
+      if (!tab) return { pass: false, detail: 'no other day tab' };
+      tab.click();
+      const btn = await waitFor(() => $$('button.ghost').find((b) => /ran out of time/i.test(text(b))));
+      const offeredFinish = !!btn && !/session saved/i.test(document.body.innerText);
+      if (!btn) return { pass: false, detail: { savedHere, offeredFinish } };
+      state.plan.push({ route: '/gym/api/finish', status: 200, json: { ok: true, updated: 1, status: 'finished' } });
+      btn.click();
+      const saved = await waitFor(() => (/session saved/i.test(document.body.innerText) ? true : null));
+      const cutShortShown = /cut short\./i.test(document.body.innerText);
+      /* Every day tab, read once: only the two finished in this run (this one and the one
+         finishPostsExactlyOnce finished) may say saved; the rest still offer their own Finish. */
+      const states = {};
+      for (const t of $$('.tab').filter((x) => !/free|stations/i.test(text(x)))) {
+        t.click();
+        await sleep(500);
+        states[text(t)] = /session saved/i.test(document.body.innerText) ? 'saved' : $$('button.ghost').some((b) => /ran out of time/i.test(text(b))) ? 'finish' : 'neither';
+      }
+      const savedCount = Object.values(states).filter((s) => s === 'saved').length;
+      const thirdOffers = savedCount <= 2 && Object.values(states).includes('finish') && !Object.values(states).includes('neither');
+      return {
+        pass: offeredFinish && !!saved && !cutShortShown && thirdOffers !== false,
+        detail: { savedHere, offeredFinish, saved: !!saved, cutShortShown, thirdOffers, states, tab: text(tab) },
       };
     },
   };

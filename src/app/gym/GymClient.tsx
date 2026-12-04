@@ -340,6 +340,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [extraWeight, setExtraWeight] = useState('');
   const [extraReps, setExtraReps] = useState('');
   const [otherDayIds, setOtherDayIds] = useState<Set<string>>(new Set());
+  /* The tab each lift was typed under in this page load: a set typed on another tab and not yet on the
+     server carries no day in any row, so the catch-all below would list it here. */
+  const [typedDay, setTypedDay] = useState<Record<string, string>>({});
+  /* Names of the lifts in today's rows, for the catch-all line below the quick log. */
+  const [rowNames, setRowNames] = useState<Record<string, string>>({});
   const [extraLog, setExtraLog] = useState<{ id: string; name: string; weight: string; reps: string }[]>([]);
   /* The free day's cards: picked and not yet logged (cards with a set come back from `extraLog`),
      what is typed in each card's one entry row, and his last session of each for the ghost. */
@@ -429,6 +434,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * ending he picked rather than a plain finish. Same reasoning as finishWantedRef above. */
   const endingRef = useRef<Record<string, 'finished' | 'cutshort'>>({});
   const finishLandedRef = useRef<Set<string>>(new Set());
+  const finishingRef = useRef(false);
+  const [finishing, setFinishing] = useState(false);
   const countSets = () => [...pendingRef.current.keys()].filter((k) => k.startsWith('set:')).length;
 
   /* Mirrors the queue into localStorage, one key per date. Returns nothing; `queueKept` records
@@ -494,7 +501,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         setPendingSets(countSets());
         if (key.startsWith('finish:')) {
           lastFailRef.current = 'nothing';
-          finishWantedRef.current = null;
+          const d409 = String((body as { day?: unknown }).day ?? '');
+          if (finishWantedRef.current?.day === d409) finishWantedRef.current = null;
           return false;
         }
         lastFailRef.current = 'conflict';
@@ -538,7 +546,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       // counts as landed and is never posted a second time. THIS page's finish only: a replayed
       // finish for another date must not stop today's from being sent.
       if (key.startsWith('finish:') && (body as { date?: unknown }).date === date) {
-        finishLandedRef.current.add(String((body as { day?: unknown }).day ?? ''));
+        const fd = String((body as { day?: unknown }).day ?? '');
+        finishLandedRef.current.add(fd);
+        /* THE ENDING SHOWN IS THE ONE THE SERVER KEPT (2026-12-04 adversary): a repeat finish keeps the
+           first ending, so the pressed one can differ. Falls back to what was sent. */
+        const kept = (await r.json().catch(() => null) as { status?: unknown } | null)?.status;
+        const sent = (body as { status?: unknown }).status;
+        endingRef.current[fd] = (kept ?? sent) === 'cutshort' ? 'cutshort' : 'finished';
       }
       if (key.startsWith('set:')) {
         const b = body as { weight?: unknown; reps?: unknown; done?: unknown };
@@ -562,6 +576,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * decide what to render, and a promise nobody awaited is exactly how this got shipped. */
   const write = useCallback((key: string, url: string, body: unknown): Promise<boolean> => {
     latestRef.current.set(key, { key, url, body });
+    if (key.startsWith('set:')) {
+      const b = body as { exerciseId?: unknown; day?: unknown };
+      if (typeof b.exerciseId === 'string' && typeof b.day === 'string') {
+        const id = b.exerciseId, d = b.day;
+        setTypedDay((cur) => (cur[id] === d ? cur : { ...cur, [id]: d }));
+      }
+    }
     const prev = inflightRef.current.get(key);
     const link = (async (): Promise<boolean> => {
       const before = prev ? await prev : null;
@@ -748,6 +769,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const here = new Set<string>(), elsewhere = new Set<string>();
         for (const r of rows) (r.day && r.day !== activeDay ? elsewhere : here).add(r.exercise_id);
         setOtherDayIds(new Set([...elsewhere].filter((id) => !here.has(id))));
+        setRowNames(Object.fromEntries(rows.map((r) => [r.exercise_id, r.exercise_name ?? r.exercise_id])));
 
         /* THE FILLED RESTS COME BACK FIRST, because the two branches below both key off knowing
            which ids they are. A fill row is `off_plan = true` and would otherwise land in the
@@ -1259,6 +1281,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const extraIdsNow = new Set(extraLog.map((x) => x.id));
   /** Can this id go onto a card right now: not on another card, not filling a rest, not an extra. */
   const freeForCard = (id: string) => !effIdsNow.has(id) && !fillIdsNow.has(id) && !extraIdsNow.has(id);
+  /* THE CATCH-ALL, since 2026-12-04. A card names its slot and that slot's alternatives ("Logged as"),
+     but a set logged under a lift that is no longer an alternative of any slot on this tab (the week
+     was rebuilt under a logged session) was on no card, in no list. Every performed card row of this
+     tab that nothing else draws is listed under the quick log. */
+  const familyIds = new Set(blocks.flatMap((b) => b.exercises.flatMap((e) => [e.id, ...(e.alts ?? []).map((a) => a.id)])));
+  const unshownIds = sessionRead !== 'ready' ? [] : Object.keys(sets).filter((id) => (sets[id] ?? []).some(performed)
+    && !otherDayIds.has(id) && !familyIds.has(id) && !fillIdsNow.has(id) && !extraIdsNow.has(id)
+    && (typedDay[id] == null || typedDay[id] === activeDay));
 
   /* WHERE EACH QUICK-LOG LINE WILL GO, worked out once and used twice: the preview prints it and
      `logQuick` executes it, so what he reads before tapping is what gets written. The 2026-12-03 phone
@@ -1458,8 +1488,25 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    *  - It must not post twice. `finishLanded` is set by `write` itself on the finish key, so a
    *    finish that went out as part of a queue flush is not re-sent here. */
   async function flushAndFinish(status: 'finished' | 'cutshort' = 'finished', forDay: string = activeDay): Promise<boolean> {
+    /* ONE FINISH AT A TIME (2026-12-04 adversary): a second tap during the wait below sent a second
+       ending on the same key. The buttons are disabled while this runs. */
+    if (finishingRef.current) return false;
+    finishingRef.current = true;
+    setFinishing(true);
+    try {
+      return await finishNow(status, forDay);
+    } finally {
+      finishingRef.current = false;
+      setFinishing(false);
+    }
+  }
+  async function finishNow(status: 'finished' | 'cutshort', forDay: string): Promise<boolean> {
     finishWantedRef.current = { day: forDay, status };
-    endingRef.current[forDay] = status;
+    /* THE NEWEST PRESS WINS OVER A QUEUED ONE: an offline "Ran out of time" still owed would replay in
+       retryPending below and land first, and the server keeps the first ending. Not yet sent, so it is
+       simply replaced by this one. */
+    const owed = `finish:${date}:${forDay}`;
+    if (pendingRef.current.delete(owed)) persistQueue();
     /* A NOTE TYPED AND NOT SAVED GOES WITH THE FINISH, since 2026-10-11. He wrote his last note of
        the session, tapped Finish a thumb's width below Save note, and the note never left the phone:
        "I thought by finishing it would save since the buttons are so close". Finishing is the end of
@@ -1472,10 +1519,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
        logged", or the session ended before its last set). Their failures land in pendingRef. */
     /* Bounded: a set stuck on a dead connection must not hold Finish forever. After 8 s it goes on,
        and whatever has not landed is in pendingRef or still owed, which the next step reports. */
-    await Promise.race([
-      Promise.allSettled([...inflightRef.current.values()]),
-      new Promise((r) => setTimeout(r, 8000)),
+    const settled = await Promise.race([
+      Promise.allSettled([...inflightRef.current.values()]).then(() => true),
+      new Promise<boolean>((r) => setTimeout(() => r(false), 8000)),
     ]);
+    /* Still out after 8 s: do not let the finish overtake it. Said at the button; a second tap later
+       finishes once it has landed. */
+    if (!settled && [...inflightRef.current.keys()].some((k) => !k.startsWith('finish:'))) {
+      setFinishBlocked('saving');
+      return false;
+    }
     if (pendingRef.current.size > 0 && !(await retryPending())) {
       setFinishBlocked(lastFailRef.current ?? 'offline');
       return false;
@@ -1500,6 +1553,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     if (reason === 'locked') return 'Not finished: this device is locked. Unlock it in the notice at the top and it will finish on its own.';
     if (reason === 'offline') return 'Not finished: no connection. Tap Try again at the top when you have signal.';
     if (reason === 'nothing') return 'Not finished: no set is logged for this session yet.';
+    if (reason === 'saving') return 'Not finished: a set is still saving. Tap Finish again in a moment.';
     if (reason === 'conflict') return 'Not finished: a set was refused. See the notice at the top.';
     return `Not finished: the server refused it (${reason}). Tap Try again at the top.`;
   }
@@ -1743,6 +1797,17 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                 </span>
               );
             })}
+          </div>
+        )}
+        {unshownIds.length > 0 && (
+          <div className="lasttime unshown">
+            <span className="lasttime-k">Also logged today</span>{' '}
+            {unshownIds.map((id, i) => (
+              <span key={id} className="tnum">
+                {i > 0 && ' · '}
+                {rowNames[id] ?? id} {(sets[id] ?? []).filter(performed).map((s) => (s!.weight ? `${s!.weight}×${s!.reps || '?'}` : s!.reps || 'done')).join(' ')}
+              </span>
+            ))}
           </div>
         )}
       </div>
@@ -2470,7 +2535,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           </p>
         ) : (
           <>
-            <button className="primary" style={{ width: '100%' }} onClick={() => void flushAndFinish('finished')}>
+            <button className="primary" style={{ width: '100%' }} disabled={finishing} onClick={() => void flushAndFinish('finished')}>
               Finish workout ({totals.done}/{totals.total})
             </button>
             {/* THE SECOND ENDING, added 2026-08-16. Until now Finish was the only way out, so a day
@@ -2483,6 +2548,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             <button
               className="ghost"
               style={{ width: '100%', marginTop: 8 }}
+              disabled={finishing}
               onClick={() => void flushAndFinish('cutshort')}
             >
               Ran out of time, keep this day for next session

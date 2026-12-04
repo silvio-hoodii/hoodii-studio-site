@@ -486,7 +486,7 @@ export async function getExerciseHistories(
 /** Returns how many session rows it changed. Zero means there was no session for that date and day
  *  (nothing performed was logged under it), and the route answers 409 rather than "ok": the page
  *  printed "Session saved." over an update that touched nothing. */
-export async function finishSession(opts: { date: string; day?: string | null; status?: 'finished' | 'cutshort' }): Promise<number> {
+export async function finishSession(opts: { date: string; day?: string | null; status?: 'finished' | 'cutshort' }): Promise<{ updated: number; status: string | null }> {
   const status = opts.status === 'cutshort' ? 'cutshort' : 'finished';
   /* NOT now() WHEN HE LEFT HOURS AGO, since 2026-10-18. A Finish pressed the evening after a morning
      session (same date, so the same tab) stamped a nine-hour session. Inside the live window this is
@@ -502,9 +502,10 @@ export async function finishSession(opts: { date: string; day?: string | null; s
        set status = case when ${ALREADY_ENDED} then s.status else ${status} end,
            finished_at = case when ${ALREADY_ENDED} then s.finished_at else ${FINISH_STAMP} end
     where s.date = ${opts.date} and s.day is not distinct from ${opts.day ?? null}
-    returning s.id
+    returning s.id, s.status
   `;
-  return rows.length;
+  /* The status the row HOLDS after the update, which is the first ending when this was a repeat. */
+  return { updated: rows.length, status: rows.length ? String((rows[0] as { status: unknown }).status) : null };
 }
 
 /** A date's logged sets (with done + suggestion) to rehydrate an in-progress session on another device.

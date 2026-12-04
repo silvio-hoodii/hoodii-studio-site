@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     if (!b?.date) return NextResponse.json({ ok: false, error: 'date required' }, { status: 400 });
     /* `status: 'cutshort'` is the "ran out of time" ending. Same route rather than a new one, so it
        needs no entry in probe-gym's WRITE_ROUTES and cannot be forgotten there. */
-    const updated = await finishSession({
+    const { updated, status } = await finishSession({
       date: String(b.date),
       day: b.day ?? null,
       status: b.status === 'cutshort' ? 'cutshort' : 'finished',
@@ -27,7 +27,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'no session logged for that date and day', updated }, { status: 409 });
     }
     revalidatePath('/');
-    return NextResponse.json({ ok: true, updated });
+    /* `status` is the ending the row kept (a repeat finish keeps the first), so the page shows that. */
+    return NextResponse.json({ ok: true, updated, status });
   } catch (e) {
     return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
   }
