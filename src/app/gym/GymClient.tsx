@@ -490,33 +490,37 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           return false;
         }
         lastFailRef.current = 'conflict';
+        let putBack = false;
         if (key.startsWith('set:')) {
           /* THE BOX SHOWS WHAT THE SERVER HOLDS, AND HIS NUMBERS COME BACK TO THE QUICK LOG (2026-12-04,
              adversary #9 of 12-03). The revert used to fall back to an empty box when this device had
              never seen the row (another device filled it), so a logged set looked missing, and the
              numbers in a queued write refused on replay were dropped with nothing on screen holding
              them. Now the 409 carries the row, and the refused set goes into the quick log box, where a
-             tap on Log adds it as the next set on that card. Only for this page's date: a line in the
-             box would log under today. One place does this for every refused set, the quick log's
-             own included. */
+             tap on Log adds it as the next set on that card. One place does this for every refused
+             quick-log set, a replayed queued one included. ONLY a quick-log set (`ifEmpty`) and only
+             for this page's date (12-04 adversary): a set typed into a card box stays in that box, where
+             the revert shows the server's row, and a fill set must not come back as a card set. */
           const held = (await r.json().catch(() => null) as { held?: { weight: number | null; reps: number | null } | null } | null)?.held;
           if (held) confirmedRef.current.set(key, sigOf(held.weight, held.reps, held.weight != null || held.reps != null));
           revertSet(key);
-          const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null };
-          if (b.date === date && (b.weight != null || b.reps != null)
+          const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; ifEmpty?: boolean };
+          if (b.ifEmpty === true && b.date === date && (b.weight != null || b.reps != null)
             && !(held && held.weight === b.weight && held.reps === b.reps)) {
-            /* A line that READS BACK as this lift and this set (`sameAgainText` checks the round trip):
-               "Incline Chest Press (plate-loaded, kg a side) 60x8" would have read as a note while the
-               notice said "tap Log". A set with no line that survives goes in by name anyway, so the
-               numbers are kept; the preview then says "Note:" and does not promise a set. */
+            /* Only a line that READS BACK as this lift and this set (`sameAgainText` checks the round
+               trip). No raw fallback: "Curl and Press 20x8" would log 20x8 under Press. With no such line
+               the notice does not claim the numbers are in the box. */
             const sets = [{ weight: b.weight ?? null, reps: b.reps ?? null }];
-            const line = sameAgainText([{ id: String(b.exerciseId ?? ''), name: String(b.exerciseName ?? ''), sets }], quickIndex, quickPreferRef.current)
-              || `${String(b.exerciseName ?? '').trim()} ${b.weight != null ? `${b.weight}x${b.reps ?? ''}` : `${b.reps}x1`}`;
-            setQuickDone(null);
-            setQuick((cur) => [cur, line].filter((x) => x.trim()).join('\n'));
+            const line = sameAgainText([{ id: String(b.exerciseId ?? ''), name: String(b.exerciseName ?? ''), sets }], quickIndex, quickPreferRef.current);
+            if (line) {
+              putBack = true;
+              setQuickDone(null);
+              setQuick((cur) => [cur, line].filter((x) => x.trim()).join('\n'));
+            }
           }
         }
-        setSaveErr('conflict');
+        /* The notice promises the numbers are in the box only when they are. */
+        setSaveErr(putBack ? 'conflict-back' : 'conflict');
         return false;
       }
       if (!r.ok) return queue(r.status === 401 ? 'locked' : `failed ${r.status}`);

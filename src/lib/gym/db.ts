@@ -414,36 +414,38 @@ export async function getExerciseHistories(
          and not (g.id = any(${EXCLUDED_SET_IDS}::bigint[]))
     ),
     newest as (select req, max(date) as d from measured group by req),
-    /* His newest TYPED session of the lift: its fewest reps (the most a noted row may claim) and its
-       heaviest weight (the cap applies only at or above it). */
-    lastreps as (
-      select m.req, min(m.reps) as r, max(coalesce(m.weight, 0)) as w
+    /* The heaviest weight of his newest TYPED session of each lift. */
+    lastw as (
+      select m.req, max(coalesce(m.weight, 0)) as w
         from measured m join newest nw on nw.req = m.req and m.date = nw.d group by m.req
     ),
-    /* A SESSION FILLED FROM HIS NOTES COUNTS WHEN IT IS HIS LATEST, since 2026-12-03. Rows an agent
-       wrote from a note carry estimated = true when the note lacked a number (filled from his latest
-       weight and the plan's reps, his 2026-11-27 ruling). HISTORY hid them all, so his 11-26 and 11-27
-       RDL (70, then 80) never reached the card and it asked 62.5 on 12-03; the farmer carry read "back
-       after 65 days" a week after he carried 20 kg. They count only when NEWER than every measured
-       session of the lift and within six weeks: the May backfills HISTORY was written for are older
-       than his measured sets and stay out, and a measured session always wins once there is one.
-       THE WEIGHT COUNTS, THE REPS DO NOT (2026-12-04, adversary #6 of 12-03): a note like "did tricep
-       pushdown x3" was filled as 32.9 x 10 from the plan, a rep more than his last typed 32.9 x 9, and
-       the card asked for 11. A noted row now claims no more reps than his newest typed session of the
-       lift, so it can hold the weight up but never earn a rep or a weight step on reps nobody typed.
-       Only AT OR ABOVE that session's weight: a lighter noted session after a heavy triple keeps its reps,
-       or the cap would read it as a failed day and drop the card (12-04 review). */
-    noted as (
-      select f.req, g.date, g.set_idx, g.exercise_id, g.weight, case when lr.r is not null and coalesce(g.weight, 0) >= lr.w
-                                                                   then least(g.reps, lr.r) else g.reps end as reps
+    /* A SESSION FILLED FROM HIS NOTES COUNTS WHEN IT IS HIS LATEST AT ANOTHER WEIGHT, since 2026-12-03/04. Rows
+       an agent wrote from a note carry estimated = true when the note lacked a number (filled from his
+       latest weight and the plan's reps, his 2026-11-27 ruling). HISTORY hid them all, so his 11-26 and
+       11-27 RDL (70, then 80) never reached the card and it asked 62.5 on 12-03. They count only when
+       NEWER than every measured session of the lift, within six weeks, and at a DIFFERENT top weight from
+       his newest typed session: the weight (and that he trained it) is what such a row tells the card.
+       WHY NOT AT THE SAME WEIGHT (2026-12-04, two adversary passes). At the same weight a noted row says nothing
+       but its reps, and those are the plan's: "did tricep pushdown x3" came in as 32.9 x 10 over his typed
+       32.9 x 9 and the card asked 11. Capping the reps instead made it worse: a capped copy of his typed
+       session is a third identical session, which the stall rule reads as "stalled 3 sessions, deload",
+       on a session he never typed. Lighter stays in: the farmer carry at 20 kg a week ago is why the
+       card does not say "back after 66 days" (all 36 cards simulated: only the pushdown moves). */
+    noted_raw as (
+      select f.req, g.date, g.set_idx, g.exercise_id, g.weight, g.reps,
+             max(coalesce(g.weight, 0)) over (partition by f.req, g.date) as top, lw.w as typed_w
         from gym_set g
         join fam f on g.exercise_id = f.member
         left join newest nw on nw.req = f.req
-        left join lastreps lr on lr.req = f.req
+        left join lastw lw on lw.req = f.req
        where g.date < ${beforeDate} and g.date >= to_char(${beforeDate}::date - 42, 'YYYY-MM-DD')
          and coalesce(g.estimated, false) = true and ${PERFORMED} and g.reps is not null and g.reps > 0
          and (nw.d is null or g.date > nw.d)
          and not (g.id = any(${EXCLUDED_SET_IDS}::bigint[]))
+    ),
+    noted as (
+      select req, date, set_idx, exercise_id, weight, reps from noted_raw
+       where typed_w is null or top <> typed_w
     ),
     hist as (select * from measured union all select * from noted),
     ranked as (
@@ -639,7 +641,8 @@ export async function getRotationState(
       /* Two days trained on one date: the one with the newest set is the last (2026-12-04 audit D9;
          with date alone the pick between them was arbitrary). */
       order by s.date desc,
-        (select max(g.logged_at) from gym_set g where g.date = s.date and g.day = s.day) desc nulls last
+        (select max(g.logged_at) from gym_set g where g.date = s.date and g.day = s.day
+            and coalesce(g.off_plan, false) = false and coalesce(g.estimated, false) = false) desc nulls last
       limit 1
     )
     select

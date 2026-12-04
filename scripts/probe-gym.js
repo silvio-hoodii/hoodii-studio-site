@@ -189,7 +189,7 @@
         ?? (state.mode === 'locked' ? 401 : state.mode === 'conflict' ? 409 : state.mode === 'error' ? 500 : 200);
       call.status = status;
       call.respondedAt = performance.now();
-      return new Response(JSON.stringify({ ok: status === 200 }), {
+      return new Response(JSON.stringify(once?.json ?? { ok: status === 200 }), {
         status,
         headers: { 'content-type': 'application/json' },
       });
@@ -1236,13 +1236,57 @@
       const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again/i.test(text(b)));
       if (retry) retry.click();
       const cleared = await waitFor(() => !$('.save-blocked'), 3000);
-      /* Since 2026-12-04 the refused number is not dropped: it goes back into the quick log box. */
+      /* A number typed into a CARD box stays there (2026-12-04): nothing goes to the quick log box, and
+         the notice promises nothing about it. */
       const qb = $('.quick-box');
       const kept = qb ? qb.value : null;
-      if (qb) type(qb, '');
       return {
-        pass: back === '100' && /another device or card/i.test(banner || '') && /\b120x/.test(kept || '') && !!cleared,
+        pass: back === '100' && /another device or card/i.test(banner || '') && /what was saved/i.test(banner || '')
+          && !/back in the quick log/i.test(banner || '') && !/120/.test(kept || '') && !!cleared,
         detail: { valueAfter409: w.value, banner, quickBox: kept, bannerClearedByTryAgain: !!cleared },
+      };
+    },
+
+    /* A QUICK-LOG SET REFUSED BY THE SERVER COMES BACK TO THE BOX, ONCE (2026-12-04). The 409 carries the
+       row's numbers: the card shows them, the refused set returns as exactly one line that reads back as
+       that set, and the notice says so. */
+    async aRefusedQuickLogSetComesBackOnce() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      const qb = $('.quick-box');
+      if (!qb) return { pass: false, detail: 'no quick box' };
+      const clean = (n) => n.replace(/\([^)]*\)/g, ' ').replace(/[^a-zA-Z\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+      let card = null;
+      for (const c of $$('.ex[data-eff]')) {
+        if (!$('.set-row', c)) continue;
+        const nm = text($('.ex-name', c)) || '';
+        const [w0] = firstInputs(c);
+        if (!w0 || w0.value) continue;
+        type(qb, `${clean(nm)} 61x7`);
+        await sleep(150);
+        const pv = $$('.extra-box .extra-item').map(text);
+        if (pv.length === 1 && !/^Note:/.test(pv[0]) && !/extra lift|in place of/.test(pv[0])) { card = c; break; }
+      }
+      if (!card) { type(qb, ''); return { pass: false, detail: 'no card whose name the quick log reads' }; }
+      state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 100, reps: 5 } } });
+      const btn = $$('.extra-box button').find((b) => /log it/i.test(text(b)));
+      btn.click();
+      /* The box clears on Log, then the refused set comes back: wait for both, or the typed text reads as "back". */
+      const cleared0 = await waitFor(() => (qb.value === '' || /\n|x1\b/.test(qb.value) ? true : null), 2000);
+      const box = await waitFor(() => (/61x7x1/.test(qb.value) ? qb.value : null), 3000);
+      await sleep(300);
+      const lines = (qb.value || '').split('\n').filter((l) => /61x7/.test(l));
+      const [w] = firstInputs(card);
+      const banner = text($('.save-blocked'));
+      const pv = $$('.extra-box .extra-item').map(text);
+      type(qb, '');
+      const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again/i.test(text(b)));
+      if (retry) retry.click();
+      await waitFor(() => !$('.save-blocked'), 3000);
+      return {
+        pass: !!cleared0 && !!box && lines.length === 1 && w.value === '100' && /back in the quick log/i.test(banner || '')
+          && pv.length === 1 && !/^Note:/.test(pv[0]),
+        detail: { box, lines, cardWeight: w.value, banner, preview: pv },
       };
     },
 
