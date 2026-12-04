@@ -76,7 +76,11 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   chip (its rows are off-plan; a card set on it is refused). Probe: `aSwapAfterLoggingKeepsTheSetsOnScreen`.
 - **A repeat Finish changes nothing** (`alreadyEndedSql`): the first ending and its time stand unless a
   set was logged after it. Finish waits for sets still in flight, and is per day of the date (queue key
-  `finish:<date>:<day>`), so finishing one day does not show "Session saved" on another tab.
+  `finish:<date>:<day>`), so finishing one day does not show "Session saved" on another tab. The route
+  returns the status the row kept and the page shows that ending; a newer press replaces a finish still
+  queued; the buttons are disabled while a finish runs; after 8 s with a set still out it refuses.
+- **"Also logged today"** (under the quick log) lists any performed card set of this tab that no card,
+  fill or extra list draws, e.g. a lift no slot names after a rebuild. Probe: `aSetUnderAnUnknownLiftIsStillListed`.
 - A deload is lighter or not given: when 90% rounds back to the stalled weight it is one step down;
   at the bottom of a rack there is no deload line.
 - `/gym/log` marks note-filled sets with `~`.
