@@ -120,6 +120,56 @@ check(
   'deload to 105: the fix must not disable the detector',
 );
 
+/* HIS INCLINE, 2026-12-04: 28 x 9/9/9 on 11-26 and 11-28, then 10/9/9. A rep more, and the card said
+   "Stalled 3 sessions at 28: deload to 24", because only the weakest set was compared. */
+check(
+  'incline 9/9/9, 9/9/9, 10/9/9: a rep gained is not a stall',
+  suggest(logged0('2026-12-04', [[28, 10], [28, 9], [28, 9]]), plan({
+    type: 'weighted', targetReps: 8, rangeWidth: 2, ladder: [20, 22, 24, 26, 28, 30, 32], today: '2026-12-05',
+    recent: [logged0('2026-12-04', [[28, 10], [28, 9], [28, 9]]), session('2026-11-28', 3, 28, 9), session('2026-11-26', 3, 28, 9)],
+  })),
+  (s) => s.weight === 28 && !/deload/i.test(s.reason),
+  '28, no deload (the card said deload to 24)',
+);
+
+/* ---- the fell-short fallback lands on a weight that exists ------------------------------------- */
+
+/* HIS ROW, 2026-12-04: 80 x 7/7/7 in 8 to 10. The fallback read September's 70.3 (155 lb typed at
+   the old gym) and the card asked for a 70.3 kg barbell. 70 x 10/10/8 on 11-24 is the same rung here. */
+const rowHistory = [
+  session('2026-12-04', 3, 80, 7),
+  logged0('2026-11-24', [[70, 10], [70, 10], [70, 8]]),
+  logged0('2026-09-19', [[70.3, 9], [70.3, 8], [70.3, 8]]),
+];
+check(
+  'row 80 x 7/7/7: back to 70 from 11-24, never the converted 70.3',
+  suggest(rowHistory[0]!, plan({ type: 'weighted', targetReps: 8, increment: 5, today: '2026-12-05', recent: rowHistory, history: rowHistory })),
+  (s) => s.weight === 70 && /Nov 24/.test(s.reason),
+  '70 x 8, done for every set on Nov 24',
+);
+
+/* HIS HAMMER CURL, same day: 20 x 8/9/9 in 10 to 14. 18.1 (40 lb, September) was offered over the 18 kg
+   dumbbell he did 12/12/12 with on 11-24. */
+const curlHistory = [
+  logged0('2026-12-04', [[20, 8], [20, 9], [20, 9]]),
+  session('2026-11-24', 3, 18, 12),
+  session('2026-09-01', 3, 18.1, 12),
+];
+check(
+  'hammer curl 20 x 8/9/9: the 18 kg dumbbell, not 18.1',
+  suggest(curlHistory[0]!, plan({ type: 'weighted', targetReps: 10, rangeWidth: 4, ladder: [14, 16, 18, 20, 22], today: '2026-12-05', recent: curlHistory, history: curlHistory })),
+  (s) => s.weight === 18 && /Nov 24/.test(s.reason),
+  '18 x 10, done for every set on Nov 24',
+);
+
+/* Only an old converted weight qualifies: it is rounded DOWN to one that exists, never up. */
+check(
+  'only September qualifies: 70.3 becomes 70, not 72.5',
+  suggest(rowHistory[0]!, plan({ type: 'weighted', targetReps: 8, increment: 2.5, today: '2026-12-05', history: [rowHistory[0]!, rowHistory[2]!] })),
+  (s) => s.weight != null && s.weight <= 70.3 && Number.isInteger(s.weight! / 2.5),
+  'a multiple of 2.5 at or under 70.3',
+);
+
 /* ---- assistance lifts -------------------------------------------------------------------------- */
 
 check(

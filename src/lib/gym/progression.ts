@@ -281,6 +281,8 @@ function provenTarget(
   top: number,
   needed: number,
   assisted: boolean,
+  increment: number = LOAD_STEP,
+  ladder?: number[] | null,
 ): { weight: number; reps: number; date: string } | null {
   let best: { weight: number; reps: number; date: string } | null = null;
   for (const sess of history ?? []) {
@@ -292,7 +294,14 @@ function provenTarget(
         .map((s) => s.reps ?? 0)
         .sort((a, b) => b - a);
       if (reps.length < needed) continue;
-      const cand = { weight: w, reps: Math.min(top, reps[needed - 1]!), date: sess.date };
+      /* A WEIGHT THAT EXISTS, since 2026-12-04. History from the old gym was typed in lb, so its sets
+         read 70.3, 18.1, 27.2 kg, and the card asked for a barbell row of 70.3 and an 18.1 kg dumbbell
+         (his 12-04 Upper 2). Rounded DOWN to the rack or the step: lighter than a weight he did for
+         every set is still done. Same rounded weight on two dates: the newer stands, so his 70 of
+         11-24 at this gym is named over the 70.3 of September. Not for a counterweight lift. */
+      const load = assisted ? w : floorLoad(w, increment, ladder);
+      if (!(load > 0)) continue;
+      const cand = { weight: load, reps: Math.min(top, reps[needed - 1]!), date: sess.date };
       /* Same weight on two dates: the NEWER one stands (history is newest first), so the card names
          the most recent time he did it. */
       const better = !best || (assisted ? cand.weight < best.weight : cand.weight > best.weight);
@@ -531,12 +540,16 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
       const ss = (sess.sets || []).filter((s) => (s.reps ?? 0) > 0);
       const w = workingWeight(ss, bottom);
       const reps = ss.filter((s) => s.weight === w).map((s) => s.reps ?? 0);
-      return { w, min: reps.length ? Math.min(...reps) : null, sets: ss.length };
+      return { w, min: reps.length ? Math.min(...reps) : null, sets: ss.length, tot: reps.reduce((a, b) => a + b, 0) };
     });
     const sameW = last3.every((x) => x.w != null && x.w === last3[0]!.w);
+    /* NO PROGRESS MEANS NO REP GAINED ANYWHERE, since 2026-12-04. The weakest set alone read his
+       incline at 28 as stalled after 9/9/9, 9/9/9, then 10/9/9: a rep more, and the card said
+       "deload to 24". The total at the working weight must not have risen either. */
     const noProgress =
       last3[0]!.min != null && last3[1]!.min != null && last3[2]!.min != null
-      && last3[0]!.min! <= last3[1]!.min! && last3[1]!.min! <= last3[2]!.min!;
+      && last3[0]!.min! <= last3[1]!.min! && last3[1]!.min! <= last3[2]!.min!
+      && last3[0]!.tot <= last3[1]!.tot && last3[1]!.tot <= last3[2]!.tot;
     const movedUpSince = last3[0]!.w != null && ww > last3[0]!.w;
     /* A DELOAD IS LIGHTER OR IT IS NOT GIVEN, since 2026-12-04. With no rack list, 90% was ROUNDED
        to the step, so at 10 kg on a 2.5 step 9 rounded back to 10 and the card read "deload to 10"
@@ -666,7 +679,7 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
     && (assisted ? s.weight < ww : s.weight > ww) && (s.reps ?? 0) < bottom);
   if (below >= 2 || overshot) {
     const needed = Math.max(2, Math.min(3, sets.length));
-    const proven = provenTarget(plan.history ?? plan.recent ?? [last as LastSession], ww, bottom, top, needed, assisted);
+    const proven = provenTarget(plan.history ?? plan.recent ?? [last as LastSession], ww, bottom, top, needed, assisted, increment, ladder);
     /* NOT BELOW WHAT HE MADE LAST SESSION (2026-12-03): his RDL 80x8, 90x5, 90x6 fell back to the 61.2
        of September. The floor is the heaviest weight at which EVERY set he did reached the bottom of
        the range: 80x8 then 90s counts 80; 80x8, 80x5, 80x4 does not (he failed at 80 the same day). */

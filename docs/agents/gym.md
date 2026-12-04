@@ -96,6 +96,15 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   logged at this gym (fixed bars, stacks, a pin), so nothing snaps them.
 - A deload is lighter or not given: when 90% rounds back to the stalled weight it is one step down;
   at the bottom of a rack there is no deload line.
+- A stall is three sessions with no rep gained anywhere: the weakest set AND the total at the working
+  weight. 9/9/9, 9/9/9, 10/9/9 is progress (his incline, 2026-12-04, was told "deload to 24").
+- A fell-short fallback ("done for every set on X") is rounded DOWN to a weight that exists, and the
+  newer date wins a tie: old-gym lb history read 70.3 / 18.1 / 27.2 kg on his 12-04 cards.
+- Correcting a session from his notes (agent, by hand): back up the rows first to
+  `HOODII/_archive/gym-corrections/`, one transaction, keep logged_at inside the session (a row stamped
+  after finished_at reopens it), then `gym-notes.mjs --handled`. In his notes "X kg per side" on a
+  barbell is plates each side (15 per side = 50 with the bar); on a plate-loaded machine it is the
+  per-side number as typed.
 - `/gym/log` marks note-filled sets with `~`.
 - Not changed, decided 2026-12-04: a session left unfinished with a few sets still advances the
   rotation after six hours. A "too few sets" rule would have re-offered 12-03's Lower 2, which he logged

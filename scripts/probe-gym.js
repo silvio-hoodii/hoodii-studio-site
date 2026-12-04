@@ -1876,7 +1876,11 @@
       await drain();
       const prevMode = state.mode;
       state.mode = 'ok';
-      /* Earlier tests leave the session read failing or answered from a fixture; this one needs a real ready page. */
+      /* Earlier tests leave the session read failing or answered from a fixture; this one needs a real ready page.
+         TODAY'S REAL LOG IS ON THE PAGE (the server renders it), so the row card may already hold sets:
+         on 2026-12-04 he logged 3 and the case, which assumed an empty card, failed on a right answer
+         ("already 3 logged, makes 6"). It now holds on any day: the new sets follow the logged ones,
+         and the logged ones are left as they were. */
       state.sessionFail = false; state.sessionRows = null; state.sessionDelay = 0;
       const tab = $$('.tab').find((t) => /^upper 2$/i.test(text(t)));
       if (tab && !tab.classList.contains('on')) { tab.click(); await settled(); } else { await rehydrate(); }
@@ -1899,15 +1903,16 @@
       const notes = calls.filter((c) => c.url.includes('/gym/api/note'));
       const after = firstInputs(cardBySlot('bb-row')).map((i) => i.value);
       state.mode = prevMode;
+      const already = Number((/already (\d+) logged/.exec(preview[0] ?? '') ?? [])[1] ?? 0);
       const pass = preview.length === 3
         && card.length === 3 && card.every((c) => !c.body.offPlan && c.body.weight === 61 && c.body.reps === 8)
-        && JSON.stringify(card.map((c) => c.body.setIdx).sort()) === '[1,2,3]'
+        && JSON.stringify(card.map((c) => c.body.setIdx).sort()) === JSON.stringify([already + 1, already + 2, already + 3])
         && off.length === 3 && off.every((c) => c.body.exerciseId === 'bb-curl' && c.body.weight === 38)
         && notes.length === 1 && /pec fly/.test(notes[0].body?.body ?? '')
-        && after[0] === '61' && box.value === '';
+        && (already ? JSON.stringify(after) === JSON.stringify(before) : after[0] === '61') && box.value === '';
       return {
         pass,
-        detail: { preview, cardWrites: card.map((c) => c.body), offPlan: off.length, notes: notes.map((n) => n.body?.body), before, after },
+        detail: { already, preview, cardWrites: card.map((c) => c.body), offPlan: off.length, notes: notes.map((n) => n.body?.body), before, after },
       };
     },
 
