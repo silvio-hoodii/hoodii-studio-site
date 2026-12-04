@@ -208,7 +208,13 @@ export async function upsertSet(s: SetInput) {
       reps          = excluded.reps,
       done          = excluded.done,
       swapped_from  = excluded.swapped_from,
-      logged_at     = excluded.logged_at,
+      /* WHEN THE SET WAS DONE, not when it was last touched (2026-12-04). Correcting a typo on an
+         earlier set restamped it as the newest, which flipped the card a slot shows after a reload and
+         the rotation tie-break between two days of one date. A row already performed keeps its time;
+         a row becoming performed now, or a planned (empty) row, takes the new one. */
+      logged_at     = case when (gym_set.done = true or coalesce(gym_set.reps, 0) > 0)
+                                and (excluded.done = true or coalesce(excluded.reps, 0) > 0)
+                           then gym_set.logged_at else excluded.logged_at end,
       suggested_weight = coalesce(excluded.suggested_weight, gym_set.suggested_weight),
       suggested_reps   = coalesce(excluded.suggested_reps, gym_set.suggested_reps),
       /* A number he RETYPES on a note-filled row is his, not an estimate any more (2026-12-03 audit):
@@ -518,7 +524,7 @@ export async function finishSession(opts: { date: string; day?: string | null; s
 export async function getSessionForHydrate(date: string) {
   return sql`
     select exercise_id, exercise_name, set_idx, weight, reps, done,
-           swapped_from, coalesce(off_plan, false) as off_plan, fill_for, day
+           swapped_from, coalesce(off_plan, false) as off_plan, fill_for, day, logged_at
     from gym_set where date = ${date} order by exercise_id, set_idx
   `;
 }

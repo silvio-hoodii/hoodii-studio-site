@@ -156,6 +156,11 @@ export interface Assignment {
   justDid: StationExercise | null;
   /** The station justDid was at. */
   justDidAt: Station | null;
+  /** The last exercise finished before this moment, in every phase, even while the next one runs.
+   *  justDid exists only in the gaps; reps typed in a 20 s switch and not saved had nowhere to show
+   *  once the work began, and were lost (2026-12-04 audit). The screen keeps asking with this. */
+  lastDid: StationExercise | null;
+  lastDidAt: Station | null;
 }
 
 /** Exactly what one person is doing at one moment. Person N starts at station N, which is what makes
@@ -167,15 +172,17 @@ export function assignment(kind: PhaseKind, step: number, totalSteps: number, st
   const hasNext = step + 1 < totalSteps;
   const nextStation = hasNext ? STATIONS[stationAt(startAt, step + 1)]! : null;
   const nextEx1 = nextStation ? picked(nextStation, 'legs', picks) : null;
-  const base = { station, now: null, next: null, nextStation: null, justDid: null, justDidAt: null };
+  const prevStation = step > 0 ? STATIONS[stationAt(startAt, step - 1)]! : null;
+  const prevEx2 = prevStation ? picked(prevStation, mode === 'full' ? 'upper' : 'legs2', picks) : null;
+  const base = { station, now: null, next: null, nextStation: null, justDid: null, justDidAt: null, lastDid: null, lastDidAt: null };
   switch (kind) {
     case 'ready': return { ...base, next: ex1 };
-    case 'first': return { ...base, now: ex1, next: ex2 };
-    case 'switch': return { ...base, next: ex2, justDid: ex1, justDidAt: station };
-    case 'second': return { ...base, now: ex2, next: nextEx1, nextStation };
+    case 'first': return { ...base, now: ex1, next: ex2, lastDid: prevEx2, lastDidAt: prevStation };
+    case 'switch': return { ...base, next: ex2, justDid: ex1, justDidAt: station, lastDid: ex1, lastDidAt: station };
+    case 'second': return { ...base, now: ex2, next: nextEx1, nextStation, lastDid: ex1, lastDidAt: station };
     case 'move':
-    case 'rest': return { ...base, next: nextEx1, nextStation, justDid: ex2, justDidAt: station };
-    case 'done': return { ...base, justDid: ex2, justDidAt: station };
+    case 'rest': return { ...base, next: nextEx1, nextStation, justDid: ex2, justDidAt: station, lastDid: ex2, lastDidAt: station };
+    case 'done': return { ...base, justDid: ex2, justDidAt: station, lastDid: ex2, lastDidAt: station };
   }
 }
 

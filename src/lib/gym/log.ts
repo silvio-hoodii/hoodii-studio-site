@@ -35,6 +35,8 @@ export interface GymLogRow {
   status: string | null;
   /** Sets he actually logged as done, with a real rep count. */
   setsLogged: number;
+  /** Extra lifts and filled rests (off_plan), counted apart from the plan's x/y. */
+  extrasLogged: number;
   /** What the programme asked for, stamped when the session started. Null for the 33 rows that
    *  predate the column: see content/gym/migrate-sets-prescribed.mjs for why they are not
    *  backfilled. */
@@ -58,6 +60,10 @@ export interface GymLogRow {
  * upsertSet) were counted and a row could read 14/12. And a set is performed when it is ticked OR has
  * reps typed, the PERFORMED rule in ./db.ts; `done = true` alone left typed-but-unticked sets out.
  * A compile-time constant with no input in it, the same construction as PERFORMED there. */
+/* The other half of the same day: extra lifts and filled rests. Counted apart so the on-plan x/y stays
+   honest and the extras are not invisible: a Stations-only day read "0" over a list of its sets
+   (2026-12-04 audit). */
+const EXTRA_PERFORMED = sql.unsafe('s.reps is not null and s.reps > 0 and coalesce(s.off_plan, false) = true');
 const ON_PLAN_PERFORMED = sql.unsafe(
   '(s.done = true or (s.reps is not null and s.reps > 0)) and s.reps is not null and s.reps > 0 and coalesce(s.off_plan, false) = false',
 );
@@ -80,6 +86,8 @@ export async function getGymLog(limit = 5, offset = 0): Promise<GymLogRow[]> {
       round(extract(epoch from (${FINISHED_AT} - g.started_at)) / 60)::int as page_open_min,
       (select count(*)::int from gym_set s
          where s.date = g.date and ${ON_PLAN_PERFORMED}) as sets_logged,
+      (select count(*)::int from gym_set s
+         where s.date = g.date and ${EXTRA_PERFORMED}) as extras_logged,
       (select count(distinct s.exercise_id)::int from gym_set s
          where s.date = g.date and ${ON_PLAN_PERFORMED}) as exercises,
       (select sum(coalesce(w.minutes, 0))::int from health_watch_session w
@@ -96,6 +104,7 @@ export async function getGymLog(limit = 5, offset = 0): Promise<GymLogRow[]> {
     dayTitle: (r.day_title as string) ?? null,
     status: (r.status as string) ?? null,
     setsLogged: Number(r.sets_logged ?? 0),
+    extrasLogged: Number(r.extras_logged ?? 0),
     setsPrescribed: r.sets_prescribed == null ? null : Number(r.sets_prescribed),
     exercises: Number(r.exercises ?? 0),
     pageOpenMin: r.page_open_min == null ? null : Number(r.page_open_min),
@@ -125,7 +134,7 @@ export async function getSetsForDates(dates: string[]): Promise<Record<string, L
   const rows = await sql`
     select date, exercise_id, exercise_name, set_idx, weight, reps, swapped_from, estimated
     from gym_set
-    where date = any(${dates}) and done = true and reps is not null and reps > 0
+    where date = any(${dates}) and reps is not null and reps > 0
     order by date desc, exercise_id, set_idx
   `;
   const out: Record<string, LoggedSet[]> = {};
@@ -171,6 +180,8 @@ export interface CombinedRow {
   /** Null where only the watch saw it. Zero is a real and different answer: the app opened a session
    *  that day and nothing was typed into it. */
   setsLogged: number | null;
+  /** Extra lifts and filled rests, shown as "+N" beside the plan's count. */
+  extrasLogged: number;
   setsPrescribed: number | null;
   minutes: number | null;
   pctEasy: number | null;
@@ -188,7 +199,9 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
     with app as (
       select g.date, g.day, g.day_title, g.sets_prescribed,
         (select count(*)::int from gym_set s
-           where s.date = g.date and ${ON_PLAN_PERFORMED}) as sets_logged
+           where s.date = g.date and ${ON_PLAN_PERFORMED}) as sets_logged,
+        (select count(*)::int from gym_set s
+           where s.date = g.date and ${EXTRA_PERFORMED}) as extras_logged
       from gym_session g
     ),
     watch as (
@@ -198,7 +211,7 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
     dates as (
       select date from app union select date from watch
     )
-    select d.date, a.day, a.day_title, a.sets_prescribed, a.sets_logged,
+    select d.date, a.day, a.day_title, a.sets_prescribed, a.sets_logged, a.extras_logged,
       w.minutes,
       (select round(avg(x.pct_easy))::int from health_session_detail x
          where x.date = d.date and x.kind = 'strength') as pct_easy,
@@ -214,6 +227,7 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
     dayKey: (r.day as string) ?? null,
     dayTitle: (r.day_title as string) ?? null,
     setsLogged: r.has_app ? Number(r.sets_logged ?? 0) : null,
+    extrasLogged: r.has_app ? Number(r.extras_logged ?? 0) : 0,
     setsPrescribed: r.sets_prescribed == null ? null : Number(r.sets_prescribed),
     minutes: r.minutes ? Number(r.minutes) : null,
     pctEasy: r.pct_easy == null ? null : Number(r.pct_easy),

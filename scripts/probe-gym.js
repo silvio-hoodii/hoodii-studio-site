@@ -932,6 +932,112 @@
       return { pass: !!line, detail: { line: line ? text(line) : null, any: $('.unshown') ? text($('.unshown')) : null } };
     },
 
+    /* Skip (2026-12-04): the card folds to one line, leaves the Finish count, and undo brings it back.
+       Offered only on a card with nothing logged. */
+    async aSkippedCardFoldsAndLeavesTheCount() {
+      const total = () => { const m = /\((\d+)\/(\d+)\)/.exec(text($$('button.primary').find((b) => /finish workout/i.test(text(b)))) || ''); return m ? +m[2] : null; };
+      const ex = $$('.ex[data-slot]').find((e) => $('.ex-skip', e));
+      if (!ex) return { pass: false, detail: 'no card offers skip' };
+      const slot = ex.dataset.slot;
+      const sets = $$('.set-row', ex).length;
+      const before = total();
+      $('.ex-skip', ex).click();
+      const folded = await waitFor(() => { const c = $$('.ex').find((e) => e.dataset.slot === slot); return c && c.classList.contains('ex-skipped') ? c : null; });
+      const after = total();
+      const line = folded ? text(folded) : null;
+      if (folded) $('.ex-unskip', folded).click();
+      const back = await waitFor(() => { const c = $$('.ex').find((e) => e.dataset.slot === slot); return c && !c.classList.contains('ex-skipped') && $('.set-row', c) ? c : null; });
+      const restored = total();
+      return {
+        pass: !!folded && /^Skipped: /.test(line || '') && before != null && after === before - sets && !!back && restored === before,
+        detail: { slot, sets, before, after, restored, line },
+      };
+    },
+
+    /* Sets under the slot, then a chip: the card shows the alt with no sets of its own, and offered
+       Skip, which folded the slot's sets away (2026-12-04 adversary). No skip on such a card. */
+    async noSkipOnACardWithSetsUnderAnotherLift() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      const ex = $$('.ex').find((e) => !$('.swapped-note', e) && !e.classList.contains('ex-skipped') && $('.ex-swap .alt-chip:not(.alt-back)', e) && $('.set-row', e));
+      if (!ex) return { pass: false, detail: 'no unswapped card with alternatives' };
+      const slot = ex.dataset.slot;
+      state.sessionRows = [
+        { exercise_id: slot, exercise_name: 'S', set_idx: 1, weight: 40, reps: 6, done: true, swapped_from: null, off_plan: false, fill_for: null, logged_at: '2026-12-04T15:00:00Z' },
+      ];
+      const g1 = since();
+      const tabs = $$('.tab');
+      const here = tabs.find((t) => t.classList.contains('on'));
+      const away = tabs.find((t) => !t.classList.contains('on') && !/free|stations/i.test(text(t)));
+      away.click();
+      await waitFor(() => g1().some((c) => c.url.includes('/gym/api/session')));
+      await sleep(300);
+      const g2 = since();
+      here.click();
+      await waitFor(() => g2().some((c) => c.url.includes('/gym/api/session')));
+      await sleep(500);
+      state.sessionRows = null;
+      const card = $$('.ex').find((e) => e.dataset.slot === slot);
+      $('.ex-swap .alt-chip:not(.alt-back)', card)?.click();
+      const sw = await waitFor(() => { const c = $$('.ex').find((e) => e.dataset.slot === slot); return c && c.dataset.eff !== slot ? c : null; });
+      const offersSkip = sw ? !!$('.ex-skip', sw) : null;
+      if (sw && $('.alt-back', sw)) $('.alt-back', sw).click();
+      return { pass: !!sw && offersSkip === false, detail: { slot, swapped: !!sw, offersSkip } };
+    },
+
+    async quickLogButtonNamesTheDay() {
+      const btn = $$('.extra-box button').find((b) => /log it/i.test(text(b)));
+      const on = $$('.tab').find((t) => t.classList.contains('on'));
+      return { pass: !!btn && !!on && text(btn) === `Log it to ${text(on)}`, detail: { button: btn ? text(btn) : null, tab: on ? text(on) : null } };
+    },
+
+    /* A second device reads the swap from the log: the lift done most recently in a slot is on its
+       card (2026-12-04). Slot then alt (alt newer) shows the alt; alt then slot shows the slot. */
+    async theNewestLiftInASlotIsOnItsCard() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      const ex = $$('.ex').find((e) => !$('.swapped-note', e) && !e.classList.contains('ex-skipped') && $('.ex-swap .alt-chip:not(.alt-back)', e) && $('.set-row', e));
+      if (!ex) return { pass: false, detail: 'no unswapped card with alternatives' };
+      const slot = ex.dataset.slot;
+      const chip = $('.ex-swap .alt-chip:not(.alt-back)', ex);
+      chip.click();
+      const sw = await waitFor(() => { const c = $$('.ex').find((e) => e.dataset.slot === slot); return c && c.dataset.eff !== slot ? c : null; });
+      if (!sw) return { pass: false, detail: 'swap did not take' };
+      const altId = sw.dataset.eff;
+      $('.alt-back', sw).click();
+      await waitFor(() => $$('.ex').find((e) => e.dataset.slot === slot && e.dataset.eff === slot));
+      try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('gym:swaps:')) localStorage.removeItem(k); } } catch {}
+      const rehydrateWith = async (rows) => {
+        state.sessionRows = rows;
+        const tabs = $$('.tab');
+        const here = tabs.find((t) => t.classList.contains('on'));
+        const away = tabs.find((t) => !t.classList.contains('on') && !/free|stations/i.test(text(t)));
+        /* Wait on the session READ itself: this lift is on more than one day, so its card being
+           gone or back says nothing about whether the hydrate has run. */
+        const g1 = since();
+        away.click();
+        await waitFor(() => g1().some((c) => c.url.includes('/gym/api/session')));
+        await sleep(300);
+        const g2 = since();
+        here.click();
+        await waitFor(() => g2().some((c) => c.url.includes('/gym/api/session')));
+        await sleep(500);
+        state.sessionRows = null;
+        return $$('.ex').find((e) => e.dataset.slot === slot)?.dataset.eff;
+      };
+      const altNewer = await rehydrateWith([
+        { exercise_id: slot, exercise_name: 'S', set_idx: 1, weight: 40, reps: 6, done: true, swapped_from: null, off_plan: false, fill_for: null, logged_at: new Date(Date.now() + 60000).toISOString() },
+        { exercise_id: altId, exercise_name: 'A', set_idx: 1, weight: 30, reps: 8, done: true, swapped_from: slot, off_plan: false, fill_for: null, logged_at: new Date(Date.now() + 120000).toISOString() },
+      ]);
+      /* A fresh device has no swap in memory; put this one back to that state before the second read. */
+      const swapped2 = $$('.ex').find((e) => e.dataset.slot === slot);
+      if (swapped2 && $('.alt-back', swapped2)) { $('.alt-back', swapped2).click(); await sleep(300); }
+      try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('gym:swaps:')) localStorage.removeItem(k); } } catch {}
+      const slotNewer = await rehydrateWith([
+        { exercise_id: altId, exercise_name: 'A', set_idx: 1, weight: 30, reps: 8, done: true, swapped_from: slot, off_plan: false, fill_for: null, logged_at: new Date(Date.now() + 60000).toISOString() },
+        { exercise_id: slot, exercise_name: 'S', set_idx: 1, weight: 40, reps: 6, done: true, swapped_from: null, off_plan: false, fill_for: null, logged_at: new Date(Date.now() + 120000).toISOString() },
+      ]);
+      return { pass: altNewer === altId && slotNewer === slot, detail: { slot, altId, altNewer, slotNewer } };
+    },
+
     async 'swapSurvivesReload:before'() {
       const ex = $$('.ex').find((e) => $('.ex-swap .alt-chip:not(.alt-back)', e));
       if (!ex) return { pass: false, detail: 'no swappable exercise' };

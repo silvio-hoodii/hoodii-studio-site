@@ -81,6 +81,19 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   queued; the buttons are disabled while a finish runs; after 8 s with a set still out it refuses.
 - **"Also logged today"** (under the quick log) lists any performed card set of this tab that no card,
   fill or extra list draws, e.g. a lift no slot names after a rebuild. Probe: `aSetUnderAnUnknownLiftIsStillListed`.
+- **The lift done most recently in a slot is on its card** (hydrate, `logged_at`; the slot on a tie). A
+  chip tapped with nothing logged under it yet still wins over the log. Probe: `theNewestLiftInASlotIsOnItsCard`.
+- **Skip** (a link in the card's meta line, only on a card with nothing logged): the card folds to
+  "Skipped: X · undo", leaves the Finish count and the rest bar's Next. This device only
+  (`gym:skips:<date>`, "<day>:<slot>"); a set written for it unskips it. Probe: `aSkippedCardFoldsAndLeavesTheCount`.
+- The quick log button says the day it files under ("Log it to Lower 2"), with a line when today's
+  session is on another tab.
+- `/gym/log` and the `/gym` table: the plan's x/y plus "+N" extra lifts and filled rests; the expanded
+  list includes typed-but-unticked sets (the PERFORMED rule).
+- Stations: the "how many" prompt stays while a typed number is unsaved, even after the clock moves on
+  (`lastDid`), and an empty box's button reads "Save 12", the number it will write.
+- Weights off the 2.5 step on live cards (32.9, 38, 57, 93; checked 2026-12-04) are all weights he
+  logged at this gym (fixed bars, stacks, a pin), so nothing snaps them.
 - A deload is lighter or not given: when 90% rounds back to the stalled weight it is one step down;
   at the bottom of a rack there is no deload line.
 - `/gym/log` marks note-filled sets with `~`.

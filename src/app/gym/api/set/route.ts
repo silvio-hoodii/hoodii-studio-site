@@ -64,6 +64,15 @@ export async function POST(req: Request) {
       suggR: b.suggR,
       estimated: b.estimated ?? null,
       ifEmpty: b.ifEmpty === true,
+      /* WHEN HE LOGGED IT, from the phone (2026-12-04). A set that waited in the offline queue was
+         stamped when it finally arrived, later than a swap he tapped after doing it, and the card
+         followed the stale set. Taken only inside the last six hours and not in the future (five
+         minutes of clock slack); anything else is the arrival time, as before. */
+      loggedAt: (() => {
+        const t = typeof b.loggedAt === 'string' ? Date.parse(b.loggedAt) : NaN;
+        const now = Date.now();
+        return Number.isFinite(t) && t >= now - 6 * 3600e3 && t <= now + 5 * 60e3 ? new Date(t).toISOString() : undefined;
+      })(),
       /* A SET DONE IN ANOTHER LIFT'S REST, on a partner he chose at the rack.
        *
        * It goes through this UPSERT and not through `appendOffPlanSet` above, and the difference is

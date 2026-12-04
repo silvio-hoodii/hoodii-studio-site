@@ -28,6 +28,17 @@ for (const st of STATIONS) {
 }
 check('more stations than the three people', STATIONS.length >= 4);
 
+/* ---- reps typed in a gap are still asked for once the work starts (2026-12-04) ---- */
+{
+  const sw = assignment('switch', 0, 8, 0, 'full', {});
+  const second = assignment('second', 0, 8, 0, 'full', {});
+  check('during the second exercise, the first is still the one to log', second.lastDid?.id === sw.justDid?.id && second.justDid === null, second.lastDid?.id);
+  const rest = assignment('rest', 0, 8, 0, 'full', {});
+  const nextFirst = assignment('first', 1, 8, 0, 'full', {});
+  check('during the next station, the last one is still the one to log', nextFirst.lastDid?.id === rest.justDid?.id && nextFirst.lastDidAt?.id === rest.justDidAt?.id, nextFirst.lastDid?.id);
+  check('nothing to log before the first exercise', assignment('ready', 0, 8, 0, 'full', {}).lastDid === null && assignment('first', 0, 8, 0, 'full', {}).lastDid === null);
+}
+
 /* ---- his standing rulings ---- */
 const all = STATIONS.flatMap((s) => [...s.legs, ...s.upper, ...s.legs2]);
 check('no calf raises (his ruling)', !all.some((e) => /calf/i.test(e.name)));

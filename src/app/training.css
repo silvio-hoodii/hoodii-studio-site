@@ -348,6 +348,8 @@
    with the set rows. They still have to be tappable: measured at 30px, under the floor. */
 .training .swap-toggle,
 .training .swap-revert,
+.training .ex-skip,
+.training .ex-unskip,
 .training .logged-as-show {
   display: inline-flex;
   align-items: center;
@@ -366,6 +368,8 @@
 .training .swapped-note { font-family: var(--font-mono); font-size: 12px; color: var(--signal); margin-top: 4px; }
 /* Sets of this slot logged under another of its lifts (GymClient, since 2026-12-04): a fact about
    today, so the signal colour, same as the swapped note. */
+/* A skipped card folds to this one line (GymClient, since 2026-12-04). */
+.training .ex-skipped { font-family: var(--font-mono); font-size: 13px; color: var(--muted-foreground); }
 .training .logged-as { font-family: var(--font-mono); font-size: 12px; color: var(--signal); margin-top: 4px; }
 .training .alt-chip.alt-back { color: var(--foreground); }
 

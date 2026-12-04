@@ -123,6 +123,11 @@ export default function StationsTab({ date, nextName, logged, onLog }: Props) {
   });
   const [now, setNow] = useState(() => Date.now());
   const [reps, setReps] = useState<Record<string, string>>({});
+  /* Where each typed, unsaved number belongs: the exercise and its station, taken when he typed it. A
+     prompt moves on with the clock (ex1, then ex2), and a number typed for ex1 and not saved used to
+     sit hidden under ex2's box, lost, or come back pre-filled a round later (2026-12-04 adversary).
+     Every unsaved number keeps its own prompt until it is saved or cleared. */
+  const [typedAt, setTypedAt] = useState<Record<string, { ex: StationExercise; at: Station }>>({});
   const { picks, count, modes, names, rounds, workSec } = setup;
   const nameOf = (i: number) => (i > 0 && names[i]?.trim()) || PEOPLE[i]!;
 
@@ -242,6 +247,9 @@ export default function StationsTab({ date, nextName, logged, onLog }: Props) {
     lastSound.current = '';
     setNow(t);
     setClock({ date, startedAt: t, pausedAt: 0 });
+    /* A new run starts with no numbers from the last one: an unsaved one would be offered again here. */
+    setReps({});
+    setTypedAt({});
     window.scrollTo(0, 0);
   }
   function pause() {
@@ -281,16 +289,51 @@ export default function StationsTab({ date, nextName, logged, onLog }: Props) {
       a: assignment(kind, step, totalSteps, i, modes[i] ?? 'full', picks),
     }));
     const mine = views[0]!.a;
-    const toLog = mine.justDid;
-    const done = toLog ? logged.filter((l) => l.id === logId(toLog)) : [];
-    const ghost = done.length ? done[done.length - 1]!.reps : '';
-    const unit = toLog ? (toLog.unit ?? (toLog.sided ? 'reps each side' : 'reps')) : '';
-    const save = () => {
-      if (!toLog || !mine.justDidAt) return;
-      const value = (reps[toLog.id] ?? '') !== '' ? reps[toLog.id]! : ghost;
-      if (value === '') return;
-      onLog(toLog, mine.justDidAt, value);
-      setReps((p) => ({ ...p, [toLog.id]: '' }));
+    /* The prompt stays while a typed number is unsaved, even after the clock moves on: it showed only
+       in the gaps (20 s switch, 30 s move), and reps typed there vanished when the work began. */
+    const heldOver = !mine.justDid && mine.lastDid && (reps[mine.lastDid.id] ?? '') !== '';
+    const toLog = mine.justDid ?? (heldOver ? mine.lastDid : null);
+    const toLogAt = mine.justDid ? mine.justDidAt : (heldOver ? mine.lastDidAt : null);
+    const asks: { ex: StationExercise; at: Station }[] = [
+      ...(toLog && toLogAt ? [{ ex: toLog, at: toLogAt }] : []),
+      ...Object.values(typedAt).filter((x) => x.ex.id !== toLog?.id && (reps[x.ex.id] ?? '') !== ''),
+    ];
+    const askBox = ({ ex, at }: { ex: StationExercise; at: Station }) => {
+      const done = logged.filter((l) => l.id === logId(ex));
+      const ghost = done.length ? done[done.length - 1]!.reps : '';
+      const unit = ex.unit ?? (ex.sided ? 'reps each side' : 'reps');
+      const save = () => {
+        const value = (reps[ex.id] ?? '') !== '' ? reps[ex.id]! : ghost;
+        if (value === '') return;
+        onLog(ex, at, value);
+        setReps((p) => ({ ...p, [ex.id]: '' }));
+      };
+      return (
+        <div className="st-log" key={ex.id}>
+          <div className="st-log-q">{ex.name}: how many did you do?</div>
+          <div className="extra-row">
+            <input
+              className={`extra-num${ghost ? ' free-ghost' : ''}`}
+              inputMode="numeric"
+              value={reps[ex.id] ?? ''}
+              placeholder={ghost ? `${ghost} ${unit}` : unit}
+              aria-label={`${ex.name} ${unit}`}
+              onChange={(e) => {
+                /* Digits only: "12 each" would reach the log as a set with no number. */
+                const digits = e.target.value.replace(/\D/g, '');
+                setReps((p) => ({ ...p, [ex.id]: digits }));
+                setTypedAt((p) => (p[ex.id]?.at.id === at.id ? p : { ...p, [ex.id]: { ex, at } }));
+              }}
+            />
+            {/* The number it will save is on the button when the box is empty: a tap on a bare "Save"
+               wrote the placeholder as a set he never saw he was confirming. */}
+            <button className="btn" onClick={save} disabled={!(reps[ex.id] || ghost)}>
+              {reps[ex.id] ? 'Save' : ghost ? `Save ${ghost}` : 'Save'}
+            </button>
+          </div>
+          {done.length > 0 && <div className="extra-item tnum">Saved: {done.map((d) => d.reps).join(' · ')}</div>}
+        </div>
+      );
     };
     const stationNo = (step % STATIONS.length) + 1;
     const work = kind === 'first' || kind === 'second';
@@ -307,27 +350,7 @@ export default function StationsTab({ date, nextName, logged, onLog }: Props) {
           {running && !soundOn && <button className="btn st-sound" onClick={ensureAudio}>Turn sound on</button>}
         </div>
 
-        {toLog && (
-          <div className="st-log">
-            <div className="st-log-q">{toLog.name}: how many did you do?</div>
-            <div className="extra-row">
-              <input
-                className={`extra-num${ghost ? ' free-ghost' : ''}`}
-                inputMode="numeric"
-                value={reps[toLog.id] ?? ''}
-                placeholder={ghost ? `${ghost} ${unit}` : unit}
-                aria-label={`${toLog.name} ${unit}`}
-                onChange={(e) => {
-                  /* Digits only: "12 each" would reach the log as a set with no number. */
-                  const digits = e.target.value.replace(/\D/g, '');
-                  setReps((p) => ({ ...p, [toLog.id]: digits }));
-                }}
-              />
-              <button className="btn" onClick={save} disabled={!(reps[toLog.id] || ghost)}>Save</button>
-            </div>
-            {done.length > 0 && <div className="extra-item tnum">Saved: {done.map((d) => d.reps).join(' · ')}</div>}
-          </div>
-        )}
+        {asks.map(askBox)}
 
         {!reading.done && views.map((v, i) => <PersonCard key={v.name} name={v.name} a={v.a} mine={i === 0} />)}
 

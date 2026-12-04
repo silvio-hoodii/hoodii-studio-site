@@ -221,6 +221,9 @@ function Trend({ recent, countUnit, assisted, unit: weightUnit }: { recent: Last
  * minute between picking an alternative and finishing the first set of it, which no server knows
  * about. Per date, so yesterday's substitutions do not follow him into today. */
 const swapKey = (date: string) => `gym:swaps:${date}`;
+/** Cards he skipped on this date, as "<day>:<slot id>". This device only: a skip writes nothing, and the
+ *  Sunday review reads a skipped lift as what it is, a lift with no sets. */
+const skipKey = (date: string) => `gym:skips:${date}`;
 /** Where a running rest timer's end time is kept, so a discarded tab comes back with it. */
 const TIMER_KEY = 'gym:timer';
 
@@ -315,6 +318,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * the fact instead of a prediction made before it, which is also the only version that can be
    * true. budgetKeep and the chips are deleted rather than hidden. */
   const [swaps, setSwaps] = useState<Record<string, Alt>>({});
+  const [skipped, setSkipped] = useState<string[]>([]);
+  /* Slots whose swap HE changed on this page (a chip, Back, show), with when. A tap beats the log on a
+     later hydrate until a set is logged in that slot after the tap (another device moved on); a swap
+     the log itself set earlier always yields to a newer log. Before this, every swap in state beat the
+     log, so a tab switch kept the card on a lift he had left. */
+  const tappedRef = useRef<Map<string, number>>(new Map());
   const [sets, setSets] = useState<Record<string, SetEntry[]>>({});
   const [plan, setPlan] = useState<Record<string, { last: LastSession | null; suggestion: Suggestion; recent: LastSession[]; assisted?: boolean }>>({});
   /* `openAlts` IS GONE, 2026-09-06: the alternatives render as a visible row of names, so there is no
@@ -387,7 +396,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * component built to stop the UI asserting unconfirmed things must not assert one itself. */
   const [pendingSets, setPendingSets] = useState(0);
   const [saveErr, setSaveErr] = useState<string | null>(null);
-  const [finishBlocked, setFinishBlocked] = useState<string | null>(null);
+  /* Per day (2026-12-04): a refusal on one day's Finish showed under every tab's Finish. */
+  const [finishBlocked, setFinishBlocked] = useState<{ day: string; reason: string } | null>(null);
   const [note, setNote] = useState('');
   const [notesSaved, setNotesSaved] = useState(0);
   /* Every note is its own queue key. A set upserts on (date, exercise, index) so re-typing corrects
@@ -641,7 +651,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
          the button again. */
       for (const own of ownFinishes) {
         const b = own.body as { status?: string; day?: unknown };
-        if (!finishLandedRef.current.has(String(b?.day ?? ''))) continue;
+        /* A queued finish refused on replay (nothing logged under that day) used to vanish without a
+           word; it is said under that day's Finish, like a refusal of a press. */
+        if (!finishLandedRef.current.has(String(b?.day ?? ''))) {
+          if (!pendingRef.current.has(own.key)) setFinishBlocked({ day: String(b?.day ?? ''), reason: lastFailRef.current ?? 'nothing' });
+          continue;
+        }
         endingRef.current[String(b?.day ?? '')] = b?.status === 'cutshort' ? 'cutshort' : 'finished';
         markFinished(String(b?.day ?? ''));
       }
@@ -746,10 +761,41 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
 
     /* Precedence, weakest first: this device's memory, then the log (what actually happened, and
        the same answer on every device), then anything he has changed since the page opened. */
-    const applySwaps = (fromLog: Record<string, Alt>) => {
-      const merged = { ...local, ...fromLog };
+    let localSkips: string[] = [];
+    try {
+      const raw = localStorage.getItem(skipKey(date));
+      if (raw) localSkips = (JSON.parse(raw) as unknown[]).filter((x): x is string => typeof x === 'string');
+    } catch { /* as above */ }
+    /* `null` from the log means "the slot's own lift is the newest done here": it clears this device's
+       stale swap for that slot (2026-12-04: a second device kept showing the lift he had moved off). */
+    const applySwaps = (fromLog: Record<string, Alt | null>, logAt: Record<string, number> = {}) => {
+      if (localSkips.length) setSkipped((cur) => [...new Set([...cur, ...localSkips])]);
+      const merged: Record<string, Alt | null> = { ...local, ...fromLog };
       if (!Object.keys(merged).length) return;
-      setSwaps((prev) => { const n = { ...merged, ...prev }; persistSwaps(n); return n; });
+      setSwaps((prev) => {
+        const n: Record<string, Alt> = {};
+        for (const [k, v] of Object.entries(merged)) if (v) n[k] = v;
+        /* A tap holds unless the log has a set in that slot logged after it. A row with no time is
+           treated as newer: the log is the record. */
+        const tapHolds = (k: string) => {
+          const tapAt = tappedRef.current.get(k);
+          if (tapAt == null) return false;
+          if (!(k in fromLog)) return true;
+          const at = logAt[k] ?? Infinity;
+          return at <= tapAt;
+        };
+        for (const [k, v] of Object.entries(prev)) {
+          if (tappedRef.current.has(k)) continue;
+          if (k in merged) continue;          // the log (or this device) has an answer for it
+          n[k] = v;                           // another day's slot: left as it was
+        }
+        for (const k of tappedRef.current.keys()) {
+          if (!tapHolds(k)) { tappedRef.current.delete(k); continue; }
+          if (prev[k]) n[k] = prev[k]!; else delete n[k];
+        }
+        persistSwaps(n);
+        return n;
+      });
     };
 
     postJson('/gym/api/session', { date })
@@ -761,7 +807,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           exercise_id: string; exercise_name: string | null; set_idx: number;
           weight: number | null; reps: number | null;
           done: boolean; swapped_from: string | null; off_plan: boolean | null;
-          fill_for: string | null; day?: string | null;
+          fill_for: string | null; day?: string | null; logged_at?: string | null;
         }[];
         /* Ids logged today only under ANOTHER day's tab (2026-12-04 adversary). Their rows share this
            date's key space, so they load into `sets`, but "Logged as" on this tab must not offer them:
@@ -856,20 +902,33 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         for (const s of rows.filter((r) => !r.off_plan || (r.fill_for && fillIds.has(r.exercise_id)))) {
           confirmedRef.current.set(`set:${date}:${s.exercise_id}:${s.set_idx - 1}`, sigOf(s.weight, s.reps, s.done));
         }
-        const fromLog: Record<string, Alt> = {};
-        /* "BACK TO X" SURVIVES A RELOAD (2026-12-04 adversary). A swap is rebuilt from rows that carry
-           swapped_from, and the log won over the device, so after Back to X and sets typed into X a
-           reload put the alt back on the card. When the slot's own lift has performed sets under this
-           day, the card stays on it; the alt's sets show as "Logged as". */
-        const slotDone = new Set(rows.filter((r) => !r.off_plan && !(r.day && r.day !== activeDay)
-          && (r.done || (r.reps ?? 0) > 0)).map((r) => r.exercise_id));
-        for (const s of rows) {
-          if (!s.swapped_from || slotDone.has(s.swapped_from) || (s.day && s.day !== activeDay)) continue;
-          const slot = findExercise(day, s.swapped_from);
-          const alt = slot?.alts?.find((a) => a.id === s.exercise_id);
-          if (alt) fromLog[s.swapped_from] = alt;
+        const fromLog: Record<string, Alt | null> = {};
+        /* THE LIFT DONE MOST RECENTLY IN A SLOT IS THE ONE ON ITS CARD (2026-12-04). Rebuilt from rows:
+           a row under an alt carries swapped_from = slot. It used to be "any alt row wins", so after
+           Back to X and sets in X a reload put the alt back; then "the slot wins if it has a set", so a
+           second device showed X to someone who had moved to Y mid-exercise. Now the newest performed
+           row decides (logged_at), the slot on a tie. The other lift's sets show as "Logged as". */
+        const newest = new Map<string, { id: string; at: number }>();
+        for (const r of rows) {
+          if (r.off_plan || (r.day && r.day !== activeDay) || !(r.done || (r.reps ?? 0) > 0)) continue;
+          const slotId = r.swapped_from ?? r.exercise_id;
+          /* No time: counts as newest, the same reading tapHolds gives it (the log is the record). */
+          const at = r.logged_at ? Date.parse(r.logged_at) || Infinity : Infinity;
+          const cur = newest.get(slotId);
+          if (!cur || at > cur.at || (at === cur.at && r.exercise_id === slotId)) newest.set(slotId, { id: r.exercise_id, at });
         }
-        applySwaps(fromLog);
+        const logAt: Record<string, number> = {};
+        for (const [slotId, w] of newest) {
+          const slot = findExercise(day, slotId);
+          if (!slot) continue;
+          logAt[slotId] = w.at;
+          /* The slot is newest. That clears this device's swap only when an alt was really done here
+             earlier; a chip tapped with nothing logged under it yet is a newer choice than any row. */
+          if (w.id === slotId) { if (rows.some((r) => r.swapped_from === slotId)) fromLog[slotId] = null; continue; }
+          const alt = slot.alts?.find((a) => a.id === w.id);
+          if (alt) fromLog[slotId] = alt;
+        }
+        applySwaps(fromLog, logAt);
       })
       .catch(() => {
         if (cancelled) return;
@@ -975,6 +1034,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
        or failing that what the server confirmed, or failing that an empty set. */
     const sig = sigOf(entry.weight, entry.reps, entry.done);
     if (sig === (requestedRef.current.get(key) ?? confirmedRef.current.get(key) ?? EMPTY_SIG)) return null;
+    if (isSkipped(slotId) && performed(entry)) setSkip(slotId, false);
     requestedRef.current.set(key, sig);
     return write(key, '/gym/api/set', {
       date, day: activeDay, dayTitle: day.title,
@@ -990,6 +1050,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       /* The lead lift, when this set was done in its rest. Undefined everywhere else, and the route
          only accepts a non-empty string, so a prescribed set cannot acquire one by accident. */
       fillFor: fillFor ?? null,
+      /* The phone's time of logging, so a write that waits in the queue keeps it (route clamps it). */
+      loggedAt: new Date().toISOString(),
       ...(ifEmpty ? { ifEmpty: true } : {}),
     });
   }
@@ -1436,10 +1498,42 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   }
 
   function swapExercise(originalId: string, alt: Alt) {
+    tappedRef.current.set(originalId, Date.now());
     setSwaps((prev) => { const n = { ...prev, [originalId]: alt }; persistSwaps(n); return n; });
   }
   function revertSwap(originalId: string) {
+    tappedRef.current.set(originalId, Date.now());
     setSwaps((prev) => { const n = { ...prev }; delete n[originalId]; persistSwaps(n); return n; });
+  }
+  /* SKIP A CARD (audit proposal 7, 2026-12-04). It folds to one line and leaves the count, the rest
+     bar's "Next" and the Finish label, so the page stops asking for a lift he is not doing. Offered only
+     on a card with no performed set, so nothing logged is ever folded away; a set written for a
+     skipped card (the quick log) unskips it. */
+  const skipId = (slotId: string) => `${activeDay}:${slotId}`;
+  /** Any performed set under the slot or any of its alternatives. A card with one is never folded:
+   *  after a chip the card shows the alt, and the slot's own sets would have folded with it. */
+  const slotHasSets = (slotId: string) => {
+    const ex = blocks.flatMap((b) => b.exercises).find((e) => e.id === slotId);
+    return [slotId, ...(ex?.alts ?? []).map((a) => a.id)].some((id) => (sets[id] ?? []).some(performed));
+  };
+  /** Folded on screen and out of the count: skipped, and nothing logged under the slot. One rule for
+   *  the card, the count and the rest bar. */
+  const isSkipped = (slotId: string) => skipped.includes(skipId(slotId)) && !slotHasSets(slotId);
+  function setSkip(slotId: string, on: boolean) {
+    const id = skipId(slotId);
+    setSkipped((cur0) => {
+      /* Stored skips for the date first: one tapped before the session read returns must not write
+         over the others in storage. */
+      let stored: string[] = [];
+      try { stored = (JSON.parse(localStorage.getItem(skipKey(date)) || '[]') as unknown[]).filter((x): x is string => typeof x === 'string'); } catch { /* none */ }
+      const cur = [...new Set([...stored, ...cur0])];
+      const n = on ? [...new Set([...cur, id])] : cur.filter((x) => x !== id);
+      try {
+        if (n.length) localStorage.setItem(skipKey(date), JSON.stringify(n));
+        else localStorage.removeItem(skipKey(date));
+      } catch { /* a lost skip costs a scroll, nothing more */ }
+      return n;
+    });
   }
 
   /* A JUMP SET IS NOT A LIFTING SET, AND THIS COUNTED THEM TOGETHER UNTIL 2026-09-01.
@@ -1462,6 +1556,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       for (const ex of b.exercises) {
         if (!ex.log) continue;
         const eff = effOf(ex);
+        if (isSkipped(ex.id)) continue;
         let d = 0;
         for (let i = 0; i < eff.sets; i++) if (performed(getSet(eff.id, i))) d++;
         if (isPrimer) { primer += eff.sets; primerDone += d; }
@@ -1470,7 +1565,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     }
     return { total, done, primer, primerDone };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocks, sets, swaps]);
+  }, [blocks, sets, swaps, skipped, activeDay]);
 
   /* "Session saved." is a claim about the database, so it is only allowed once the database has
    * agreed. Sets owed from earlier in the session go first: finishing a session whose sets never
@@ -1526,22 +1621,22 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     /* Still out after 8 s: do not let the finish overtake it. Said at the button; a second tap later
        finishes once it has landed. */
     if (!settled && [...inflightRef.current.keys()].some((k) => !k.startsWith('finish:'))) {
-      setFinishBlocked('saving');
+      setFinishBlocked({ day: forDay, reason: 'saving' });
       return false;
     }
     if (pendingRef.current.size > 0 && !(await retryPending())) {
-      setFinishBlocked(lastFailRef.current ?? 'offline');
+      setFinishBlocked({ day: forDay, reason: lastFailRef.current ?? 'offline' });
       return false;
     }
     if (!finishLandedRef.current.has(forDay)) {
       /* Keyed by day too: two days' finishes owed on one date were one queue entry, and the second
          replaced the first. */
       if (!(await write(`finish:${date}:${forDay}`, '/gym/api/finish', { date, day: forDay, status }))) {
-        setFinishBlocked(lastFailRef.current ?? 'offline');
+        setFinishBlocked({ day: forDay, reason: lastFailRef.current ?? 'offline' });
         return false;
       }
     }
-    setFinishBlocked(null);
+    setFinishBlocked((cur) => (cur?.day === forDay ? null : cur));
     finishWantedRef.current = null;
     markFinished(forDay);
     return true;
@@ -1769,11 +1864,18 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         {/* THE BUTTON SITS RIGHT UNDER THE BOX, above the preview (2026-12-04). Below the preview, four
             typed lines pushed it under the phone keyboard and he had to close the keyboard to log. */}
         <div className="note-actions">
+          {/* THE BUTTON NAMES THE DAY IT FILES UNDER (2026-12-04). The quick log writes under the tab on
+              screen, so a line typed while looking at another day's tab went to that day, silently. */}
           <button className="btn" onClick={logQuick} disabled={!quickLines.length || sessionRead !== 'ready'}>
-            Log it
+            {free || stations ? 'Log it' : `Log it to ${splitName(program.days[activeDay])}`}
           </button>
           {quickDone && <span className="quiet" role="status">{quickDone}</span>}
         </div>
+        {!free && !stations && nextUp.todayDay && nextUp.todayDay !== activeDay && program.days[nextUp.todayDay] && quickLines.length > 0 && (
+          <div className="quiet quick-otherday">
+            Today&apos;s session is {splitName(program.days[nextUp.todayDay])}; this logs to {splitName(program.days[activeDay])}.
+          </div>
+        )}
         {quickLines.length > 0 && (
           <div className="extra-list">
             {quickLines.map((ln, i) => (
@@ -2000,6 +2102,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                showed the alt's empty boxes while those two sets sat in the table under an id no card
                drew (the same after a revert, or after two alts on one slot). Every other lift of this
                slot with a performed set is named on the card with its sets, one tap from showing it. */
+            const hasSets = slotHasSets(ex.id);
+            if (isSkipped(ex.id)) {
+              return (
+                <div className="ex ex-skipped" key={ex.id} data-slot={ex.id} data-eff={eff.id}>
+                  Skipped: {eff.name} · <button className="ex-unskip" onClick={() => setSkip(ex.id, false)}>undo</button>
+                </div>
+              );
+            }
             const loggedAs = [{ id: ex.id, name: ex.name, alt: null as Alt | null }, ...(ex.alts ?? []).map((a) => ({ id: a.id, name: a.name, alt: a as Alt | null }))]
               .filter((f) => f.id !== eff.id && !effIdsNow.has(f.id) && !fillIdsNow.has(f.id) && !otherDayIds.has(f.id) && (sets[f.id] ?? []).some(performed));
             return (
@@ -2008,7 +2118,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                  interaction harness has no other way to see an id. See scripts/probe-gym.js. */
               <div className="ex" key={ex.id} data-slot={ex.id} data-eff={eff.id}>
                 <div className="ex-name">{eff.name}</div>
-                <div className="ex-meta">{eff.sets}×{eff.reps} · {eff.rest} rest</div>
+                <div className="ex-meta">
+                  {eff.sets}×{eff.reps} · {eff.rest} rest
+                  {ex.log !== false && !hasSets && <> · <button className="ex-skip" onClick={() => setSkip(ex.id, true)}>skip</button></>}
+                </div>
                 {(backChip || chips.length > 0) && (
                   <div className="ex-swap">
                     {/* UNDER THE NAME, ABOVE THE SETS, since 2026-12-03: at the foot of the card the row
@@ -2555,9 +2668,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             </button>
             {/* Said at the button, not only in the banner at the top of the page. He pressed a
               * thing down here, so this is where "it did not work" has to appear. */}
-            {finishBlocked && (
+            {finishBlocked?.day === activeDay && (
               <p className="lede finish-blocked" style={{ color: 'var(--destructive)' }}>
-                {notFinishedText(finishBlocked)}
+                {notFinishedText(finishBlocked.reason)}
               </p>
             )}
           </>
@@ -2595,7 +2708,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                 ]
               : flat;
             for (const { e } of order) {
-              if (e.log === false) continue;
+              if (e.log === false || isSkipped(e.id)) continue;
               const eff = effOf(e);
               if ((sets[eff.id] ?? []).filter(performed).length >= e.sets) continue;
               const sg = plan[eff.id]?.suggestion;

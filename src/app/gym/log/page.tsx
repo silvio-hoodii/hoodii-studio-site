@@ -42,9 +42,10 @@ export const metadata: Metadata = {
  *    30     the app logged 30 and nothing recorded the prescription (every row before 2026-08-27)
  *    blank  only the watch saw this session. NOT zero: zero means a session was opened and nothing
  *           typed, which is a different thing and does happen (2026-08-16 logged exactly one set). */
-function setsCell(logged: number | null, prescribed: number | null): string | null {
+function setsCell(logged: number | null, prescribed: number | null, extras = 0): string | null {
   if (logged == null) return null;
-  return prescribed != null ? `${logged}/${prescribed}` : String(logged);
+  /* "+N" are the extra lifts and filled rests of that day, kept out of the plan's x/y (2026-12-04). */
+  return (prescribed != null ? `${logged}/${prescribed}` : String(logged)) + (extras > 0 ? ` +${extras}` : '');
 }
 
 export default async function GymLogPage() {
@@ -110,6 +111,7 @@ export default async function GymLogPage() {
       <h1>Lifting, the whole record</h1>
       <p className="lede">
         <Link href="/gym">Back to the workout</Link> · weights in {UNIT}
+        {rows.some((r) => r.extrasLogged > 0) ? ' · +N extra lifts' : ''}
         {anyEstimated ? ' · ~ filled in from a note' : ''}
       </p>
 
@@ -140,7 +142,7 @@ export default async function GymLogPage() {
                   {r.pctEasy != null ? `${r.pctEasy}%` : '-'}
                 </span>
                 <span className={`log-cell tnum${r.setsLogged == null ? ' log-none' : ''}`} role="cell">
-                  {setsCell(r.setsLogged, r.setsPrescribed) ?? '-'}
+                  {setsCell(r.setsLogged, r.setsPrescribed, r.extrasLogged) ?? '-'}
                 </span>
               </span>
             );

@@ -173,7 +173,8 @@ export default async function GymHome() {
             head: 'Sets',
             num: true,
             cell: (r) =>
-              r.setsPrescribed != null ? `${r.setsLogged}/${r.setsPrescribed}` : `${r.setsLogged}`,
+              (r.setsPrescribed != null ? `${r.setsLogged}/${r.setsPrescribed}` : `${r.setsLogged}`)
+              + (r.extrasLogged > 0 ? ` +${r.extrasLogged}` : ''),
           },
         ]}
       />
