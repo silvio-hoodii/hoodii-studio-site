@@ -443,9 +443,12 @@ export async function getExerciseHistories(
          and (nw.d is null or g.date > nw.d)
          and not (g.id = any(${EXCLUDED_SET_IDS}::bigint[]))
     ),
+    /* ONE noted session at most, the newest: three note-filled days at one weight carry the plan's reps
+       three times, which the stall rule reads as "stalled 3 sessions, deload" (12-04 adversary). */
     noted as (
-      select req, date, set_idx, exercise_id, weight, reps from noted_raw
-       where typed_w is null or top <> typed_w
+      select req, date, set_idx, exercise_id, weight, reps from noted_raw n
+       where (typed_w is null or top <> typed_w)
+         and date = (select max(date) from noted_raw n2 where n2.req = n.req and (n2.typed_w is null or n2.top <> n2.typed_w))
     ),
     hist as (select * from measured union all select * from noted),
     ranked as (

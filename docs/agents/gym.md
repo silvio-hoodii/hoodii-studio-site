@@ -48,9 +48,9 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   (409), not overwritten. Since 2026-12-04 the 409 carries the row's own numbers (`SetConflict.held`),
   the card shows them instead of an empty box, and the refused set goes back into the quick log box.
   That happens in ONE place, the 409 branch of `sendNow`, so a queued write refused on replay comes
-  back too; only quick-log sets (`ifEmpty`), only for the page's own date, and only as a line that reads
+  back too; any card set but a fill set, only for the page's own date, and only as a line that reads
   back as that set (`sameAgainText`; no raw fallback). The notice says "back in the quick log box" only
-  when one went back (`conflict-back`); a number typed into a card box stays in that box.
+  when one went back (`conflict-back`); otherwise it says the set was not kept.
   A typed line that goes to the note WHOLE is saved as he typed it (his case, his "kg"); a line half
   logged keeps only the unread piece, so a logged set never lands in a note. The Log button sits above the preview, so a
   long preview cannot push it under the keyboard.
@@ -62,7 +62,7 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   2026-12-03 they were invisible, and the RDL card asked 62.5 after he had done 80. **Not at the same weight**
   (2026-12-04): a noted session whose top weight equals his newest typed one is left out, because its
   reps are the plan's (the pushdown asked 11 off a note) and a capped copy faked a three-session stall.
-  Heavier or lighter noted sessions stay in (the RDL at 80, the farmer carry a week ago). A session with two
+  Heavier or lighter noted sessions stay in (the RDL at 80, the farmer carry a week ago), the newest one only, so three note-filled days cannot read as a stall. A session with two
   sets under the range no longer falls back below what he made the bottom of the range at last time.
 - Not joined on purpose (2026-12-04): `seated-leg-curl-2` (a second machine, another stack),
   `db-seated-ohp` and `db-overhead-press` (two slots on two days, different loads). An alias merges

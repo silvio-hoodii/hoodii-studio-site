@@ -498,14 +498,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
              numbers in a queued write refused on replay were dropped with nothing on screen holding
              them. Now the 409 carries the row, and the refused set goes into the quick log box, where a
              tap on Log adds it as the next set on that card. One place does this for every refused
-             quick-log set, a replayed queued one included. ONLY a quick-log set (`ifEmpty`) and only
-             for this page's date (12-04 adversary): a set typed into a card box stays in that box, where
-             the revert shows the server's row, and a fill set must not come back as a card set. */
+             quick-log set, a replayed queued one included. Any card set, quick-log or typed into a card box
+             (the revert puts the server's row in the box, so the typed number would exist nowhere), but
+             not a fill set (it would come back as a card set) and only for this page's date. */
           const held = (await r.json().catch(() => null) as { held?: { weight: number | null; reps: number | null } | null } | null)?.held;
           if (held) confirmedRef.current.set(key, sigOf(held.weight, held.reps, held.weight != null || held.reps != null));
           revertSet(key);
-          const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; ifEmpty?: boolean };
-          if (b.ifEmpty === true && b.date === date && (b.weight != null || b.reps != null)
+          const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; fillFor?: string | null };
+          if (!b.fillFor && b.date === date && (b.weight != null || b.reps != null)
             && !(held && held.weight === b.weight && held.reps === b.reps)) {
             /* Only a line that READS BACK as this lift and this set (`sameAgainText` checks the round
                trip). No raw fallback: "Curl and Press 20x8" would log 20x8 under Press. With no such line

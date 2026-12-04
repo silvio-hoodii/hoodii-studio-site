@@ -115,7 +115,7 @@ export default function SaveBlocked({
               : `The server refused it (${err}).`}{' '}
           {err === 'conflict-back'
             ? 'Your numbers are back in the quick log box: tap Log to add them as the next set.'
-            : err === 'conflict' ? 'The box shows what was saved there.' : held}{waiting}
+            : err === 'conflict' ? 'This one was not kept: log it again if you still want it.' : held}{waiting}
         </p>
         <div className="row">
           <button type="button" className="primary" disabled={busy} onClick={() => void retry()}>

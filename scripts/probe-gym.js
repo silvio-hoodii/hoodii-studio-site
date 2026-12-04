@@ -1236,13 +1236,15 @@
       const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again/i.test(text(b)));
       if (retry) retry.click();
       const cleared = await waitFor(() => !$('.save-blocked'), 3000);
-      /* A number typed into a CARD box stays there (2026-12-04): nothing goes to the quick log box, and
-         the notice promises nothing about it. */
+      /* The refused 120 is never silently gone (2026-12-04): either exactly one line holding it is back in
+         the quick log box and the notice says so, or nothing came back and the notice says it was not kept. */
       const qb = $('.quick-box');
       const kept = qb ? qb.value : null;
+      const backLines = (kept || '').split('\n').filter((l) => /\b120x/.test(l)).length;
+      const honest = /back in the quick log/i.test(banner || '') ? backLines === 1 : (backLines === 0 && /not kept/i.test(banner || ''));
+      if (qb) type(qb, '');
       return {
-        pass: back === '100' && /another device or card/i.test(banner || '') && /what was saved/i.test(banner || '')
-          && !/back in the quick log/i.test(banner || '') && !/120/.test(kept || '') && !!cleared,
+        pass: back === '100' && /another device or card/i.test(banner || '') && honest && !!cleared,
         detail: { valueAfter409: w.value, banner, quickBox: kept, bannerClearedByTryAgain: !!cleared },
       };
     },
