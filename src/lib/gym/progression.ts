@@ -300,7 +300,9 @@ function provenTarget(
          every set is still done. Same rounded weight on two dates: the newer stands, so his 70 of
          11-24 at this gym is named over the 70.3 of September. Not for a counterweight lift. */
       const load = assisted ? w : floorLoad(w, increment, ladder);
-      if (!(load > 0)) continue;
+      /* A rack whose lightest rung is above the old weight has nothing at or below it, and the rung
+         lookup returns the lightest one: heavier than he did, called "done" (2026-12-05 adversary). */
+      if (!(load > 0) || (!assisted && load > w)) continue;
       const cand = { weight: load, reps: Math.min(top, reps[needed - 1]!), date: sess.date };
       /* Same weight on two dates: the NEWER one stands (history is newest first), so the card names
          the most recent time he did it. */
@@ -690,7 +692,11 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
        the range: 80x8 then 90s counts 80; 80x8, 80x5, 80x4 does not (he failed at 80 the same day). */
     const lastIn = assisted ? [] : sets.filter((s) => s.weight != null && (s.reps ?? 0) >= bottom && (s.weight as number) <= ww
       && sets.every((o) => o.weight !== s.weight || (o.reps ?? 0) >= bottom)).map((s) => s.weight as number);
-    const lastFloor = lastIn.length ? Math.max(...lastIn) : null;
+    /* Rounded down like the proven weight, or the raw 60.3 of a converted log came back on the card
+       through this branch once the proven weight was rounded under it (2026-12-05 adversary). */
+    const lastRaw = lastIn.length ? Math.max(...lastIn) : null;
+    const lastLoad = lastRaw != null ? floorLoad(lastRaw, increment, ladder) : null;
+    const lastFloor = lastLoad != null && lastLoad > 0 && lastLoad <= lastRaw! ? lastLoad : null;
     if (proven && below >= 2 && lastFloor != null && proven.weight < lastFloor) {
       return { weight: lastFloor, reps: bottom, reason: `Got ${wd} at ${ww}, under ${bottom}: back to ${lastFloor} x ${bottom}, made in your last session.` };
     }

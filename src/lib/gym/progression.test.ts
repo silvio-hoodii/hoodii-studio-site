@@ -184,6 +184,31 @@ check(
 );
 
 /* Only an old converted weight qualifies: it is rounded DOWN to one that exists, never up. */
+/* 2026-12-05 adversary. A ladder with no rung at or below an old weight: "round down" returned the
+   lowest rung, ABOVE the weight he just failed at, and called it "done for every set". */
+check(
+  'no rung at or below the old weight: never a heavier one called done',
+  suggest(logged0('2026-12-04', [[12.2, 5], [12.2, 5], [12.2, 5]]), plan({
+    type: 'weighted', targetReps: 8, increment: 2, ladder: [14, 16, 18, 20, 22], today: '2026-12-05',
+    history: [logged0('2026-12-04', [[12.2, 5], [12.2, 5], [12.2, 5]]), session('2026-09-01', 3, 11.3, 8)],
+  })),
+  (s) => s.weight == null || s.weight <= 12.2,
+  'nothing above 12.2 (it said 14 x 8, done for every set on Sep 1)',
+);
+
+/* 2026-12-05 adversary. "Made in your last session" returned the raw 60.3 once the proven weight was
+   rounded to 60 under it. */
+check(
+  'last session 60.3x8 x2 then 70.3x5 x3: a weight that exists, never the raw 60.3',
+  suggest(logged0('2026-12-04', [[60.3, 8], [60.3, 8], [70.3, 5], [70.3, 5], [70.3, 5]]), plan({
+    type: 'weighted', targetReps: 8, increment: 2.5, today: '2026-12-05',
+    history: [logged0('2026-12-04', [[60.3, 8], [60.3, 8], [70.3, 5], [70.3, 5], [70.3, 5]]), session('2026-09-10', 3, 60.3, 8)],
+  })),
+  /* 62.5 once the raw floor is gone: the ~10%-under cap of the same branch (63.3 rounded down). */
+  (s) => s.weight != null && Number.isInteger(s.weight / 2.5) && s.weight >= 60 && s.weight <= 70.3,
+  'a multiple of 2.5 from 60 to 70.3 (it said 60.3)',
+);
+
 check(
   'only September qualifies: 70.3 becomes 70, not 72.5',
   suggest(rowHistory[0]!, plan({ type: 'weighted', targetReps: 8, increment: 2.5, today: '2026-12-05', history: [rowHistory[0]!, rowHistory[2]!] })),

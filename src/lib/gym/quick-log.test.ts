@@ -73,6 +73,10 @@ const cases: [string, Want[], string?][] = [
   ['barbell curls 10x8x3 per side', [{ id: 'bb-curl', ok: false }]],
   ['bb row 30x7 35x6 per side', [{ id: 'bb-row', ok: false }], 'up2'],
   ['bb row 60 lgx8x3', [{ id: 'bb-row', sets: S3(60, 8) }], 'up2'],
+  /* 2026-12-05 adversary: a per-side piece after a plain one. Was the first a total or a side? Not ours
+     to guess: the whole line goes to the note (it logged 30 and sent the rest to the note). */
+  ['bb row 30x7x3, 35 per side x5', [{ id: 'bb-row', ok: false }, { id: null, ok: false }], 'up2'],
+  ['bb row 30x7x3 then 35 per side x5', [{ id: 'bb-row', ok: false }, { id: null, ok: false }], 'up2'],
   /* A set count after a comma belongs to the lift before it, only when that lift has one set and no count. */
   ['bb row 60x8, 3 sets', [{ id: 'bb-row', sets: S3(60, 8) }]],
   ['bb row 60x8, x3', [{ id: 'bb-row', sets: S3(60, 8) }]],

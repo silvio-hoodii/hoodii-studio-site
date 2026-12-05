@@ -355,6 +355,13 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
       ...(ok && how ? { how } : {}),
     });
   }
+  /* A per-side piece nothing could read, after a lift read WITHOUT one: "bb row 30x7x3, 35 per side x5".
+     Was the 30 a total or a side as well? Not ours to guess, so that lift goes to the note with it
+     (it logged 30 and sent the rest to the note, 2026-12-05 adversary). */
+  for (let i = 1; i < lines.length; i++) {
+    const cur = lines[i]!, prev = lines[i - 1]!;
+    if (!cur.ok && PER_SIDE.test(cur.raw) && prev.ok && !prev.how) lines[i - 1] = { ...prev, sets: [], ok: false };
+  }
   return lines;
 }
 
