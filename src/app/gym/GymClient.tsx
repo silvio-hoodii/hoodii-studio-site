@@ -1265,6 +1265,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       exerciseId, kind: exNoteKind,
     });
     if (ok) {
+      /* "Skipped it" SKIPS IT, since 2026-12-05. On 12-04 he wrote that the pull-up station was
+         missing and ticked the card's three sets anyway, so 0 kg pull-ups he never did went into the
+         log. A note of kind "skipped" on a card with nothing logged folds the card, as the skip link
+         does (undo on the folded card). */
+      if (exNoteKind === 'skipped' && !slotHasSets(openId)) setSkip(openId, true);
       setExNoteBody('');
       setExNoteKind(null);
       setExNoteOpen(null);
