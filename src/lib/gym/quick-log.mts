@@ -23,6 +23,9 @@ export interface QuickEntry {
   loadable: boolean;
   /** Ids in a curated phrase list, for the ways he writes a lift that no catalogue name says. */
   phrases?: string[];
+  /** What "X per side" means on this lift. A loaded barbell: X on each end plus the bar. A plate-loaded
+   *  machine whose card says "kg a side": X as typed. Absent: the line goes to the note. */
+  perSide?: { bar: number } | 'asTyped';
 }
 
 export interface QuickSet {
@@ -38,6 +41,8 @@ export interface QuickLine {
   sets: QuickSet[];
   /** True only when the lift AND at least one set were read. Anything else goes to the note. */
   ok: boolean;
+  /** How a typed number became the logged one, shown on the preview ("30 a side + 20 bar"). */
+  how?: string;
 }
 
 /* HOW HE WRITES LIFTS THAT NO CATALOGUE NAME SAYS, from his notes #60 to #87. One place, read by the
@@ -211,7 +216,8 @@ export function matchLift(text: string, index: QuickEntry[], prefer: (id: string
 /* "70kgx10x3" -> "70x10x3", "36kgx 10 x 3" -> "36x10x3", "x 3" -> "x3", "3and" -> "3 and". */
 function norm(text: string): string {
   return text.toLowerCase()
-    .replace(/(\d)\s*kgs?(?=[x×*\s,;]|$)/g, '$1')
+    /* "lg" is "kg" one key over: his note #89, "bb row 30 lgx7x3", went to the note for it. */
+    .replace(/(\d)\s*(?:kgs?|lg)(?=[x×*\s,;]|$)/g, '$1')
     /* not after a finished group: in "85x6 x3" the x3 is a count, not a third number of 85x6 */
     .replace(/(?<!x\d*)(\d)\s*[x×*]\s*(?=\d)/g, '$1x')
     .replace(/(^|\s)[x×*]\s*(?=\d)/g, '$1x')
@@ -277,6 +283,9 @@ function readSets(t: string, loadable: boolean): { sets: QuickSet[]; sure: boole
   return { sets: out, sure: true };
 }
 
+/* "per side", "a side", "each side": the load on each end (see parseQuickLog). Not "per hand" or "per arm". */
+const PER_SIDE = /\b(?:per|a|each) side\b/;
+
 /* Where one lift ends and the next begins in a line he typed. */
 const SPLIT = /\n|;|,|\+|\b(?:super ?set|siperset)?\s*(?:with|woth|wiht|paired with|then|and)\b/i;
 /* Two lifts in one run with no joining word: "rdl 80x8x3 leg curl 40x10x3". A cut before words that are
@@ -307,10 +316,25 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
   const lines: QuickLine[] = [];
   for (const { text: raw, bad } of segs) {
     /* "goblet 30x10x3 instead of lateral lunges": what follows "instead of" is the lift he did NOT do. */
-    const did = raw.split(/\b(?:instead of|in place of|rather than)\b/)[0]!.trim();
-    const name = did.replace(GROUP, ' ').replace(LONE_X, ' ').replace(/\d+(?:\.\d+)?/g, ' ');
+    const said = raw.split(/\b(?:instead of|in place of|rather than)\b/)[0]!.trim();
+    const name = said.replace(GROUP, ' ').replace(LONE_X, ' ').replace(/\d+(?:\.\d+)?/g, ' ');
     const hit = /[a-z]/.test(name) ? matchLift(name, index, prefer) : null;
-    const read = hit ? readSets(did, hit.entry.loadable) : { sets: [], sure: false };
+    /* "PER SIDE", since 2026-12-05. Five of his notes say it, and each went to the note and was logged by
+       hand. On a loaded barbell it is the plates on each end: "standing bb press 15kg per side" was
+       logged as 50 (his #76), "bb row 30 per side" as 80 (#89). On a plate-loaded machine whose card
+       says "kg a side" it is the number as typed (#66, #75). Anywhere else (a dumbbell, a fixed bar, a
+       Smith bar of unknown weight) it may mean per hand or per leg, so the line still goes to the note.
+       The preview says how the number was made, so nothing is written on a conversion he has not seen. */
+    const ps = hit && PER_SIDE.test(said) ? hit.entry.perSide : undefined;
+    const did = ps ? said.replace(PER_SIDE, ' ').replace(/(\d)\s+x(?=\d)/g, '$1x').replace(/\s+/g, ' ').trim() : said;
+    const read0 = hit ? readSets(did, hit.entry.loadable) : { sets: [], sure: false };
+    const read = ps && typeof ps === 'object'
+      ? { ...read0, sets: read0.sets.map((s) => ({ ...s, weight: s.weight != null ? s.weight * 2 + ps.bar : null })) }
+      : read0;
+    const sides = ps ? [...new Set(read0.sets.map((s) => s.weight))] : [];
+    const how = ps && sides.length === 1 && sides[0] != null
+      ? (typeof ps === 'object' ? `${sides[0]} a side + ${ps.bar} bar` : `${sides[0]} a side`)
+      : undefined;
     /* A WORD FROM ANOTHER LIFT'S NAME means the line may be about two lifts: "hanging knee raises between
        overhead db 3x10" has numbers that could be either (his note #33). Words that name no lift
        ("between", "felt") are fine. */
@@ -321,12 +345,14 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
          "sl" was ignored. A word the matcher cannot place is a word it may have misread. */
       return tokens(name).some((w) => !WEAK.has(w) && !own.some((x) => x === w || (!vocab.has(w) && near(w, x))));
     })();
-    const ok = !!hit && !bad && !foreign && read.sure && read.sets.length > 0 && !UNSURE.test(did) && !NEGATE.test(raw) && !COUNT_WORDS.test(did);
+    const ok = !!hit && !bad && !foreign && read.sure && read.sets.length > 0 && !UNSURE.test(did) && !NEGATE.test(raw) && !COUNT_WORDS.test(did)
+      && (!ps || !!how);
     lines.push({
       raw,
       match: hit ? { id: hit.entry.id, name: hit.entry.name } : null,
       sets: ok ? read.sets : [],
       ok,
+      ...(ok && how ? { how } : {}),
     });
   }
   return lines;
@@ -339,23 +365,31 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
 type Named = { id: string; name: string; bodyweight?: boolean; alts?: { id: string; name: string; bodyweight?: boolean }[] };
 type Days = Record<string, { blocks: { exercises: Named[] }[] }>;
 export function buildQuickIndex(
-  movements: { movements?: Record<string, { variants?: { id: string; name: string; loadable?: boolean; aliases?: string[] }[] }> } | null | undefined,
+  movements: { movements?: Record<string, { variants?: { id: string; name: string; loadable?: boolean; aliases?: string[]; implement?: string }[] }> } | null | undefined,
   days: Days,
+  /** The gym's bar in its unit (equipment.json). Without it, "per side" on a barbell stays a note. */
+  bar?: number,
 ): QuickEntry[] {
+  const perSideOf = (implement: string | undefined, name: string): QuickEntry['perSide'] =>
+    /kg a side/i.test(name) ? 'asTyped'
+      : implement === 'barbell' && !/fixed bar/i.test(name) && bar != null && bar > 0 ? { bar }
+        : undefined;
   const out: QuickEntry[] = [];
   const seen = new Set<string>();
   for (const mv of Object.values(movements?.movements ?? {})) {
     for (const v of mv.variants ?? []) {
       if (seen.has(v.id)) continue;
       seen.add(v.id);
-      out.push({ id: v.id, name: v.name, loadable: v.loadable !== false, phrases: (v.aliases ?? []).map((a) => a.replace(/-/g, ' ')) });
+      const perSide = perSideOf(v.implement, v.name);
+      out.push({ id: v.id, name: v.name, loadable: v.loadable !== false, phrases: (v.aliases ?? []).map((a) => a.replace(/-/g, ' ')), ...(perSide ? { perSide } : {}) });
     }
   }
   for (const d of Object.values(days)) for (const b of d.blocks) for (const ex of b.exercises) {
     for (const e of [ex, ...(ex.alts ?? [])]) {
       if (seen.has(e.id)) continue;
       seen.add(e.id);
-      out.push({ id: e.id, name: e.name, loadable: !e.bodyweight });
+      const perSide = perSideOf(undefined, e.name);
+      out.push({ id: e.id, name: e.name, loadable: !e.bodyweight, ...(perSide ? { perSide } : {}) });
     }
   }
   return out;

@@ -1336,6 +1336,13 @@
                   "zone": "benchDb",
                   "station": "bench",
                   "cue": "One hand and knee on the bench, pull the dumbbell to your hip. 8 an arm."
+                },
+                {
+                  "id": "chest-supported-row",
+                  "name": "Chest-Supported DB Row",
+                  "zone": "benchDb",
+                  "station": "bench",
+                  "cue": "Chest on an incline bench, a dumbbell in each hand, pull both to your ribs. Log one dumbbell's weight."
                 }
               ],
               "log": true,

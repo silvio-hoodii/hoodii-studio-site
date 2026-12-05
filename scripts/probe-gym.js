@@ -1872,6 +1872,79 @@
        lift off it, and one that is not a lift. The first must fill the card's own set rows (card writes,
        numbered 1 to 3, not off-plan), the second must append off-plan sets, the third must go to the
        note route, and the card must show the numbers. Runs on Upper 2, where the barbell row is a slot. */
+    /* "PER SIDE" ON A BARBELL, 2026-12-05: his note #89, "bb row 30 lgx7x3 per side", typed into the quick
+       log. The preview must say the number it will write and how it was made, and the writes carry 80. */
+    async quickLogPerSideShowsTheConversion() {
+      await drain();
+      const prevMode = state.mode;
+      state.mode = 'ok';
+      state.sessionFail = false; state.sessionRows = null; state.sessionDelay = 0;
+      const tab = $$('.tab').find((t) => /^upper 2$/i.test(text(t)));
+      if (tab && !tab.classList.contains('on')) { tab.click(); await settled(); } else { await rehydrate(); }
+      await settled();
+      const box = $$('.extra-box textarea')[0];
+      if (!box) { state.mode = prevMode; return { pass: false, detail: 'no quick-log textarea' }; }
+      const mark = since();
+      type(box, 'bb row 30 lgx7x3 per side');
+      await sleep(100);
+      const preview = $$('.extra-item', box.closest('.extra-box')).map(text);
+      const btn = $$('button', box.closest('.extra-box')).find((b) => /log it/i.test(text(b)));
+      btn?.click();
+      await waitFor(() => mark().filter((c) => c.url.includes('/gym/api/set')).length >= 3, 3000);
+      const writes = mark().filter((c) => c.url.includes('/gym/api/set'));
+      state.mode = prevMode;
+      const pass = preview.length === 1 && /BB Row: 80 kg x 7, 3 sets \(30 a side \+ 20 bar\)/.test(preview[0])
+        && writes.length === 3 && writes.every((c) => c.body?.exerciseId === 'bb-row' && c.body?.weight === 80 && c.body?.reps === 7);
+      return { pass, detail: { preview, writes: writes.map((c) => c.body && [c.body.exerciseId, c.body.weight, c.body.reps]) } };
+    },
+
+    /* A CARD NOTE THAT IS A SET, 2026-12-05. Typed on a card, a line the quick log reads says "Reads as"
+       and offers to move it; moving puts the text in the quick-log box and writes NOTHING. */
+    async cardNoteThatReadsAsASetMovesToTheQuickLog() {
+      await drain();
+      const prevMode = state.mode;
+      state.mode = 'ok';
+      /* Self-contained: Upper 2 is the day with the row card, whichever day the page opened on. */
+      const up2 = $$('.tab').find((t) => /^upper 2$/i.test(text(t)));
+      if (up2 && !up2.classList.contains('on')) { up2.click(); await settled(); }
+      const card = cardBySlot('bb-row');
+      if (!card) { state.mode = prevMode; return { pass: false, detail: 'no bb-row card' }; }
+      const toggle = $$('.exnote-toggle', card)[0];
+      if (!toggle) { state.mode = prevMode; return { pass: false, detail: 'no note toggle on the card' }; }
+      toggle.click();
+      await sleep(150);
+      const area = $('.exnote-box', cardBySlot('bb-row'));
+      if (!area) { state.mode = prevMode; return { pass: false, detail: 'note box did not open' }; }
+      const mark = since();
+      type(area, 'No vert pull available did bb row 30 lgx7x3 per side\nhanging knee raises 8x3');
+      await sleep(150);
+      const reads = text($('.exnote-reads', cardBySlot('bb-row')) || document.createElement('i'));
+      const move = $('.exnote-move', cardBySlot('bb-row'));
+      move?.click();
+      await sleep(300);
+      const quick = $$('.extra-box textarea')[0];
+      const writes = mark().filter((c) => c.url.includes('/gym/api/'));
+      const stillOpen = !!$('.exnote-box', cardBySlot('bb-row'));
+      const quickText = quick?.value ?? '';
+      if (quick) { type(quick, ''); await sleep(50); }
+      state.mode = prevMode;
+      /* The first line holds "no", so it is NOT read as a set (it goes to the note from the quick log);
+         the knee raise is. "Reads as" names only what it read. */
+      const pass = /Reads as Hanging Leg Raise: 8 reps, 3 sets/.test(reads) && !/BB Row/.test(reads)
+        && writes.length === 0 && !stillOpen && /hanging knee raises 8x3/.test(quickText) && /30 lgx7x3/.test(quickText);
+      return { pass, detail: { reads, writes: writes.length, stillOpen, quickText } };
+    },
+
+    /* The row card offers the chest-supported row, the lift he did in its place on 12-04. */
+    async rowCardOffersTheChestSupportedRow() {
+      /* Self-contained: Upper 2 is the day with the row card, whichever day the page opened on. */
+      const up2 = $$('.tab').find((t) => /^upper 2$/i.test(text(t)));
+      if (up2 && !up2.classList.contains('on')) { up2.click(); await settled(); }
+      const card = cardBySlot('bb-row');
+      const chips = card ? $$('.alt-chip:not(.alt-back)', card).map(text) : [];
+      return { pass: chips.some((c) => /Chest-Supported DB Row/.test(c)), detail: { chips } };
+    },
+
     async quickLogRoutesEachLine() {
       await drain();
       const prevMode = state.mode;

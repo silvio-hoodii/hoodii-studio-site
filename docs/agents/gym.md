@@ -105,6 +105,12 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   after finished_at reopens it), then `gym-notes.mjs --handled`. In his notes "X kg per side" on a
   barbell is plates each side (15 per side = 50 with the bar); on a plate-loaded machine it is the
   per-side number as typed.
+- The quick log reads that same rule since 2026-12-05 (`perSide` on the index entry): a loaded barbell
+  logs 2 x side + `gear().bar`, a "kg a side" machine logs as typed, and the preview says how ("30 a
+  side + 20 bar"). Dumbbells, fixed bars and Smith bars still send a "per side" line to the note (it
+  may mean per hand or per leg). "lg" reads as "kg".
+- A card note ("Something happened here") the quick log can read shows "Reads as ..." and a "Log it
+  with the quick log" button that moves the text there. The card note itself never writes a set.
 - `/gym/log` marks note-filled sets with `~`.
 - Not changed, decided 2026-12-04: a session left unfinished with a few sets still advances the
   rotation after six hours. A "too few sets" rule would have re-offered 12-03's Lower 2, which he logged

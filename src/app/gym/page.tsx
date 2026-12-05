@@ -102,7 +102,7 @@ export default async function GymHome() {
   /* WHAT THE QUICK-LOG BOX CAN READ HIS TEXT AS: every catalogue variant, its aliases as extra
      names, and every slot or alternative the programme names. Built here so the catalogue reaches
      the phone as a list of names and nothing more. */
-  const quickIndex: QuickEntry[] = buildQuickIndex(movements, program.days);
+  const quickIndex: QuickEntry[] = buildQuickIndex(movements, program.days, gear().bar);
   /* COUNTED IN THE DATABASE, NOT IN THE ARRAY. `getNotes` caps at 20 and `notes.filter(...)` could
      only ever see what survived the cap, so an unhandled note older than the twentieth would vanish
      from the count with nothing on screen admitting it. Finding 37. */

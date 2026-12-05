@@ -15,7 +15,9 @@ import { parseQuickLog, describeSets, sameAgainText, buildQuickIndex, quickPrefe
 const root = new URL('../../../content/gym/', import.meta.url);
 const movements = JSON.parse(fs.readFileSync(new URL('movements.json', root), 'utf8'));
 const program = JSON.parse(fs.readFileSync(new URL('program.json', root), 'utf8'));
-const index = buildQuickIndex(movements, program.days);
+const equipment = JSON.parse(fs.readFileSync(new URL('equipment.json', root), 'utf8'));
+/* The bar the page passes (gear().bar reads the same file). */
+const index = buildQuickIndex(movements, program.days, equipment.barbell?.bar);
 const preferOn = (day: string) => quickPreferFor(program.days, day);
 
 type Want = { id: string | null; sets?: [number | null, number | null][]; ok?: boolean };
@@ -61,6 +63,16 @@ const cases: [string, Want[], string?][] = [
   ['overhead press 40x8x3', [{ id: null }]],
   ['leg press 3x10 60kg', [{ id: 'leg-press', ok: false }], 'lo1'],
   ['leg press 60kg 3x10', [{ id: 'leg-press', ok: false }], 'lo1'],
+  /* "PER SIDE" (2026-12-05), his own notes. A loaded barbell: each end plus the 20 kg bar, as #76 and #89
+     were logged by hand. A plate-loaded "kg a side" machine: as typed (#75). Anything else: the note. */
+  ['bb row 30 lgx7x3 per side', [{ id: 'bb-row', sets: S3(80, 7) }], 'up2'],
+  ['standing bb press 15kg per side x 5 x 3', [{ id: 'bb-overhead-press', sets: S3(50, 5) }]],
+  ['bb row 30kg per side x7x3', [{ id: 'bb-row', sets: S3(80, 7) }], 'up2'],
+  ['incline chest press 25 per side x10x3', [{ id: 'machine-chest-press', sets: S3(25, 10) }], 'up2'],
+  ['goblet squat 30x10x3 per side', [{ id: 'heavy-goblet-squat', ok: false }]],
+  ['barbell curls 10x8x3 per side', [{ id: 'bb-curl', ok: false }]],
+  ['bb row 30x7 35x6 per side', [{ id: 'bb-row', ok: false }], 'up2'],
+  ['bb row 60 lgx8x3', [{ id: 'bb-row', sets: S3(60, 8) }], 'up2'],
   /* A set count after a comma belongs to the lift before it, only when that lift has one set and no count. */
   ['bb row 60x8, 3 sets', [{ id: 'bb-row', sets: S3(60, 8) }]],
   ['bb row 60x8, x3', [{ id: 'bb-row', sets: S3(60, 8) }]],
@@ -96,7 +108,10 @@ const cases: [string, Want[], string?][] = [
   ['leg press 100x8-10x3', [{ id: 'leg-press', ok: false }], 'lo1'],
   /* Units and sides the log cannot hold as typed. */
   ['rdl 80x8x3 lb', [{ id: 'romanian-deadlift', ok: false }]],
-  ['bb row 25x8x3 per side', [{ id: 'bb-row', ok: false }], 'up2'],
+  /* A barbell "per side" is converted since 2026-12-05 (25 a side + 20 bar), shown on the preview;
+     a dumbbell's "per side" may be per hand, so it still cannot be held as typed. */
+  ['bb row 25x8x3 per side', [{ id: 'bb-row', sets: S3(70, 8) }], 'up2'],
+  ['db single arm row 25x8x3 per side', [{ id: 'db-single-arm-row', ok: false }], 'up2'],
   ['Did farmer carry x2 x 120 s', [{ ok: false } as Want], 'lo1'],
   /* Counts and zeros that are typos, not sets. */
   ['rdl 80x8x12', [{ id: 'romanian-deadlift', ok: false }]],

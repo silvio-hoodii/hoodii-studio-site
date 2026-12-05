@@ -1880,7 +1880,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           <div className="extra-list">
             {quickLines.map((ln, i) => (
               <div className="extra-item" key={i}>
-                {ln.ok && ln.match ? `${ln.match.name}: ${describeSets(ln.sets, U)}${quickWhere(i, ln.sets.length)}` : `Note: ${ln.raw}`}
+                {ln.ok && ln.match ? `${ln.match.name}: ${describeSets(ln.sets, U)}${ln.how ? ` (${ln.how})` : ''}${quickWhere(i, ln.sets.length)}` : `Note: ${ln.raw}`}
               </div>
             ))}
           </div>
@@ -2357,6 +2357,39 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                         autoCapitalize="sentences"
                         spellCheck
                       />
+                      {/* A NOTE THAT IS A SET, since 2026-12-05. On 12-04 both his card notes carried
+                         what he did ("bb row 30 lgx7x3 per side ... hanging knee raises x3x8") and went
+                         to the note list, to be logged by hand later, while the ticked sets on those
+                         cards were lifts he never did. When the quick log can read a line here, it says
+                         so and offers to move the text there, where the preview and the tested
+                         logging decide where each line goes. Nothing is written from this box. */}
+                      {(() => {
+                        const reads = exNoteBody.trim()
+                          ? parseQuickLog(exNoteBody, quickIndex, quickPrefer).filter((l) => l.ok && l.match)
+                          : [];
+                        if (!reads.length) return null;
+                        return (
+                          <div className="exnote-reads">
+                            <span className="quiet">
+                              Reads as {reads.map((l) => `${l.match!.name}: ${describeSets(l.sets, U)}${l.how ? ` (${l.how})` : ''}`).join('; ')}
+                            </span>
+                            <button
+                              className="exnote-move"
+                              onClick={() => {
+                                const text = exNoteBody.trim();
+                                setQuick((q) => (q.trim() ? `${q.trim()}\n${text}` : text));
+                                setExNoteBody('');
+                                toggleExNote(ex.id);
+                                requestAnimationFrame(() => {
+                                  const box = document.querySelector<HTMLTextAreaElement>('.quick-box');
+                                  box?.scrollIntoView({ block: 'center' });
+                                  box?.focus({ preventScroll: true });
+                                });
+                              }}
+                            >Log it with the quick log</button>
+                          </div>
+                        );
+                      })()}
                       <div className="exnote-actions">
                         <button className="exnote-cancel" onClick={() => toggleExNote(ex.id)}>Cancel</button>
                         <button

@@ -350,7 +350,8 @@
 .training .swap-revert,
 .training .ex-skip,
 .training .ex-unskip,
-.training .logged-as-show {
+.training .logged-as-show,
+.training .exnote-move {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -885,6 +886,7 @@
   cursor: pointer;
 }
 .training .exnote-sent { font-family: var(--font-mono); font-size: 12px; margin-top: 4px; }
+.training .exnote-reads { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 13px; margin-top: 6px; }
 
 /* ---- filling an empty rest, 2026-09-05 -------------------------------------------------------
  *
