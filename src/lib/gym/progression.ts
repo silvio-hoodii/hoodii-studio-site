@@ -540,8 +540,13 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
       const ss = (sess.sets || []).filter((s) => (s.reps ?? 0) > 0);
       const w = workingWeight(ss, bottom);
       const reps = ss.filter((s) => s.weight === w).map((s) => s.reps ?? 0);
-      return { w, min: reps.length ? Math.min(...reps) : null, sets: ss.length, tot: reps.reduce((a, b) => a + b, 0) };
+      return { w, min: reps.length ? Math.min(...reps) : null, sets: ss.length, reps: [...reps].sort((a, b) => b - a) };
     });
+    /* Like with like: his sessions log 2 or 3 sets, so the totals compare the best k sets of each, k the
+       fewest any of the three has. A raw total read 10/9 after 9/9/9 as less work (adversary,
+       2026-12-05), and an older 9/9 hid a stall behind two 9/9/9s. */
+    const k = Math.min(...last3.map((x) => x.reps.length));
+    const tot = last3.map((x) => x.reps.slice(0, k).reduce((a, b) => a + b, 0));
     const sameW = last3.every((x) => x.w != null && x.w === last3[0]!.w);
     /* NO PROGRESS MEANS NO REP GAINED ANYWHERE, since 2026-12-04. The weakest set alone read his
        incline at 28 as stalled after 9/9/9, 9/9/9, then 10/9/9: a rep more, and the card said
@@ -549,7 +554,7 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
     const noProgress =
       last3[0]!.min != null && last3[1]!.min != null && last3[2]!.min != null
       && last3[0]!.min! <= last3[1]!.min! && last3[1]!.min! <= last3[2]!.min!
-      && last3[0]!.tot <= last3[1]!.tot && last3[1]!.tot <= last3[2]!.tot;
+      && tot[0]! <= tot[1]! && tot[1]! <= tot[2]!;
     const movedUpSince = last3[0]!.w != null && ww > last3[0]!.w;
     /* A DELOAD IS LIGHTER OR IT IS NOT GIVEN, since 2026-12-04. With no rack list, 90% was ROUNDED
        to the step, so at 10 kg on a 2.5 step 9 rounded back to 10 and the card read "deload to 10"

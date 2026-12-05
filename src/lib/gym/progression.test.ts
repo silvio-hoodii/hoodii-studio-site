@@ -132,6 +132,27 @@ check(
   '28, no deload (the card said deload to 24)',
 );
 
+/* Set counts differ between his sessions, so totals are compared over the same number of sets (the
+   fewest of the three), best sets first. A raw total read 10/9 after 9/9/9 as LESS work. */
+check(
+  'incline 9/9/9, 9/9/9, then 10/9 (one set short): still a rep gained, no deload',
+  suggest(logged0('2026-12-04', [[28, 10], [28, 9]]), plan({
+    type: 'weighted', targetReps: 8, rangeWidth: 2, ladder: [20, 22, 24, 26, 28, 30, 32], today: '2026-12-05',
+    recent: [logged0('2026-12-04', [[28, 10], [28, 9]]), session('2026-11-28', 3, 28, 9), session('2026-11-26', 3, 28, 9)],
+  })),
+  (s) => s.weight === 28 && !/deload/i.test(s.reason),
+  '28, no deload',
+);
+check(
+  '9/9, then 9/9/9 twice: a third set is not a rep gained, still a stall',
+  suggest(session('2026-12-04', 3, 28, 9), plan({
+    type: 'weighted', targetReps: 8, rangeWidth: 2, ladder: [20, 22, 24, 26, 28, 30, 32], today: '2026-12-05',
+    recent: [session('2026-12-04', 3, 28, 9), session('2026-11-28', 3, 28, 9), session('2026-11-26', 2, 28, 9)],
+  })),
+  (s) => s.weight === 24 && /deload to 24/.test(s.reason),
+  '24, deload: no set gained a rep',
+);
+
 /* ---- the fell-short fallback lands on a weight that exists ------------------------------------- */
 
 /* HIS ROW, 2026-12-04: 80 x 7/7/7 in 8 to 10. The fallback read September's 70.3 (155 lb typed at

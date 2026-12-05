@@ -958,28 +958,40 @@
        ticked the sets anyway. The note is sent (stubbed) and the card folds; undo puts it back. */
     async aSkippedItNoteFoldsTheCard() {
       const prevMode = state.mode;
-      state.mode = 'ok';
-      const ex = $$('.ex[data-slot]').find((e) => $('.ex-skip', e) && $('.exnote-toggle', e));
-      if (!ex) { state.mode = prevMode; return { pass: false, detail: 'no card with skip and a note toggle' }; }
-      const slot = ex.dataset.slot;
-      const card = () => $$('.ex').find((e) => e.dataset.slot === slot);
-      $('.exnote-toggle', ex).click();
-      await sleep(150);
-      const kind = $$('.exnote-kind', card()).find((b) => /skipped it/i.test(text(b)));
-      kind?.click();
-      await sleep(50);
-      type($('.exnote-box', card()), 'No station for this one today');
-      await sleep(50);
-      const mark = since();
-      $$('.exnote-actions button', card()).find((b) => /send/i.test(text(b)))?.click();
-      const folded = await waitFor(() => (card()?.classList.contains('ex-skipped') ? card() : null), 3000);
-      const notes = mark().filter((c) => c.url.includes('/gym/api/note'));
-      if (folded) $('.ex-unskip', folded).click();
-      const back = await waitFor(() => (card() && !card().classList.contains('ex-skipped') ? card() : null), 3000);
+      const runs = [];
+      /* Twice: the server answering, and offline (the note only queues). The skip is on this device,
+         so it must fold either way. */
+      for (const mode of ['ok', 'offline']) {
+        await drain();
+        state.mode = mode;
+        const ex = $$('.ex[data-slot]').find((x) => $('.ex-skip', x) && $('.exnote-toggle', x));
+        if (!ex) { runs.push({ mode, err: 'no card with skip and a note toggle' }); continue; }
+        const slot = ex.dataset.slot;
+        const card = () => $$('.ex').find((x) => x.dataset.slot === slot);
+        $('.exnote-toggle', ex).click();
+        await sleep(150);
+        const kind = $$('.exnote-kind', card()).find((b) => /skipped it/i.test(text(b)));
+        kind?.click();
+        await sleep(50);
+        type($('.exnote-box', card()), 'No station for this one today');
+        await sleep(50);
+        const mark = since();
+        $$('.exnote-actions button', card()).find((b) => /send/i.test(text(b)))?.click();
+        const folded = await waitFor(() => (card()?.classList.contains('ex-skipped') ? card() : null), 3000);
+        const notes = mark().filter((c) => c.url.includes('/gym/api/note'));
+        if (folded) $('.ex-unskip', folded).click();
+        const back = await waitFor(() => (card() && !card().classList.contains('ex-skipped') ? card() : null), 3000);
+        /* Offline leaves the note open with its text (queued); close it so the next case starts clean. */
+        const open = $('.exnote-cancel', card());
+        if (open) open.click();
+        state.mode = 'ok';
+        await drain();
+        runs.push({ mode, slot, kind: !!kind, noteKind: notes[0]?.body?.kind ?? null, folded: !!folded, back: !!back });
+      }
       state.mode = prevMode;
       return {
-        pass: !!kind && notes.length === 1 && notes[0].body?.kind === 'skipped' && !!folded && !!back,
-        detail: { slot, kind: !!kind, notes: notes.map((n) => n.body?.kind), folded: !!folded, back: !!back },
+        pass: runs.length === 2 && runs.every((r) => !r.err && r.kind && r.noteKind === 'skipped' && r.folded && r.back),
+        detail: runs,
       };
     },
 
