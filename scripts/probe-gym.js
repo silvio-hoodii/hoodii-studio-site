@@ -1969,9 +1969,9 @@
       const quickText = quick?.value ?? '';
       if (quick) { type(quick, ''); await sleep(50); }
       state.mode = prevMode;
-      /* The first line holds "no", so it is NOT read as a set (it goes to the note from the quick log);
-         the knee raise is. "Reads as" names only what it read. */
-      const pass = /Reads as Hanging Leg Raise: 8 reps, 3 sets/.test(reads) && !/BB Row/.test(reads)
+      /* Since 2026-12-06 "No vert pull available did" is the station he could not get, not a negation:
+         the row reads as 80 (30 a side + 20 bar), then the knee raise. */
+      const pass = /Reads as BB Row: 80 kg x 7, 3 sets \(30 a side \+ 20 bar\); Hanging Leg Raise: 8 reps, 3 sets/.test(reads)
         && writes.length === 0 && !stillOpen && /hanging knee raises 8x3/.test(quickText) && /30 lgx7x3/.test(quickText);
       return { pass, detail: { reads, writes: writes.length, stillOpen, quickText } };
     },

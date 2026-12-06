@@ -1044,6 +1044,13 @@
                   "cue": "On the floor. Lie on your back, one heel planted close to your butt, the other leg lifted and held straight out. Push through the planted heel and lift your hips until your body is a straight line from knee to shoulder, then lower slowly. Success looks like: you feel it in the back of the planted thigh and the butt cheek, not in your lower back. If you feel your lower back, your hips went too high. 3x12 each side.",
                   "sets": 3,
                   "reps": "12/side"
+                },
+                {
+                  "id": "sumo-goblet-squat",
+                  "name": "Sumo Goblet Squat",
+                  "zone": "benchDb",
+                  "station": null,
+                  "cue": "For when the hip thrust machine is taken. Feet wide, toes turned out, one heavy dumbbell at your chest. Sit straight down between your heels, knees pushed out over your toes, and squeeze your bum to stand."
                 }
               ]
             },
@@ -1058,7 +1065,15 @@
               "cue": "DRAFT, tell the note box what is wrong with it. Standing beside the hip thrust machine. Dumbbells at your shoulders, squeeze your bum and stomach so your back does not arch, press straight up, lower to ear height. Start a little under your 26 kg seated weight.",
               "id": "db-overhead-press",
               "log": true,
-              "alts": [],
+              "alts": [
+                {
+                  "id": "bb-overhead-press",
+                  "name": "BB Overhead Press",
+                  "zone": "rack",
+                  "station": "rack",
+                  "cue": "Standing, bar on the front of your shoulders, squeeze your bum and stomach, press straight up and lock out over the middle of your foot. Log the total with the bar."
+                }
+              ],
               "progression": "weight",
               "whyHere": "the standing dumbbell overhead press rides in its rest"
             }
@@ -1107,6 +1122,14 @@
                   "zone": "benchDb",
                   "station": null,
                   "cue": "Step forward into each lunge and keep travelling. Harder on balance and on the front knee. 8/leg."
+                },
+                {
+                  "id": "heavy-goblet-squat",
+                  "name": "Heavy Goblet Squat",
+                  "zone": "benchDb",
+                  "station": null,
+                  "cue": "Both legs at once when the bench is taken. One dumbbell held at your chest, sit deep and upright, drive up through the whole foot.",
+                  "reps": "10"
                 }
               ]
             },
@@ -1615,6 +1638,13 @@
                   "cue": "On the floor. Lie on your back, one heel planted close to your butt, the other leg lifted and held straight out. Push through the planted heel and lift your hips until your body is a straight line from knee to shoulder, then lower slowly. Success looks like: you feel it in the back of the planted thigh and the butt cheek, not in your lower back. If you feel your lower back, your hips went too high. 3x12 each side.",
                   "sets": 3,
                   "reps": "12/side"
+                },
+                {
+                  "id": "sumo-goblet-squat",
+                  "name": "Sumo Goblet Squat",
+                  "zone": "benchDb",
+                  "station": null,
+                  "cue": "For when the hip thrust machine is taken. Feet wide, toes turned out, one heavy dumbbell at your chest. Sit straight down between your heels, knees pushed out over your toes, and squeeze your bum to stand."
                 }
               ]
             }

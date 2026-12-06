@@ -109,6 +109,16 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   logs 2 x side + `gear().bar`, a "kg a side" machine logs as typed, and the preview says how ("30 a
   side + 20 bar"). Dumbbells, fixed bars and Smith bars still send a "per side" line to the note (it
   may mean per hand or per leg). "lg" reads as "kg".
+- 2026-12-06, from a replay of his real lines at 390px: "X taken did Y" / "No X available did Y" (his
+  #89) logs Y; the clause before "did" is the station he could not get, and its "no" is not a negation.
+  Without "did" the line stays a note. A one-word name reads when that word (4+ letters) belongs to
+  ONE lift in the index and that lift is on the day's card or its swaps ("cossack" on Lower 3);
+  "squat", "incline", "press" and "lat" still go to the note, and so does a modifier alone ("sumo",
+  "front": `MODIFIER`). Any other "taken"/"busy" in a line sends it to the note whole, because the
+  numbers may be on the lift he could not get (adversary, same day). Lower 2 offers what he did there on
+  12-03 when its cards were taken (BB OHP, sumo goblet, heavy goblet); Lower 3's hip thrust offers the
+  sumo goblet. Fill sets (`fill_for`) are 0 across all nine sessions at Pizarro: his supersets come in
+  through the quick log, which does not record the pairing. Left as is: nothing reads the pairing yet.
 - A card note ("Something happened here") the quick log can read shows "Reads as ..." and a "Log it
   with the quick log" button that moves the text there. The card note itself never writes a set.
 - `/gym/log` marks note-filled sets with `~`.

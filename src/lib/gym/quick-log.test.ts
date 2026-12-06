@@ -135,6 +135,28 @@ const cases: [string, Want[], string?][] = [
   /* One generic word is not a lift. */
   ['press 40x8x3', [{ id: null }], 'lo1'],
   ['row 40x8x3', [{ id: null }], 'up2'],
+  ['incline 28x9x3', [{ id: null }], 'up1'],
+  /* ...but a word only ONE lift uses is that lift's name (2026-12-06 replay: "cossack" went to the note). */
+  ['cossack 16x7x3', [{ id: 'cossack-squat', sets: S3(16, 7) }], 'lo3'],
+  /* "X TAKEN, DID Y" (2026-12-06). His note #89 verbatim: the station he could not get, then what he did.
+     The clause before "did" names what he did NOT do, like "instead of"; its "no" is not a negation. */
+  ['No vert pull available did bb row 30 lgx7x3 per side woth hanging knee raises super set x3x8', [
+    { id: 'bb-row', sets: S3(80, 7) },
+    { id: 'hanging-leg-raise', sets: S3(null, 8) },
+  ], 'up2'],
+  ['hip thrust taken did sumo goblet 36x10x3', [{ id: 'sumo-goblet-squat', sets: S3(36, 10) }], 'lo3'],
+  ['hip thrust machine was taken so i did sumo squat 36x10x3', [{ id: 'sumo-goblet-squat', sets: S3(36, 10) }], 'lo3'],
+  /* No "did": which lift the numbers belong to is a guess. A "not" after "did" still means it did not happen. */
+  ['hip thrust taken sumo goblet 36x10x3', [{ ok: false } as Want], 'lo3'],
+  ['rack taken did not do squat 80x5x3', [{ ok: false } as Want], 'lo1'],
+  ['hip thrust taken', [{ ok: false } as Want], 'lo3'],
+  /* 2026-12-06 adversary: numbers on the lift he could NOT get were logged as done. Any "taken" the
+     pattern above does not read sends the line to the note. */
+  ['bb row 60x8x3 taken did goblet 30x10x3', [{ ok: false } as Want, { ok: false } as Want], 'lo2'],
+  ['hip thrust 60x10x3 taken did goblet 30x10x3', [{ ok: false } as Want, { ok: false } as Want], 'lo2'],
+  /* A modifier alone is a style, not a lift: "sumo" may be a sumo deadlift, 100 kg is no goblet. */
+  ['sumo 100x5x3', [{ ok: false } as Want], 'lo2'],
+  ['front 60x8x3', [{ ok: false } as Want], 'lo1'],
 ];
 
 let failed = 0;

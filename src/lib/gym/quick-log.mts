@@ -126,6 +126,11 @@ function near(a: string, b: string): boolean {
 /* Identity tokens that say nothing alone: a line reading only "db" is not a lift. */
 const WEAK = new Set(['bb', 'db', 'ez', 'bar', 'cable', 'seated', 'standing', 'heavy', 'single', 'arm', 'leg', 'machine']);
 
+/* Words that name a STYLE of many lifts, never one lift alone: "sumo" may be a sumo deadlift, "front"
+   a front raise. Unique in this catalogue today, so the one-word rule would have read them (adversary,
+   2026-12-06: "sumo 100x5x3" logged a 100 kg goblet squat). */
+const MODIFIER = new Set(['sumo', 'front', 'high', 'walking', 'incline', 'decline', 'reverse', 'close', 'wide', 'narrow', 'single', 'split', 'lying', 'kneeling', 'stiff']);
+
 /* A WORD THE CATALOGUE ITSELF USES MATCHES ONLY ITSELF. "abduction" and "adduction" are one edit
    apart, and until the 2026-12-03 adversary review a line naming the abduction machine was written as
    the adduction machine. The fuzzy match is for his typos ("tricpe"), never for a real word. */
@@ -179,7 +184,13 @@ export function matchLift(text: string, index: QuickEntry[], prefer: (id: string
      "rdl", "goblet" and "pushdown" are whole names (PHRASES), so his one-word lifts still read. */
   if (q.length === 1) {
     const names = [top.entry.name, ...(top.entry.phrases ?? []), ...(PHRASES[top.entry.id] ?? [])].map((n) => tokens(n));
-    if (!names.some((c) => c.length === 1 && (c[0] === q[0] || (!vocab.has(q[0]!) && near(q[0]!, c[0]!))))) return null;
+    /* ...or a word only that one lift uses anywhere in the index, when that lift is on the day's card or
+       its swaps: "cossack" on Lower 3 is not generic the way "press" is (2026-12-06 replay: "cossack
+       16x7x3" went to the note). Exact spelling, four letters or more: "lat" may be a lateral raise. */
+    const w = q[0]!;
+    const owners = WEAK.has(w) || MODIFIER.has(w) || w.length < 4 ? 2 : index.filter((e) => [e.name, ...(e.phrases ?? []), ...(PHRASES[e.id] ?? [])].some((n) => tokens(n).includes(w))).length;
+    const ownWord = owners === 1 && prefer(top.entry.id) >= 2;
+    if (!ownWord && !names.some((c) => c.length === 1 && (c[0] === w || (!vocab.has(w) && near(w, c[0]!))))) return null;
   }
   /* A TIE IS NOT A GUESS TO MAKE. "curl", "squat", "press" each fit several lifts equally, and picking
      the one on today's card wrote "curl 16x10" onto the leg curl. Two lifts level on score go to the
@@ -286,6 +297,11 @@ function readSets(t: string, loadable: boolean): { sets: QuickSet[]; sure: boole
 /* "per side", "a side", "each side": the load on each end (see parseQuickLog). Not "per hand" or "per arm". */
 const PER_SIDE = /\b(?:per|a|each) side\b/;
 
+/* "hip thrust taken did", "No vert pull available did" (#89), "rack was busy so i did". */
+const TAKEN = /^\s*(?:no\s+[a-z .'-]+?\s+(?:available|free)|[a-z .'-]+?\s+(?:was\s+|is\s+|were\s+|all\s+)?(?:taken|busy|occupied|in use|not available|unavailable|full))\b[\s,.:;]*(?:so\s+)?(?:i\s+)?did\b/;
+
+const BUSY = /\b(?:taken|busy|occupied|in use|not available|unavailable|available)\b/;
+
 /* Where one lift ends and the next begins in a line he typed. */
 const SPLIT = /\n|;|,|\+|\b(?:super ?set|siperset)?\s*(?:with|woth|wiht|paired with|then|and)\b/i;
 /* Two lifts in one run with no joining word: "rdl 80x8x3 leg curl 40x10x3". A cut before words that are
@@ -315,8 +331,16 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
   }
   const lines: QuickLine[] = [];
   for (const { text: raw, bad } of segs) {
+    /* "X TAKEN, DID Y" (2026-12-06): the clause before "did" is the station he could not get, so it is
+       dropped like "instead of", and its "no" or "not" is not a negation. Only with "did": without it,
+       which lift the numbers belong to is a guess. */
+    const tk = raw.match(TAKEN);
+    const body = tk ? raw.slice(tk[0].length) : raw;
+    /* Any other "taken": the numbers may be on the lift he could NOT get ("bb row 60x8x3 taken did
+       goblet", adversary 2026-12-06). The whole line goes to the note. */
+    const otherTaken = BUSY.test(body);
     /* "goblet 30x10x3 instead of lateral lunges": what follows "instead of" is the lift he did NOT do. */
-    const said = raw.split(/\b(?:instead of|in place of|rather than)\b/)[0]!.trim();
+    const said = body.split(/\b(?:instead of|in place of|rather than)\b/)[0]!.trim();
     const name = said.replace(GROUP, ' ').replace(LONE_X, ' ').replace(/\d+(?:\.\d+)?/g, ' ');
     const hit = /[a-z]/.test(name) ? matchLift(name, index, prefer) : null;
     /* "PER SIDE", since 2026-12-05. Five of his notes say it, and each went to the note and was logged by
@@ -345,7 +369,7 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
          "sl" was ignored. A word the matcher cannot place is a word it may have misread. */
       return tokens(name).some((w) => !WEAK.has(w) && !own.some((x) => x === w || (!vocab.has(w) && near(w, x))));
     })();
-    const ok = !!hit && !bad && !foreign && read.sure && read.sets.length > 0 && !UNSURE.test(did) && !NEGATE.test(raw) && !COUNT_WORDS.test(did)
+    const ok = !!hit && !bad && !foreign && !otherTaken && read.sure && read.sets.length > 0 && !UNSURE.test(did) && !NEGATE.test(body) && !COUNT_WORDS.test(did)
       && (!ps || !!how);
     lines.push({
       raw,
@@ -361,6 +385,12 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
   for (let i = 1; i < lines.length; i++) {
     const cur = lines[i]!, prev = lines[i - 1]!;
     if (!cur.ok && PER_SIDE.test(cur.raw) && prev.ok && !prev.how) lines[i - 1] = { ...prev, sets: [], ok: false };
+    /* "bb row 60x8x3 | taken did goblet 30x10x3": the piece after names the lift before as the one he
+       could not get. Both go to the note. */
+    if (new RegExp(`^\\s*(?:was\\s+|is\\s+)?${BUSY.source}`).test(cur.raw)) {
+      lines[i - 1] = { ...prev, sets: [], ok: false };
+      lines[i] = { ...cur, sets: [], ok: false };
+    }
   }
   return lines;
 }
