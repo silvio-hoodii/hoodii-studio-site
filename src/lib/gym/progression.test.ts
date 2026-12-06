@@ -472,6 +472,15 @@ check(
   '145 x 6: 165 x 0.9 = 148.5, floored to the 5 lb step',
 );
 
+/* 2026-12-06 card read: "start at 24, 12% under 27.2, where you were". 27.2 kg is 60 lb from the old
+   gym, a weight that does not exist at this one; the reason names it as "about 27". */
+check(
+  'a gap after an old-gym lb weight names it rounded, never 27.2',
+  suggest(session('2026-09-03', 3, 27.2, 9), plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2, today: '2026-12-06' })),
+  (s) => /under about 27, where you were/.test(s.reason ?? '') && !/27\.2/.test(s.reason ?? ''),
+  'about 27',
+);
+
 check(
   'standing DB press, 32 days after 60x9/9: the card offers a rung under 60, never 65',
   suggest({ date: '2026-09-03', sets: [{ weight: 60, reps: 9 }, { weight: 60, reps: 9 }] },

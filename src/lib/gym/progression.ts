@@ -318,6 +318,9 @@ function provenTarget(
  *  read as 83.9 kg) never rounds back up to where he was. */
 /** "12%", the real drop, so the sentence never says 10% where the rack forced 33%. */
 const under = (start: number, from: number): string => `${Math.round((1 - start / from) * 100)}%`;
+/* A reference weight in a sentence. Off the half-kilo it is old-gym lb history (27.2 = 60 lb), which
+   no rack here holds, so it reads "about 27" (2026-12-06 card read). */
+const ref = (w: number): string => (Number.isInteger(w * 2) ? `${w}` : `about ${Math.round(w)}`);
 
 function easyReturn(w: number, increment: number, ladder?: number[] | null): number {
   const target = floorLoad(w * 0.9, increment, ladder);
@@ -410,7 +413,7 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
       if (plan.assistance) {
         /* A counterweight: easier is MORE assistance. About 10% more, rounded to a step that exists. */
         const start = r1(Math.ceil((ww * 1.1) / LOAD_STEP - 1e-9) * LOAD_STEP);
-        return { weight: start, reps: bottom, reason: `Back after ${gap} days: start with ${start} of help (you were at ${ww}), adjust live.` };
+        return { weight: start, reps: bottom, reason: `Back after ${gap} days: start with ${start} of help (you were at ${ref(ww)}), adjust live.` };
       }
       /* NO UPWARD PROBE FROM A WEIGHT HE COULD NOT HIT THE RANGE AT. Added 2026-09-06, found on his
        * real bench: last logged 2026-08-04 as 185x3, 185x3, 165x8 against a range of 6 to 10. The
@@ -430,7 +433,7 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
         return {
           weight: start,
           reps: bottom,
-          reason: `Back after ${gap} days: start at ${start}, ${under(start, hold)} under ${hold}, where you last made ${bottom}+. Adjust live.`,
+          reason: `Back after ${gap} days: start at ${start}, ${under(start, hold)} under ${ref(hold)}, where you last made ${bottom}+. Adjust live.`,
         };
       }
       /* NO UPWARD PROBE AT ALL, since 2026-10-04. After a gap he starts where he was. His ruling,
@@ -439,7 +442,7 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
        * standing set at 60, the card offered 65, while his last press of any kind (seated, 2026-09-28)
        * was 60 for 6 and 7. This engine cannot see another id's sets, so it may not climb past this one. */
       const start = easyReturn(ww, increment, ladder);
-      return { weight: start, reps: bottom, reason: `Back after ${gap} days: start at ${start}, ${under(start, ww)} under ${ww}, where you were. Adjust live.` };
+      return { weight: start, reps: bottom, reason: `Back after ${gap} days: start at ${start}, ${under(start, ww)} under ${ref(ww)}, where you were. Adjust live.` };
     }
   }
 

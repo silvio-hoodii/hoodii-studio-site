@@ -84,6 +84,9 @@ const CANON: [RegExp, string][] = [
   [/\bbiceps?\b/g, 'bicep'],
   [/\bext\b/g, 'extension'],
   [/\blat raises?\b/g, 'lateral raise'],
+  /* Before FILLER drops "side": as a phrase "side raise" was just "raise", which then read alone as the
+     lateral raise ("raise 20x10x3" on Lower 1, adversary 2026-12-06). */
+  [/\bside raises?\b/g, 'lateral raise'],
 ];
 
 function canon(text: string): string {

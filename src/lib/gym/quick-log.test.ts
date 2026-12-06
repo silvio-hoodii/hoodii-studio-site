@@ -157,6 +157,9 @@ const cases: [string, Want[], string?][] = [
   /* A modifier alone is a style, not a lift: "sumo" may be a sumo deadlift, 100 kg is no goblet. */
   ['sumo 100x5x3', [{ ok: false } as Want], 'lo2'],
   ['front 60x8x3', [{ ok: false } as Want], 'lo1'],
+  /* "raise" alone fits nine lifts; it read as the lateral raise because "side raise" lost "side" as filler. */
+  ['raise 20x10x3', [{ id: null }], 'lo1'],
+  ['side raise 8x12x3', [{ id: 'db-lateral-raise', sets: S3(8, 12) }], 'up1'],
 ];
 
 let failed = 0;
