@@ -464,6 +464,9 @@
           for (let i = 1; i < cards.length; i++) {
             partners++;
             const card = cards[i];
+            /* A swapped card shows no slot reason by design since 2026-12-06 (the reasons name the
+               slot's lift); it is not a missing one. */
+            if ($('.swapped-note', card)) { partners--; continue; }
             if (!$('.ex-why', card)) {
               missing.push(text($('.ex-name', card)) || card.getAttribute('data-slot') || '?');
             }

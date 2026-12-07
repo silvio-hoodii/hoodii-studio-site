@@ -2213,7 +2213,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                     was being produced by the branch meant to prevent it. */}
                 {/* THE PLACEMENT LINE IS GONE, 2026-09-27: no exercise carries an `open` question, so
                     "Placement question open" could not render. `whyHere` is what renders. */}
-                {ex.whyHere ? <div className="ex-why">{ex.whyHere}</div> : null}
+                {/* NOT ON A SWAP, since 2026-12-06. The premise above held for "side delts go in the
+                    rest", but the Pizarro week's reasons name the slot's own lift: 10 of 11 slots with
+                    swaps ("the seated dumbbell overhead press rides in its rest on the bench beside
+                    you"), so the standing press he taps because the bench is taken said it rode on the
+                    bench. The alt's own cue says how to do it; the slot's reason returns with the slot. */}
+                {ex.whyHere && !swap ? <div className="ex-why">{ex.whyHere}</div> : null}
                 {/* THE CUE FOLDS. He has said this twice, and the second time in his own words:
                      "Walls of text again why do I need all this, just leave the cue and thats it,
                      it can even be hidden" (gym_note #12, 2026-08-25), after the same complaint on

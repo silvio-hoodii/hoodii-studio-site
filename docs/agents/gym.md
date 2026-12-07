@@ -126,6 +126,12 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   movement exists without the machine. A fixed bar prints no plate math: `barbellIds()` leaves out any
   id the programme names "(fixed bar)" (it printed "5 + 2.5 + 1.25 per side" under the 38 kg curl).
   The swap reload pair can fail ":before no swappable exercise" on a slow first load; rerun once.
+  A swapped card shows no `whyHere`: 10 of the 11 reasons on slots with swaps name the slot's lift ("the
+  seated dumbbell overhead press rides in its rest on the bench beside you" on the standing press).
+  `check-ladder` exits 1 on 9 lifts (since the 12-03 rebuild); `rungIsEarned` in progression.ts already
+  holds each for a second session at the top, and the gate's header forbids widening a range only to
+  satisfy it. Not a defect. Open: the step between Pizarro's fixed bars (12 to 46 kg) is unknown, so
+  the rung above 38 on the curl and EZ extension is not checked against a bar that exists.
 - A card note ("Something happened here") the quick log can read shows "Reads as ..." and a "Log it
   with the quick log" button that moves the text there. The card note itself never writes a set.
 - `/gym/log` marks note-filled sets with `~`.
