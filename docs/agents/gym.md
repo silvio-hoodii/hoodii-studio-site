@@ -119,6 +119,13 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   12-03 when its cards were taken (BB OHP, sumo goblet, heavy goblet); Lower 3's hip thrust offers the
   sumo goblet. Fill sets (`fill_for`) are 0 across all nine sessions at Pizarro: his supersets come in
   through the quick log, which does not record the pairing. Left as is: nothing reads the pairing yet.
+- 2026-12-06, later: a card bound to a station with no free fallback gets one. Upper 2's pull-up offers
+  DB Pullover (his #89: "No vert pull available"; both older swaps are stations too). Lower 1's pushdown
+  offers the fixed-bar EZ overhead extension, Lower 3's seated press the standing one. These two are
+  inferred from a packed gym, not from what he did. Lower 1's leg extension has none: no knee-extension
+  movement exists without the machine. A fixed bar prints no plate math: `barbellIds()` leaves out any
+  id the programme names "(fixed bar)" (it printed "5 + 2.5 + 1.25 per side" under the 38 kg curl).
+  The swap reload pair can fail ":before no swappable exercise" on a slow first load; rerun once.
 - A card note ("Something happened here") the quick log can read shows "Reads as ..." and a "Log it
   with the quick log" button that moves the text there. The card note itself never writes a set.
 - `/gym/log` marks note-filled sets with `~`.

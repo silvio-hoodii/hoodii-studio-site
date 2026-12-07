@@ -566,7 +566,16 @@
               "progression": "weight",
               "rangeWidth": 4,
               "cue": "DRAFT, tell the note box what is wrong with it. Rope or bar at the top of the cable. Elbows pinned to your sides, push down until your arms are straight, squeeze, back up slowly only to where the elbows stay still.",
-              "alts": []
+              "alts": [
+                {
+                  "id": "ez-overhead-tricep-extension",
+                  "name": "EZ Bar Overhead Extension (fixed bar)",
+                  "zone": "cable",
+                  "station": null,
+                  "reps": "8",
+                  "cue": "For when the cable is taken. One of the fixed EZ bars, bar overhead, arms straight. Bend only at the elbows to lower it behind your head, elbows pointing up, then straighten."
+                }
+              ]
             },
             {
               "name": "BB Curl (fixed bar)",
@@ -1331,6 +1340,14 @@
                   "zone": "cable",
                   "station": "cable-pulldown",
                   "cue": "Sit tall with your thighs locked under the pad. Start with your arms fully straight so you feel the stretch down your sides. Pull your ELBOWS down toward your ribs rather than thinking about your hands, and bring the bar to your upper chest. Let it back up slowly and all the way straight."
+                },
+                {
+                  "id": "db-pullover",
+                  "name": "DB Pullover",
+                  "zone": "benchDb",
+                  "station": "bench",
+                  "reps": "12",
+                  "cue": "For when every pull-up bar and pulldown is taken. Lie across a bench, one dumbbell held in both hands over your chest, arms nearly straight. Lower it behind your head until you feel the stretch under your armpits, then pull it back over your chest with the same straight arms. Lats, the same muscles as the pull-up."
                 }
               ]
             }
@@ -1521,7 +1538,15 @@
               "cue": "DRAFT, tell the note box what is wrong with it. Bench upright. Dumbbells at your shoulders, palms forward. Press up until your arms are straight, lower to ear height. Back stays on the pad. Your 26 kg x 8 is the start.",
               "id": "db-seated-ohp",
               "log": true,
-              "alts": [],
+              "alts": [
+                {
+                  "id": "db-overhead-press",
+                  "name": "Standing DB Overhead Press",
+                  "zone": "benchDb",
+                  "station": null,
+                  "cue": "For when the bench is taken. Standing, dumbbells at your shoulders, palms forward. Squeeze your bum and tighten your stomach before you press so your lower back does not arch. Press straight up, lower to ear height."
+                }
+              ],
               "progression": "weight",
               "whyHere": "the seated dumbbell overhead press rides in its rest on the bench beside you"
             }

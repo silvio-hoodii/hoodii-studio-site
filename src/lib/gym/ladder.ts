@@ -219,5 +219,18 @@ export function variantType(alt: { id: string; reps?: string; timed?: boolean; b
  *  while the week's ids are `bb-bench-press` and `bb-overhead-press`, so the plates never showed on
  *  either. Sent to the page as data, which keeps the catalogue out of the phone's bundle. */
 export function barbellIds(): string[] {
-  return [...IMPLEMENT_BY_ID].filter(([, impl]) => impl === 'barbell').map(([id]) => id);
+  return [...IMPLEMENT_BY_ID].filter(([id, impl]) => impl === 'barbell' && !FIXED_BAR.has(id)).map(([id]) => id);
 }
+
+/* A FIXED BAR HAS NO PLATES, since 2026-12-06. At Smart Fit Pizarro the curl and the overhead
+ * extension are done with the pre-loaded bars, and the programme names them "(fixed bar)". The
+ * catalogue still says `barbell` (true of the movement), so the card printed "5 + 2.5 + 1.25 per
+ * side" under a 38 kg bar with nothing to load. The programme's name is the gym fact; the quick log
+ * reads the same words (`perSideOf` in quick-log.mts) to refuse "per side" on these lifts. */
+const FIXED_BAR: Set<string> = (() => {
+  const prog = program as { days: Record<string, { blocks: { exercises: { id: string; name: string; alts?: { id: string; name: string }[] }[] }[] }> };
+  const out = new Set<string>();
+  for (const d of Object.values(prog.days)) for (const b of d.blocks) for (const e of b.exercises)
+    for (const v of [e, ...(e.alts ?? [])]) if (/fixed bar/i.test(v.name)) out.add(v.id);
+  return out;
+})();
