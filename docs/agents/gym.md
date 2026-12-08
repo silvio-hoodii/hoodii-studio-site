@@ -81,6 +81,14 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   queued; the buttons are disabled while a finish runs; after 8 s with a set still out it refuses.
 - **"Also logged today"** (under the quick log) lists any performed card set of this tab that no card,
   fill or extra list draws, e.g. a lift no slot names after a rebuild. Probe: `aSetUnderAnUnknownLiftIsStillListed`.
+- **"Other lift" on every logged card (2026-12-08)**, after his notes #90 to #97: six lifts no chip had went
+  into notes. It searches every lift (`searchLifts` in quick-log.mts, cases in quick-log.test.ts) and a pick
+  is a normal swap: the derived `day` lists the swapped lift among the slot's alts, so "Logged as", skip,
+  the catch-all and the reload treat it as one; the reload rebuilds it from `anyLifts` (page.tsx) or the
+  row's name. Lifts already on a card or logged as an extra are not offered. Probe:
+  `otherLiftSearchSwapsTheCardAndLogs`; its selectors exclude `.alt-other` from the chip tests.
+- **Finish asks once when sets are missing** ("Finish with 2 of 18 sets?"): on 12-07 a tap 20 s after
+  "Save note" finished the session at 2/18 and he trained 45 minutes more. A full day finishes in one tap.
 - **The lift done most recently in a slot is on its card** (hydrate, `logged_at`; the slot on a tie). A
   chip tapped with nothing logged under it yet still wins over the log. Probe: `theNewestLiftInASlotIsOnItsCard`.
 - **Skip** (a link in the card's meta line, only on a card with nothing logged): the card folds to

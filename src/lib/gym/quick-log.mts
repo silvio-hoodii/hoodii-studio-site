@@ -75,6 +75,8 @@ const FILLER = new Set([
 const CANON: [RegExp, string][] = [
   [/\b(barbell|bar bell)\b/g, 'bb'],
   [/\b(dumbbells?|dumbells?|dbs)\b/g, 'db'],
+  /* "seated over head" (his note #97, 2026-12-07): two words, so neither rule below saw it. */
+  [/\bover head\b/g, 'overhead'],
   [/\b(overhead|shoulder|military) press\b/g, 'ohp'],
   [/\bromanian deadlifts?\b/g, 'rdl'],
   [/\bpush ?downs?\b/g, 'pushdown'],
@@ -211,6 +213,38 @@ export function matchLift(text: string, index: QuickEntry[], prefer: (id: string
     return { entry: only.entry, s: only.s };
   }
   return { entry: top.entry, s: top.s };
+}
+
+/** THE SEARCH BEHIND A CARD'S "Other lift" (2026-12-08). On 12-07 he did six lifts no chip offered and
+ *  wrote each one in a note: "the ui for did something else is awful how am I supposed to find
+ *  something". This is a LIST he picks from, not a guess the page writes, so unlike `matchLift` a tie
+ *  is fine: every lift that fits is shown. Each word he types must be in the name (a typo of five
+ *  letters or more counts, and the word being typed matches as a prefix: "hip thr"), except words like
+ *  "db" or "seated" that only narrow: "db hip thrust" still finds the hip thrust machine. Ranked by
+ *  words matched, then the day's card, then the shorter name. */
+export function searchLifts(text: string, index: QuickEntry[], prefer: (id: string) => number = () => 0, limit = 8):
+  QuickEntry[] {
+  const q = tokens(text);
+  if (!q.length) return [];
+  const vocab = vocabOf(index);
+  const fits = (w: string, x: string) => w === x || x.startsWith(w) || (!vocab.has(w) && near(w, x));
+  const hits: { entry: QuickEntry; n: number; extra: number }[] = [];
+  for (const e of index) {
+    /* Every word any of the lift's names uses: "bb standing overhead press" is BB Overhead Press by its
+       name plus the "standing press" phrase, and scoring one name at a time ranked the dumbbell press
+       first. "ohp" is how `canon` spells "overhead press", so it also answers to either word typed
+       alone ("seated over head"). */
+    const words = new Set<string>();
+    for (const name of [e.name, ...(e.phrases ?? []), ...(PHRASES[e.id] ?? [])]) {
+      for (const t of tokens(name)) { words.add(t); if (t === 'ohp') { words.add('overhead'); words.add('press'); } }
+    }
+    const c = [...words];
+    const matched = q.filter((w) => c.some((x) => fits(w, x)));
+    if (!matched.length || q.some((w) => !WEAK.has(w) && !matched.includes(w))) continue;
+    hits.push({ entry: e, n: matched.length, extra: tokens(e.name).length });
+  }
+  hits.sort((a, b) => b.n - a.n || prefer(b.entry.id) - prefer(a.entry.id) || a.extra - b.extra || a.entry.name.localeCompare(b.entry.name));
+  return hits.slice(0, limit).map((h) => h.entry);
 }
 
 /* NUMBERS. Every way he has written them:

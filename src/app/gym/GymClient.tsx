@@ -17,7 +17,7 @@ import {
 } from '@/lib/gym/program-shared';
 import type { Gear } from '@/lib/gym/program-shared';
 import { NOTE_KINDS, NOTE_KIND_LABELS, type NoteKind } from '@/lib/gym/note-kinds';
-import { parseQuickLog, describeSets, sameAgainText, quickPreferFor, type QuickEntry } from '@/lib/gym/quick-log.mts';
+import { parseQuickLog, describeSets, sameAgainText, quickPreferFor, searchLifts, type QuickEntry } from '@/lib/gym/quick-log.mts';
 
 /* WHICH BLOCK A FILLED REST BELONGS TO, found by the LEAD LIFT'S ID rather than by a stored index.
  *
@@ -58,6 +58,8 @@ interface Props {
   quickIndex: QuickEntry[];
   /** Per day key, what he did OFF the card the last time he trained that day. See getLastDayExtras. */
   dayExtras: Record<string, { date: string; lifts: { id: string; name: string; weight: number | null; reps: number | null; sets: number; all: { weight: number | null; reps: number | null }[] }[] }>;
+  /** Every lift a card can be swapped to through its "Other lift" search: the programme's, then the catalogue's. */
+  anyLifts: Alt[];
   /* NO `streak` PROP. It was passed in and read by the line removed on 2026-08-27 below, and a prop
      that arrives and is never read is the exact shape of the `rir` column this repo dropped the same
      day: declared in an interface, sent on every render, used by nothing. Removing it also drops a
@@ -227,7 +229,7 @@ const skipKey = (date: string) => `gym:skips:${date}`;
 /** Where a running rest timer's end time is kept, so a discarded tab comes back with it. */
 const TIMER_KEY = 'gym:timer';
 
-export default function GymClient({ program, warmups, cooldowns, extraSuggestions, nextUp, fillOptions, lastSession, sessionDate, barbellIds, gear, quickIndex, dayExtras }: Props) {
+export default function GymClient({ program, warmups, cooldowns, extraSuggestions, nextUp, fillOptions, lastSession, sessionDate, barbellIds, gear, quickIndex, dayExtras, anyLifts }: Props) {
   const U = gear.unit;
   /* `todayDay` first. `nextDay` is what to train NEXT, and once today's first set lands the cycle
    * has already advanced past today, so opening on it showed a different workout with every box
@@ -433,6 +435,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * him to categorise, it stops being the thing he asked for. A note with no kind is still a note
    * with an exercise attached to it, which is the harder half of the join. */
   const [exNoteOpen, setExNoteOpen] = useState<string | null>(null);
+  /* The card whose "Other lift" search is open, and what is typed in it. One at a time, like the note. */
+  const [otherOpen, setOtherOpen] = useState<string | null>(null);
+  const [otherQuery, setOtherQuery] = useState('');
+  /* Finish pressed with sets still to do: the page asks once (see the Finish button). */
+  const [confirmFinish, setConfirmFinish] = useState(false);
   const [exNoteKind, setExNoteKind] = useState<NoteKind | null>(null);
   const [exNoteBody, setExNoteBody] = useState('');
   const [exNoteSent, setExNoteSent] = useState<Record<string, number>>({});
@@ -620,7 +627,25 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     return allOk;
   }, [write]);
 
-  const day: Day = program.days[activeDay];
+  /* A LIFT PICKED THROUGH "Other lift" IS ONE OF THE SLOT'S ALTERNATIVES while it is on the card
+     (2026-12-08). Every rule here that knows a slot's family reads `ex.alts`: "Logged as", the skip
+     fold, the catch-all under the quick log, the reload that puts the card back on what he did. Adding
+     the picked lift to that list makes all of them true for it without a second path. */
+  const day: Day = useMemo(() => {
+    const base = program.days[activeDay];
+    if (!Object.keys(swaps).length) return base;
+    return {
+      ...base,
+      blocks: base.blocks.map((b) => ({
+        ...b,
+        exercises: b.exercises.map((e) => {
+          const s = swaps[e.id];
+          if (!s || s.id === e.id || (e.alts ?? []).some((a) => a.id === s.id)) return e;
+          return { ...e, alts: [...(e.alts ?? []), s] };
+        }),
+      })),
+    };
+  }, [program, activeDay, swaps]);
 
   /* REPLAY WHAT A DISCARDED TAB LEFT OWED, once, on mount. Every entry carries its own date. Loaded
      into the queue and sent through the same `write`, so a replayed set is chained, confirmed and
@@ -908,14 +933,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
            Back to X and sets in X a reload put the alt back; then "the slot wins if it has a set", so a
            second device showed X to someone who had moved to Y mid-exercise. Now the newest performed
            row decides (logged_at), the slot on a tie. The other lift's sets show as "Logged as". */
-        const newest = new Map<string, { id: string; at: number }>();
+        const newest = new Map<string, { id: string; at: number; name: string | null }>();
         for (const r of rows) {
           if (r.off_plan || (r.day && r.day !== activeDay) || !(r.done || (r.reps ?? 0) > 0)) continue;
           const slotId = r.swapped_from ?? r.exercise_id;
           /* No time: counts as newest, the same reading tapHolds gives it (the log is the record). */
           const at = r.logged_at ? Date.parse(r.logged_at) || Infinity : Infinity;
           const cur = newest.get(slotId);
-          if (!cur || at > cur.at || (at === cur.at && r.exercise_id === slotId)) newest.set(slotId, { id: r.exercise_id, at });
+          if (!cur || at > cur.at || (at === cur.at && r.exercise_id === slotId)) newest.set(slotId, { id: r.exercise_id, at, name: r.exercise_name });
         }
         const logAt: Record<string, number> = {};
         for (const [slotId, w] of newest) {
@@ -925,8 +950,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           /* The slot is newest. That clears this device's swap only when an alt was really done here
              earlier; a chip tapped with nothing logged under it yet is a newer choice than any row. */
           if (w.id === slotId) { if (rows.some((r) => r.swapped_from === slotId)) fromLog[slotId] = null; continue; }
-          const alt = slot.alts?.find((a) => a.id === w.id);
-          if (alt) fromLog[slotId] = alt;
+          /* A lift picked through "Other lift" is in no list the programme ships: found in the catalogue
+             the search reads, or, for a name typed as is, rebuilt from the row (the slot's kind of set). */
+          const alt = slot.alts?.find((a) => a.id === w.id)
+            ?? anyLifts.find((a) => a.id === w.id)
+            ?? { id: w.id, name: w.name ?? w.id, cue: '', zone: slot.zone, station: slot.station };
+          fromLog[slotId] = alt;
         }
         applySwaps(fromLog, logAt);
       })
@@ -2128,7 +2157,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                   {eff.sets}×{eff.reps} · {eff.rest} rest
                   {ex.log !== false && !hasSets && <> · <button className="ex-skip" onClick={() => setSkip(ex.id, true)}>skip</button></>}
                 </div>
-                {(backChip || chips.length > 0) && (
+                {(backChip || chips.length > 0 || ex.log) && (
                   <div className="ex-swap">
                     {/* UNDER THE NAME, ABOVE THE SETS, since 2026-12-03: at the foot of the card the row
                         sat 503 to 540px below the name, two or three scrolls per swap (phone audit).
@@ -2157,7 +2186,54 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                           {a.name}
                         </button>
                       ))}
+                      {/* ANY LIFT, since 2026-12-08. His notes #90 to #97 on 12-07: six lifts no chip
+                          offered, each written in a note ("the ui for did something else is awful how
+                          am I supposed to find something"). The box searches every lift the quick log
+                          knows; a pick swaps the card exactly like a chip, so its sets, ticks, rest timer
+                          and history work as on any card. */}
+                      {ex.log && (
+                        <button
+                          className={`alt-chip alt-other${otherOpen === ex.id ? ' on' : ''}`}
+                          onClick={() => { setOtherOpen(otherOpen === ex.id ? null : ex.id); setOtherQuery(''); }}
+                        >Other lift</button>
+                      )}
                     </div>
+                    {otherOpen === ex.id && (() => {
+                      const q = otherQuery.trim();
+                      const found = q
+                        ? searchLifts(q, quickIndex, quickPrefer, 12)
+                          .map((e) => anyLifts.find((a) => a.id === e.id))
+                          .filter((a): a is Alt => !!a && a.id !== eff.id && freeForCard(a.id))
+                          .slice(0, 8)
+                        : [];
+                      const typedId = q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                      const exact = found.some((a) => a.name.toLowerCase() === q.toLowerCase());
+                      const pick = (a: Alt) => { swapExercise(ex.id, a); setOtherOpen(null); setOtherQuery(''); };
+                      return (
+                        <div className="other-pick">
+                          <input
+                            className="other-search"
+                            type="search"
+                            autoFocus
+                            value={otherQuery}
+                            onChange={(e) => setOtherQuery(e.target.value)}
+                            placeholder="Type what you did: sumo, lat pull..."
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                          />
+                          {found.map((a) => (
+                            <button className="other-opt" key={a.id} onClick={() => pick(a)}>{a.name}</button>
+                          ))}
+                          {q.length >= 3 && !exact && typedId && freeForCard(typedId) && (
+                            <button
+                              className="other-opt other-typed"
+                              onClick={() => pick({ id: typedId, name: q[0]!.toUpperCase() + q.slice(1), cue: '', zone: ex.zone, station: ex.station, timed: false, bodyweight: false, progression: 'weight' })}
+                            >Use &ldquo;{q}&rdquo; as written</button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
                 {loggedAs.map((f) => (
@@ -2233,11 +2309,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                      page and carries a top border and 12 px of padding, which multiplied by ten
                      exercises would have made the page taller rather than shorter. Same reasoning
                      as `.tab` versus `.surf-tab`, one level down. */}
-                <details className="cuefold">
-                  <summary>How to do it</summary>
-                  <div className="ex-cue">{eff.cue}</div>
-                  <ExerciseDiagram id={eff.id} />
-                </details>
+                {/* No fold over nothing: a lift picked through "Other lift" from the catalogue has no cue. */}
+                {eff.cue ? (
+                  <details className="cuefold">
+                    <summary>How to do it</summary>
+                    <div className="ex-cue">{eff.cue}</div>
+                    <ExerciseDiagram id={eff.id} />
+                  </details>
+                ) : null}
                 {/* `swap-revert`, not `swap-toggle`. Both controls sat on a swapped card wearing the same class,
                      and the revert link renders first, so "the swap control" resolved to the wrong one: an
                      interaction test aiming at the alternatives list reverted the swap instead. Two different
@@ -2692,9 +2771,26 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           </p>
         ) : (
           <>
-            <button className="primary" style={{ width: '100%' }} disabled={finishing} onClick={() => void flushAndFinish('finished')}>
-              Finish workout ({totals.done}/{totals.total})
-            </button>
+            {/* ASKS ONCE WHEN SETS ARE MISSING, since 2026-12-08. On 12-07 the session was finished at
+                2/18 sets 20 seconds after he saved a note in the box above, and he trained 45 minutes
+                more. A full day still finishes in one tap. */}
+            {confirmFinish && totals.done < totals.total ? (
+              <div className="finish-confirm">
+                <p className="lede">Finish with {totals.done} of {totals.total} sets?</p>
+                <button className="primary" style={{ width: '100%' }} disabled={finishing}
+                        onClick={() => { setConfirmFinish(false); void flushAndFinish('finished'); }}>
+                  Yes, finish
+                </button>
+                <button className="ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => setConfirmFinish(false)}>
+                  Keep going
+                </button>
+              </div>
+            ) : (
+              <button className="primary" style={{ width: '100%' }} disabled={finishing}
+                      onClick={() => (totals.done < totals.total ? setConfirmFinish(true) : void flushAndFinish('finished'))}>
+                Finish workout ({totals.done}/{totals.total})
+              </button>
+            )}
             {/* THE SECOND ENDING, added 2026-08-16. Until now Finish was the only way out, so a day
               * he barely started and a day he completed left exactly the same trace, and the
               * rotation in cycle.ts moved on from both. His note after doing two sets of a

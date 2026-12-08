@@ -5,7 +5,7 @@ import { getNotes, countNotes, getLoggedHistory, getLastSessionSummary, getCarri
 import { buildQuickIndex, type QuickEntry } from '@/lib/gym/quick-log.mts';
 import { splitName } from '@/lib/gym/program-shared';
 import { barbellIds, variantType, gear, historyTravels, GYM_SINCE } from '@/lib/gym/ladder';
-import type { DayKey, Program } from '@/lib/gym/types';
+import type { Alt, DayKey, Program } from '@/lib/gym/types';
 import { getGymLog, countGymLog } from '@/lib/gym/log';
 import SessionLog from '@/components/training/SessionLog';
 import { today } from '@/lib/day';
@@ -103,6 +103,32 @@ export default async function GymHome() {
      names, and every slot or alternative the programme names. Built here so the catalogue reaches
      the phone as a list of names and nothing more. */
   const quickIndex: QuickEntry[] = buildQuickIndex(movements, program.days, gear().bar);
+  /* ANY LIFT CAN GO ON A CARD, since 2026-12-08: the card's "Other lift" search lists these. On 12-07
+     six of his lifts were on no chip and went into notes. The programme's own alternative first (it
+     carries a cue), then the catalogue, each with its own kind of set (`variantType`) so a timed slot
+     swapped to a press does not keep a seconds box. No cue for a catalogue-only lift: the catalogue's
+     `note` is the reason it exists, not how to do it. */
+  const anyLifts: Alt[] = [];
+  {
+    const seen = new Set<string>();
+    for (const d of Object.values(programForPage.days)) for (const b of d.blocks) for (const e of b.exercises) {
+      if (e.log === false) continue;
+      for (const a of [e, ...(e.alts ?? [])]) {
+        if (seen.has(a.id)) continue;
+        seen.add(a.id);
+        anyLifts.push({ id: a.id, name: a.name, cue: a.cue, zone: a.zone, station: a.station,
+          timed: !!a.timed, bodyweight: !!a.bodyweight,
+          progression: a.progression ?? (a.timed ? 'time' : a.bodyweight ? 'reps' : 'weight') });
+      }
+    }
+    for (const mv of Object.values(movements?.movements ?? {})) for (const v of mv.variants) {
+      if (seen.has(v.id)) continue;
+      seen.add(v.id);
+      const t = variantType({ id: v.id }) ?? { timed: false, bodyweight: false };
+      anyLifts.push({ id: v.id, name: v.name, cue: '', zone: v.zone as Alt['zone'], station: v.station ?? null,
+        ...t, progression: t.timed ? 'time' : t.bodyweight ? 'reps' : 'weight' });
+    }
+  }
   /* COUNTED IN THE DATABASE, NOT IN THE ARRAY. `getNotes` caps at 20 and `notes.filter(...)` could
      only ever see what survived the cap, so an unhandled note older than the twentieth would vanish
      from the count with nothing on screen admitting it. Finding 37. */
@@ -130,7 +156,7 @@ export default async function GymHome() {
         program={programForPage} warmups={warmups} cooldowns={cooldowns} extraSuggestions={extraSuggestions}
         nextUp={nextUpForPage} fillOptions={fillOptions} lastSession={lastSession}
         sessionDate={sessionDate} barbellIds={barbellIds()} gear={gear()}
-        quickIndex={quickIndex} dayExtras={dayExtras}
+        quickIndex={quickIndex} dayExtras={dayExtras} anyLifts={anyLifts}
       />
 
       {/* THE LAST FIVE SESSIONS. Below the workout and above the note box, which is the order he

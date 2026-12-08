@@ -10,7 +10,7 @@
  * parser replay found "curl" and "press" passing here while logging a lift on the phone. Each case
  * names the day the page would be on (default Lower 2). */
 import fs from 'node:fs';
-import { parseQuickLog, describeSets, sameAgainText, buildQuickIndex, quickPreferFor } from './quick-log.mts';
+import { parseQuickLog, describeSets, sameAgainText, buildQuickIndex, quickPreferFor, searchLifts } from './quick-log.mts';
 
 const root = new URL('../../../content/gym/', import.meta.url);
 const movements = JSON.parse(fs.readFileSync(new URL('movements.json', root), 'utf8'));
@@ -212,5 +212,34 @@ for (const [lifts, want, day] of again) {
   } else console.log(`ok    same again -> ${JSON.stringify(text)}`);
 }
 
-console.log(`${cases.length + again.length} cases, ${failed} failed`);
+/* THE CARD'S "OTHER LIFT" SEARCH. What he typed into notes on 12-07 (#90 to #97) because no chip had
+   it, and the lift each one has to put in the list. [typed so far, an id that must be listed, day]. */
+const search: [string, string, string][] = [
+  ['sumo db sqiat', 'sumo-goblet-squat', 'lo3'],
+  ['sumo', 'sumo-goblet-squat', 'lo3'],
+  ['lat pull', 'lat-pulldown', 'lo3'],
+  ['lat pulldown', 'lat-pulldown', 'lo3'],
+  ['bb standing overhead press', 'bb-overhead-press', 'lo3'],
+  ['standing press', 'bb-overhead-press', 'lo3'],
+  ['seated over head', 'db-seated-ohp', 'lo3'],
+  ['db curl', 'bicep-curl', 'lo3'],
+  ['incline chest press', 'machine-chest-press', 'lo3'],
+  ['db hip thrust', 'machine-hip-thrust', 'lo3'],
+  ['hip thr', 'smith-hip-thrust', 'lo3'],
+];
+for (const [text, want, day] of search) {
+  const got = searchLifts(text, index, preferOn(day)).map((e) => e.id);
+  if (!got.includes(want)) {
+    failed++;
+    console.log(`FAIL  search [${day}] ${JSON.stringify(text)} -> ${JSON.stringify(got)}, wanted ${want} listed`);
+  } else console.log(`ok    search [${day}] ${JSON.stringify(text)} -> ${got.slice(0, 4).join(', ')}${got.length > 4 ? ', ...' : ''}`);
+}
+/* Words that only narrow never list the whole catalogue alone, and a blank box lists nothing. */
+for (const text of ['', 'did', '93kgx6x3']) {
+  const got = searchLifts(text, index, preferOn('lo3'));
+  if (got.length) { failed++; console.log(`FAIL  search ${JSON.stringify(text)} listed ${got.length}`); }
+  else console.log(`ok    search ${JSON.stringify(text)} -> nothing`);
+}
+
+console.log(`${cases.length + again.length + search.length + 3} cases, ${failed} failed`);
 process.exit(failed ? 1 : 0);
