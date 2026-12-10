@@ -403,7 +403,7 @@
               "alts": [
                 {
                   "id": "hack-squat",
-                  "name": "Hack Squat",
+                  "name": "Hack Squat (plate-loaded, kg a side)",
                   "zone": "machines",
                   "station": "hack-squat",
                   "cue": "Back flat on the pad, feet shoulder width in the middle of the platform. Go as deep as your back stays on the pad, then press. Use this if the one rack is taken."
@@ -464,7 +464,7 @@
               "alts": [
                 {
                   "id": "hack-squat",
-                  "name": "Hack Squat",
+                  "name": "Hack Squat (plate-loaded, kg a side)",
                   "zone": "machines",
                   "station": "hack-squat",
                   "cue": "Back flat on the pad, feet shoulder width. As deep as your back stays on the pad, then press."
@@ -593,6 +593,13 @@
                   "zone": "cable",
                   "station": null,
                   "cue": "Dumbbells, palms up, elbows still."
+                },
+                {
+                  "id": "incline-db-curl",
+                  "name": "Incline DB Curl",
+                  "zone": "benchDb",
+                  "station": "bench",
+                  "cue": "Sitting back on an incline bench, arms hanging straight down, palms up. Curl without moving your elbows forward."
                 }
               ],
               "id": "bb-curl",

@@ -184,7 +184,7 @@
         },
         {
           "id": "hack-squat",
-          "name": "Hack Squat",
+          "name": "Hack Squat (plate-loaded, kg a side)",
           "implement": "machine",
           "zone": "machines",
           "station": "hack-squat",
