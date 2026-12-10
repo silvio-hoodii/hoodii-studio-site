@@ -194,6 +194,23 @@
         headers: { 'content-type': 'application/json' },
       });
     };
+    /* A DAY DONE THIS ROUND OPENS FOLDED (2026-12-10). The tests below switch to other tabs and expect
+       cards, so the probe presses "Open the cards" whenever it appears: one place, and the button is
+       exercised on every tab switch. */
+    /* It opens ONLY a fold under a ticked day tab, and records any fold anywhere else (Free, Stations,
+       an unticked tab) as a violation that `doneDayFoldsOnlyItself` fails on, so the auto-open cannot
+       hide a wrong fold (adversary, 2026-12-10). `state.holdFold` pauses it for that test. */
+    state.foldViolations = [];
+    new MutationObserver(() => {
+      const b = document.querySelector('.done-open');
+      if (!b || state.holdFold) return;
+      const on = document.querySelector('.tab.on');
+      if (!on || !on.classList.contains('done')) {
+        state.foldViolations.push({ onTab: on ? on.textContent : null });
+        return;
+      }
+      b.click();
+    }).observe(document.body, { childList: true, subtree: true });
     state.patched = true;
     return 'installed';
   }
@@ -343,6 +360,32 @@
         pass: bad.length === 0 && (warm ? warm.open : true) && !!cool?.open,
         detail: { seen, invisible: bad },
       };
+    },
+
+    /* A DAY DONE THIS ROUND FOLDS, AND NOTHING ELSE DOES (2026-12-10). A ticked tab shows "Done" and no
+       cards until "Open the cards"; Free and an unticked tab never show the fold. Needs a done day in the round (true whenever he trained in the last 14 days). */
+    async doneDayFoldsOnlyItself() {
+      const done = $$('.tab.done');
+      if (!done.length) return { pass: true, detail: 'no done day in this round; nothing to fold' };
+      state.holdFold = true;
+      try {
+        done[0].click(); await settled(); await sleep(200);
+        const foldShown = !!$('.done-day'), cardsHidden = $$('.ex').length === 0;
+        const free = $$('.tab').find((t) => /^free$/i.test(text(t)));
+        free?.click(); await sleep(300);
+        /* The Free tab has its own picker, not the quick log, so only the fold is checked here. */
+        const freeClean = !$('.done-day') && !!$('.free');
+        const plain = $$('.tab').find((t) => !t.classList.contains('done') && !/^(free|stations)$/i.test(text(t)));
+        plain?.click(); await settled(); await sleep(200);
+        const plainClean = !$('.done-day') && $$('.ex').length > 0;
+        done[0].click(); await settled(); await sleep(200);
+        $('.done-open')?.click(); await sleep(300);
+        const opens = !$('.done-day') && $$('.ex').length > 0;
+        return {
+          pass: foldShown && cardsHidden && freeClean && plainClean && opens && state.foldViolations.length === 0,
+          detail: { doneTab: text(done[0]), foldShown, cardsHidden, freeClean, plainClean, opens, violations: state.foldViolations },
+        };
+      } finally { state.holdFold = false; }
     },
 
     async dayTabsSwitch() {

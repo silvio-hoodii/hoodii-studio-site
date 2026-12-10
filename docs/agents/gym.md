@@ -87,6 +87,14 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   the catch-all and the reload treat it as one; the reload rebuilds it from `anyLifts` (page.tsx) or the
   row's name. Lifts already on a card or logged as an extra are not offered. Probe:
   `otherLiftSearchSwapsTheCardAndLogs`; its selectors exclude `.alt-other` from the chip tests.
+- **A day done this round opens folded (2026-12-10)**, his words: "I could see all the other sessions,
+  sets and logs ... it makes me feel like they have not been completed." `doneThisRound` (round.mts,
+  round.test.ts) keeps the newest session of each day since the last `nextDay`, within 14 days, not
+  today: its tab gets a CSS tick (`.tab.done::after`, so tab text stays the name) and its cards, quick
+  log, extra box and Finish fold under "Done Dec 4 · 18/21 sets. Next: Lower 1." with "Open the cards".
+  Never today's session, never once a set is logged on that tab, never on Free/Stations. The probe's
+  observer opens a fold only under a ticked tab and logs any other as a violation
+  (`doneDayFoldsOnlyItself`).
 - **Finish asks once when sets are missing** ("Finish with 2 of 18 sets?"): on 12-07 a tap 20 s after
   "Save note" finished the session at 2/18 and he trained 45 minutes more. A full day finishes in one tap.
 - **The lift done most recently in a slot is on its card** (hydrate, `logged_at`; the slot on a tie). A

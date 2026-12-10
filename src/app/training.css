@@ -70,6 +70,10 @@
 }
 .training .tab.on,
 .training .surf-tab.on { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+/* A day done this round (src/lib/gym/round.mts), 2026-12-10. A tick in CSS, not in the text: the probe
+   finds tabs by their name. */
+.training .tab.done::after { content: "\2713"; margin-left: 6px; }
+.training .done-day { margin-top: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 
 /* ---- progress ---- */
 .training .progress-row {

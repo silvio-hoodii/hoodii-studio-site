@@ -3,7 +3,8 @@ import { computeFillOptions } from '@/lib/gym/fill';
 import { computeNextUp } from '@/lib/gym/cycle';
 import { getNotes, countNotes, getLoggedHistory, getLastSessionSummary, getCarriedSession, getLastDayExtras } from '@/lib/gym/db';
 import { buildQuickIndex, type QuickEntry } from '@/lib/gym/quick-log.mts';
-import { splitName } from '@/lib/gym/program-shared';
+import { splitName, ROTATION } from '@/lib/gym/program-shared';
+import { doneThisRound } from '@/lib/gym/round.mts';
 import { barbellIds, variantType, gear, historyTravels, GYM_SINCE } from '@/lib/gym/ladder';
 import type { Alt, DayKey, Program } from '@/lib/gym/types';
 import { getGymLog, countGymLog } from '@/lib/gym/log';
@@ -41,7 +42,9 @@ export default async function GymHome() {
     loadMovements().catch(() => null),
     computeNextUp(now),
     getNotes({ limit: 20 }),
-    getGymLog(5),
+    /* Twelve, not five: the table shows five, `doneThisRound` reads back far enough for a whole round
+       with free days and repeats in it. Same query, a bigger limit. */
+    getGymLog(12),
     countGymLog(),
     countNotes(),
     getLoggedHistory((id) => !historyTravels(id), GYM_SINCE),
@@ -58,6 +61,8 @@ export default async function GymHome() {
   const carriedDay = carried?.day && carried.day in program.days ? (carried.day as DayKey) : null;
   const sessionDate = carried && carriedDay ? carried.date : now;
   const nextUpForPage = carried && carriedDay ? { ...nextUp, todayDay: carriedDay } : nextUp;
+  /* DAYS ALREADY DONE THIS ROUND (2026-12-10): their tabs carry a tick and fold their cards. See round.mts. */
+  const doneDays = doneThisRound(logRows, ROTATION, nextUpForPage.nextDay, sessionDate);
 
   /* EVERY ALTERNATIVE GETS ITS OWN KIND OF SET, from the catalogue and its own prescription, before
      the programme reaches the phone. An alt carried no `timed` or `bodyweight`, so the swap inherited
@@ -156,7 +161,7 @@ export default async function GymHome() {
         program={programForPage} warmups={warmups} cooldowns={cooldowns} extraSuggestions={extraSuggestions}
         nextUp={nextUpForPage} fillOptions={fillOptions} lastSession={lastSession}
         sessionDate={sessionDate} barbellIds={barbellIds()} gear={gear()}
-        quickIndex={quickIndex} dayExtras={dayExtras} anyLifts={anyLifts}
+        quickIndex={quickIndex} dayExtras={dayExtras} anyLifts={anyLifts} doneDays={doneDays}
       />
 
       {/* THE LAST FIVE SESSIONS. Below the workout and above the note box, which is the order he
@@ -173,7 +178,7 @@ export default async function GymHome() {
         * displayed those two facts together, so for three months the only available reading was that
         * he had done one set. He had not. */}
       <SessionLog
-        rows={logRows}
+        rows={logRows.slice(0, 5)}
         total={logTotal}
         variant="log-gym"
         moreHref="/gym/log"

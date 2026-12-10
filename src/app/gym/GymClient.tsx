@@ -11,6 +11,7 @@ import type {
 } from '@/lib/gym/types';
 import type { Suggestion, LastSession } from '@/lib/gym/progression';
 import type { NextUp } from '@/lib/gym/cycle';
+import type { DoneDay } from '@/lib/gym/round.mts';
 import {
   DAY_ORDER, FREE_DAY, exType, findExercise, repSuffix,
   parseTargetReps, restSeconds, effectiveExercise, plateMath, warmupRamp, splitName,
@@ -60,6 +61,9 @@ interface Props {
   dayExtras: Record<string, { date: string; lifts: { id: string; name: string; weight: number | null; reps: number | null; sets: number; all: { weight: number | null; reps: number | null }[] }[] }>;
   /** Every lift a card can be swapped to through its "Other lift" search: the programme's, then the catalogue's. */
   anyLifts: Alt[];
+  /** Days already trained this round (src/lib/gym/round.mts), keyed by day: a tick on the tab and the
+   *  cards folded under one "Done" line, so a day he did does not open looking owed. */
+  doneDays: Record<string, DoneDay>;
   /* NO `streak` PROP. It was passed in and read by the line removed on 2026-08-27 below, and a prop
      that arrives and is never read is the exact shape of the `rir` column this repo dropped the same
      day: declared in an interface, sent on every render, used by nothing. Removing it also drops a
@@ -229,7 +233,7 @@ const skipKey = (date: string) => `gym:skips:${date}`;
 /** Where a running rest timer's end time is kept, so a discarded tab comes back with it. */
 const TIMER_KEY = 'gym:timer';
 
-export default function GymClient({ program, warmups, cooldowns, extraSuggestions, nextUp, fillOptions, lastSession, sessionDate, barbellIds, gear, quickIndex, dayExtras, anyLifts }: Props) {
+export default function GymClient({ program, warmups, cooldowns, extraSuggestions, nextUp, fillOptions, lastSession, sessionDate, barbellIds, gear, quickIndex, dayExtras, anyLifts, doneDays }: Props) {
   const U = gear.unit;
   /* `todayDay` first. `nextDay` is what to train NEXT, and once today's first set lands the cycle
    * has already advanced past today, so opening on it showed a different workout with every box
@@ -274,6 +278,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     try { wanted = localStorage.getItem('gym:stations:open') === date; } catch { /* a private window */ }
     if (wanted) queueMicrotask(() => setStationsOpen(true));
   }, [date]);
+  /* Done days he opened anyway this page load ("Open the cards"). */
+  const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const selectDay = (k: DayKey) => {
     setFree(false);
     openStations(false);
@@ -1602,6 +1608,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocks, sets, swaps, skipped, activeDay]);
 
+  /* A DAY DONE THIS ROUND OPENS FOLDED (2026-12-10). His words: "I could see all the other sessions,
+     sets and logs ... it makes me feel like they have not been completed." Not today's session, not
+     once anything is logged on this tab today, not after "Open the cards". */
+  const doneHere = doneDays[activeDay];
+  const folded = !free && !stations && !!doneHere && activeDay !== nextUp.todayDay && !unfolded.has(activeDay)
+    && totals.done === 0 && totals.primerDone === 0 && extraLog.length === 0;
+
   /* "Session saved." is a claim about the database, so it is only allowed once the database has
    * agreed. Sets owed from earlier in the session go first: finishing a session whose sets never
    * landed would record an empty workout and call it done.
@@ -1739,7 +1752,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           it before typing, because the inputs are disabled until it is 'ready' or 'failed'. */}
       <div className="tabs" data-session={sessionRead}>
         {DAY_ORDER.map((k) => (
-          <button key={k} className={`tab${k === activeDay && !free && !stations ? ' on' : ''}`} onClick={() => selectDay(k)}>
+          <button key={k} className={`tab${k === activeDay && !free && !stations ? ' on' : ''}${doneDays[k] && k !== nextUp.todayDay ? ' done' : ''}`} onClick={() => selectDay(k)}>
             {splitName(program.days[k])}
           </button>
         ))}
@@ -1867,7 +1880,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         * in the quick log to log again or edit. Hidden on the day it happened (it is already logged). */}
       {(() => {
         const ex = dayExtras[activeDay];
-        if (!ex || ex.date === date || !ex.lifts.length) return null;
+        if (folded || !ex || ex.date === date || !ex.lifts.length) return null;
         const text = sameAgainText(ex.lifts.map((l) => ({ id: l.id, name: l.name, sets: l.all })), quickIndex, quickPrefer);
         return (
           <div className="lasttime">
@@ -1884,6 +1897,25 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         );
       })()}
 
+      {folded && doneHere && (
+        <div className="done-day">
+          <p className="lede">
+            Done {shortDate(doneHere.date)}
+            {doneHere.status === 'cutshort' ? ', cut short' : ''}
+            {' · '}
+            <span className="tnum">
+              {doneHere.setsPrescribed != null ? `${doneHere.setsLogged}/${doneHere.setsPrescribed}` : doneHere.setsLogged} sets
+              {doneHere.extrasLogged > 0 ? ` +${doneHere.extrasLogged}` : ''}
+            </span>
+            {program.days[nextUp.nextDay] && nextUp.nextDay !== activeDay ? `. Next: ${splitName(program.days[nextUp.nextDay])}.` : '.'}
+          </p>
+          <button type="button" className="btn done-open" onClick={() => setUnfolded((p) => new Set(p).add(activeDay))}>
+            Open the cards
+          </button>
+        </div>
+      )}
+
+      {!folded && (<>
       {/* THE QUICK LOG. Type it like a note; see logQuick for where each line goes. */}
       <div className="extra-box">
         <div className="section-label">Quick log</div>
@@ -2675,6 +2707,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         </details>
       )}
       </>)}
+      </>)}
 
       {/* One list for both boxes, the free tab's picker and the off-plan box below. */}
       <datalist id="gym-extra-names">
@@ -2699,7 +2732,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         * The text is NOT cleared unless the write actually landed. Sets are different: the input
         * itself holds the value and a queued set can be re-read off the screen. A note that failed
         * to send and got wiped out of the box is gone from the world. */}
-      {!free && !stations && <div className="extra-box">
+      {!free && !stations && !folded && <div className="extra-box">
         <div className="section-label">Did something else? Log it</div>
         <input
           className="extra-name"
@@ -2763,7 +2796,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         </div>
       </div>
 
-      {!free && !stations && <div style={{ marginTop: 30, marginBottom: 30 }}>
+      {/* No Finish under a folded done day: "Finish workout (0/21)" under "Done Dec 4" was the owed look again. */}
+      {!free && !stations && !folded && <div style={{ marginTop: 30, marginBottom: 30 }}>
         {finishedDays.includes(activeDay) ? (
           <p className="lede">
             Session saved. {totals.done}/{totals.total} sets logged.

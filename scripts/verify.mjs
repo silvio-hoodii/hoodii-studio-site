@@ -99,6 +99,8 @@ const GATES = [
   /* THE QUICK LOG, 2026-12-03: his own notes #63 to #87 read into sets. A failure means the page
    * would show him a wrong line or send a set he did to the note box. */
   ['quick-log-tests', process.execPath, ['--experimental-strip-types', 'src/lib/gym/quick-log.test.ts']],
+  /* DAYS DONE THIS ROUND, 2026-12-10: a day he trained must not open looking owed. */
+  ['round-tests', process.execPath, ['--experimental-strip-types', 'src/lib/gym/round.test.ts']],
   /* THE DATE HELPERS BEHIND THE /health HEADLINE. Added 2026-08-28.
    *
    * `spanInMonths` does calendar arithmetic, and its month-end clamp CANNOT FIRE on today's data:
