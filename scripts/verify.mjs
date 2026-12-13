@@ -160,6 +160,7 @@ const GATES = [
    * the units bug fails 2. */
   ['coverage-tests', process.execPath, ['--experimental-strip-types', 'src/lib/gym/coverage.test.ts']],
   ['prep-analyse-tests', process.execPath, ['--experimental-strip-types', 'src/lib/prep/analyse.test.ts']],
+  ['prep-speech-tests', process.execPath, ['--experimental-strip-types', 'src/lib/prep/speech.test.ts']],
   /* THE STRENGTH GATE. Added 2026-08-31, after three adversarial reviews found that nothing in this
    * repo graded the one thing the programme is for.
    *

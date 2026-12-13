@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import SaveBlocked from '@/components/SaveBlocked';
+import { heard } from '@/lib/prep/speech';
 import { analyse, clock, type Analysis } from '@/lib/prep/analyse';
 import type { Attempt, PrepSet, Question } from '@/lib/prep/types';
 
@@ -373,20 +374,9 @@ function Answer({
     r.interimResults = true;
     // Every handler checks it is still the current recogniser: a paused one must not restart
     // beside a new one, and must not add text after Done.
-    /* Rebuilt from the whole result list on every event, never appended: Android Chrome is reported
-     * to resend earlier results, and some builds send each final as the whole transcript so far
-     * ("hello", then "hello world"). Appending doubled those words. A final whose words start with
-     * the words of the one before replaces it; a final identical to the one before is dropped.
-     * Words, not letters: "no" after "I said no" is a new final, not a repeat. On Android, finals
-     * with confidence 0 are skipped (react-speech-recognition does the same for the same bug).
-     * `base` is the text from before this recognition session. */
+    // How the text is rebuilt from the results, and why: src/lib/prep/speech.ts (tested in the build).
+    // `base` is the text from before this recognition session.
     const android = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
-    const words = (s: string) => s.toLowerCase().split(/\s+/).filter(Boolean);
-    const startsWithWords = (a: string, b: string) => {
-      const wa = words(a);
-      const wb = words(b);
-      return wb.length > 0 && wb.length <= wa.length && wb.every((w, i) => wa[i] === w);
-    };
     let base = textRef.current;
     r.onstart = () => {
       base = textRef.current;
@@ -395,37 +385,15 @@ function Answer({
     r.onresult = (e) => {
       if (recRef.current !== r || finishedRef.current) return;
       lastHeardRef.current = Date.now();
-      const finals: string[] = [];
-      let mid = '';
-      // Zero-confidence finals are skipped only when the same event also has a confident one: a
-      // phone that reports 0 on every final would otherwise lose the whole answer without a sign.
-      let anyConfident = false;
-      for (let i = 0; i < e.results.length; i++) {
-        const res = e.results[i];
-        if (res?.isFinal && (res[0].confidence ?? 1) > 0) anyConfident = true;
-      }
+      const h = heard(e.results, android);
       diagRef.current.events += 1;
-      for (let i = 0; i < e.results.length; i++) {
-        const res = e.results[i];
-        if (!res) continue;
-        const said = res[0].transcript.trim();
-        if (!said) continue;
-        if (!res.isFinal) {
-          mid += (mid ? ' ' : '') + said;
-          continue;
-        }
-        if (android && anyConfident && res[0].confidence === 0) {
-          diagRef.current.skipped += 1;
-          continue;
-        }
-        const prev = finals[finals.length - 1];
-        if (prev !== undefined && startsWithWords(said, prev)) finals[finals.length - 1] = said;
-        else if (prev === undefined || words(prev).join(' ') !== words(said).join(' ')) finals.push(said);
-      }
-      diagRef.current.finals = Math.max(diagRef.current.finals, finals.length);
       diagRef.current.android = android;
-      if (finals.length) setText((base ? base.replace(/\s*$/, ' ') : '') + finals.join(' '));
-      setInterim(mid);
+      // Per event, not summed: each event re-reads the whole list, so a sum counted one skip again
+      // on every later event.
+      diagRef.current.skipped = Math.max(diagRef.current.skipped, h.skipped);
+      diagRef.current.finals = Math.max(diagRef.current.finals, h.finals.length);
+      if (h.finals.length) setText((base ? base.replace(/\s*$/, ' ') : '') + h.finals.join(' '));
+      setInterim(h.mid);
     };
     r.onerror = (e) => {
       if (recRef.current !== r) return;
@@ -498,6 +466,9 @@ function Answer({
 
   const finish = async () => {
     await stopSpeech();
+    // He left the question (Skip or Next) while the recogniser was closing: do not write back the
+    // answer he chose to drop.
+    if (finishedRef.current) return;
     finishedRef.current = true;
     const full = textRef.current.trim();
     setText(full);
@@ -600,7 +571,7 @@ function Answer({
             <button type="button" className="prep-big" disabled={closing || !(text + interim).trim()} onClick={() => void finish()}>
               Done
             </button>
-            <button type="button" className="prep-link" onClick={leave}>
+            <button type="button" className="prep-link" disabled={closing} onClick={leave}>
               Skip
             </button>
           </div>

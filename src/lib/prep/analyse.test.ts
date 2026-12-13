@@ -57,6 +57,30 @@ assert.deepEqual(a.traps, ['old figure']);
 a = analyse('the old figure; to be exact the new figure', 5, [], ['old figure unless new figure']);
 assert.deepEqual(a.traps, []);
 
+// Pass 3: a taught line excuses only its own use of the word, not a later slip in the same answer.
+const fee = 'fee unless the fee schedule | fee timing';
+a = analyse('The fee schedule was explained.', 5, [], [fee]);
+assert.deepEqual(a.traps, []);
+a = analyse('The fee schedule was explained. I will still need a fee waiver.', 5, [], [fee]);
+assert.deepEqual(a.traps, ['fee']);
+a = analyse('It depends on the fee timing they described.', 5, [], [fee]);
+assert.deepEqual(a.traps, []);
+// Spoken forms, and no join through a function word.
+const chat = 'gardenchat|garden chat';
+a = analyse('here at Garden at the moment', 30, [chat], []);
+assert.deepEqual(a.missed, ['gardenchat']);
+a = analyse('I would use Garden chat for it', 30, [chat], []);
+assert.deepEqual(a.hit, ['gardenchat']);
+a = analyse('a co-pilot helped', 30, ['copilot'], []);
+assert.deepEqual(a.hit, ['copilot']);
+// Verb endings and US spellings.
+a = analyse('we standardized it, then kept standardising', 30, ['standardise'], []);
+assert.deepEqual(a.hit, ['standardise']);
+a = analyse('monthly installments', 30, ['instalments'], []);
+assert.deepEqual(a.hit, ['instalments']);
+a = analyse('we used R.A.G. there', 5, [], ['rag$']);
+assert.deepEqual(a.traps, ['rag']);
+
 // Traps catch other endings of the last word, but never the middle of a word.
 a = analyse('both prices were fixed prices', 5, [], ['fixed price', 'price']);
 assert.deepEqual(a.traps, ['fixed price']);
