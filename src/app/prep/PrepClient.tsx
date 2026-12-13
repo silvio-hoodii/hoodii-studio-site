@@ -36,6 +36,24 @@ function speechCtor(): (new () => SR) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/* Drafts on this device until the server has them. Storage can be full or blocked (private mode);
+ * then the box still works, it just does not survive a reload. */
+function readDraft(key: string): string {
+  try {
+    return window.localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+function writeDraft(key: string, value: string) {
+  try {
+    if (value.trim()) window.localStorage.setItem(key, value);
+    else window.localStorage.removeItem(key);
+  } catch {
+    /* storage unavailable: the on-screen text is still there */
+  }
+}
+
 const pct = (hit: number, all: number) => (all === 0 ? null : Math.round((hit * 100) / all));
 
 function coverage(a: Attempt): number | null {
@@ -113,10 +131,20 @@ export default function PrepClient({
           ))}
         </nav>
       </header>
-      {tab === 'drill' ? <Drill set={set} tries={tries} onSaved={(a) => setTries((t) => [a, ...t])} /> : null}
-      {tab === 'mine' ? <MineTab set={set} mine={mineState} onSaved={(k, body) => setMineState((m) => ({ ...m, [k]: { body, updatedAt: new Date().toISOString() } }))} /> : null}
-      {tab === 'sheet' ? <Sheet set={set} /> : null}
-      {tab === 'log' ? <Log set={set} tries={tries} /> : null}
+      {/* All four stay mounted and the inactive ones are hidden: unmounting a tab threw away an
+          answer in progress, its timer and the speech session (adversary pass, 2026-12-13). */}
+      <div hidden={tab !== 'drill'}>
+        <Drill set={set} tries={tries} onSaved={(a) => setTries((t) => [a, ...t])} />
+      </div>
+      <div hidden={tab !== 'mine'}>
+        <MineTab set={set} mine={mineState} onSaved={(k, body) => setMineState((m) => ({ ...m, [k]: { body, updatedAt: new Date().toISOString() } }))} />
+      </div>
+      <div hidden={tab !== 'sheet'}>
+        <Sheet set={set} />
+      </div>
+      <div hidden={tab !== 'log'}>
+        <Log set={set} tries={tries} />
+      </div>
     </main>
   );
 }
@@ -167,12 +195,10 @@ function Drill({ set, tries, onSaved }: { set: PrepSet; tries: Attempt[]; onSave
     const queue = order(qs, tries, filter);
     setFollow(null);
     setRound((r) => r + 1);
-    if (filter === 'all') {
-      const i = queue.findIndex((q) => q.id === base.id);
-      setCurrentId(queue[(i + 1) % queue.length]?.id ?? null);
-    } else {
-      setCurrentId(queue.find((q) => q.id !== base.id)?.id ?? base.id);
-    }
+    // The one after the current one in today's order. Picking "the first that is not this one"
+    // bounced between two unanswered questions forever.
+    const i = queue.findIndex((q) => q.id === base.id);
+    setCurrentId(queue[(i + 1) % Math.max(1, queue.length)]?.id ?? null);
   };
 
   const pick = (k: Filter) => {
@@ -233,41 +259,66 @@ function Answer({
   onFollow: (n: number) => void;
   onNext: () => void;
 }) {
-  const [text, setText] = useState('');
+  /* What he has said so far survives a reload or a closed tab: it is mirrored to this device until
+   * the server has it. (The page renders on the client only, see PrepShell, so reading storage in
+   * the initial state is safe.) */
+  const draftKey = `prep:${set.id}:${q.id}`;
+  const [text, setTextState] = useState(() => readDraft(draftKey));
+  const setText = (v: string | ((t: string) => string)) =>
+    setTextState((t) => {
+      const nextText = typeof v === 'function' ? v(t) : v;
+      writeDraft(draftKey, nextText);
+      return nextText;
+    });
   const [interim, setInterim] = useState('');
   const [listening, setListening] = useState(false);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [elapsed, setElapsed] = useState(0);
+  const [speechErr, setSpeechErr] = useState<string | null>(null);
+  const [activeMs, setActiveMs] = useState(0);
   const [done, setDone] = useState<Analysis | null>(null);
   const [ticks, setTicks] = useState<number[]>([]);
   const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [clientId] = useState(() => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`));
   const recRef = useRef<SR | null>(null);
-  const wantRef = useRef(false);
+  const listeningRef = useRef(false);
+  const lastKeyRef = useRef(0);
+  const inflightRef = useRef(false);
+  const finishedRef = useRef(false);
   const canSpeak = speechCtor() !== null;
 
+  /* The clock counts only while he is answering: listening, or typed within the last 8 seconds.
+   * A pause to think does not push the time into the red or drag the pace down. */
   useEffect(() => {
-    if (startedAt === null || done) return;
-    const t = setInterval(() => setElapsed((Date.now() - startedAt) / 1000), 250);
+    if (done) return;
+    const t = setInterval(() => {
+      if (listeningRef.current || Date.now() - lastKeyRef.current < 8000) setActiveMs((m) => m + 250);
+    }, 250);
     return () => clearInterval(t);
-  }, [startedAt, done]);
+  }, [done]);
 
-  useEffect(() => () => { wantRef.current = false; recRef.current?.stop(); }, []);
-
-  const begin = () => {
-    if (startedAt === null) setStartedAt(Date.now());
-  };
+  useEffect(
+    () => () => {
+      listeningRef.current = false;
+      recRef.current?.stop();
+      recRef.current = null;
+    },
+    [],
+  );
 
   const startSpeech = () => {
     const C = speechCtor();
     if (!C) return;
-    begin();
+    setSpeechErr(null);
     const r = new C();
     r.lang = 'en-US';
     r.continuous = true;
     r.interimResults = true;
+    // Every handler checks it is still the current recogniser: a paused one must not restart
+    // beside a new one, and must not add text after Done.
     r.onresult = (e) => {
+      if (recRef.current !== r || finishedRef.current) return;
       let fin = '';
       let mid = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -280,48 +331,81 @@ function Answer({
       setInterim(mid);
     };
     r.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        wantRef.current = false;
-        setListening(false);
-      }
+      if (recRef.current !== r) return;
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      listeningRef.current = false;
+      setListening(false);
+      setSpeechErr(
+        e.error === 'not-allowed' || e.error === 'service-not-allowed'
+          ? 'The microphone is blocked for this page. Allow it in the browser, or use the keyboard microphone.'
+          : e.error === 'network'
+            ? 'Speech needs a connection. Type or use the keyboard microphone.'
+            : `Speech stopped (${e.error}). Type or use the keyboard microphone.`,
+      );
     };
     r.onend = () => {
+      if (recRef.current !== r) return;
       setInterim('');
-      if (wantRef.current) {
-        try { r.start(); } catch { wantRef.current = false; setListening(false); }
+      if (listeningRef.current && !finishedRef.current) {
+        try {
+          r.start();
+        } catch {
+          listeningRef.current = false;
+          setListening(false);
+        }
       } else setListening(false);
     };
     recRef.current = r;
-    wantRef.current = true;
-    setListening(true);
-    r.start();
+    try {
+      r.start();
+      listeningRef.current = true;
+      setListening(true);
+    } catch {
+      recRef.current = null;
+      setSpeechErr('Speech could not start. Type or use the keyboard microphone.');
+    }
   };
 
   const stopSpeech = () => {
-    wantRef.current = false;
-    recRef.current?.stop();
+    listeningRef.current = false;
+    const r = recRef.current;
+    recRef.current = null;
+    r?.stop();
+    if (interim) setText((t) => (t ? t.replace(/\s*$/, ' ') : '') + interim.trim());
+    setInterim('');
     setListening(false);
   };
 
   const finish = () => {
+    finishedRef.current = true;
+    const full = (text + (interim ? ' ' + interim : '')).trim();
     stopSpeech();
-    const secs = startedAt === null ? 0 : (Date.now() - startedAt) / 1000;
-    const kw = parent ? parent.keywords : q.keywords;
-    setDone(analyse(text, secs, kw, set.data.trapPhrases ?? []));
+    setText(full);
+    // Follow-ups have no keyword list of their own; scoring them against the parent's understated
+    // them in the log.
+    const kw = parent ? [] : q.keywords;
+    setDone(analyse(full, activeMs / 1000, kw, set.data.trapPhrases ?? []));
   };
 
   const save = async (): Promise<boolean> => {
-    if (!done) return false;
+    if (!done || inflightRef.current) return false;
+    inflightRef.current = true;
     setBusy(true);
     try {
-      const body = { setId: set.id, qid: q.id, said: text, seconds: done.seconds, ticks, stats: done };
+      const body = { setId: set.id, qid: q.id, clientId, said: text, seconds: done.seconds, ticks, stats: done };
       const res = await fetch('/prep/api/attempt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (res.status === 409) {
+        setSaveErr(null);
+        setConflict(true);
+        return false;
+      }
       if (!res.ok) {
         setSaveErr(res.status === 401 ? 'locked' : `failed ${res.status}`);
         return false;
       }
       const j = (await res.json()) as { id: number; createdAt: string };
       onSaved({ id: j.id, qid: q.id, said: text, seconds: done.seconds, ticks, stats: done, feedback: null, createdAt: j.createdAt });
+      writeDraft(draftKey, '');
       setSaveErr(null);
       setSaved(true);
       return true;
@@ -329,11 +413,18 @@ function Answer({
       setSaveErr('offline');
       return false;
     } finally {
+      inflightRef.current = false;
       setBusy(false);
     }
   };
 
-  const secs = done ? done.seconds : elapsed;
+  const leave = () => {
+    if (text.trim() && !saved && !window.confirm('This answer is not saved. Leave it?')) return;
+    stopSpeech();
+    onNext();
+  };
+
+  const secs = done ? done.seconds : activeMs / 1000;
   const zone = secs < 60 ? 'short' : secs <= 120 ? 'good' : 'long';
   const followIndex = parent ? Number(q.id.split('.f')[1] ?? '1') : 0;
 
@@ -360,21 +451,27 @@ function Answer({
                 </button>
               )
             ) : null}
-            <span className={`prep-clock ${startedAt === null ? '' : zone}`}>{clock(secs)}</span>
+            <span className={`prep-clock ${activeMs === 0 ? '' : zone}`}>{clock(secs)}</span>
           </div>
+          {speechErr ? <p className="prep-trap">{speechErr}</p> : null}
+          {/* Read-only while listening: typing into a box that also shows half-heard words saved
+              those words twice once the final result arrived. Pause, then edit. */}
           <textarea
             className="prep-said"
             rows={7}
+            readOnly={listening}
             value={text + (interim ? (text ? ' ' : '') + interim : '')}
             placeholder={canSpeak ? 'Speak, or type or dictate here' : 'Type or dictate here'}
-            onChange={(e) => { begin(); setText(e.target.value); }}
-            onFocus={begin}
+            onChange={(e) => {
+              lastKeyRef.current = Date.now();
+              setText(e.target.value);
+            }}
           />
           <div className="prep-controls">
-            <button type="button" className="prep-big" disabled={!text.trim()} onClick={finish}>
+            <button type="button" className="prep-big" disabled={!(text + interim).trim()} onClick={finish}>
               Done
             </button>
-            <button type="button" className="prep-link" onClick={onNext}>
+            <button type="button" className="prep-link" onClick={leave}>
               Skip
             </button>
           </div>
@@ -427,12 +524,15 @@ function Answer({
           </details>
 
           {saveErr ? <SaveBlocked err={saveErr} noun="answer" onRetry={save} loginHref="/login?to=/prep" /> : null}
+          {conflict ? (
+            <p className="prep-trap">The questions were reloaded since this page opened. Your answer is kept on this phone: reload the page and it will be in the box.</p>
+          ) : null}
 
           <div className="prep-controls">
             {saved ? (
               <span className="prep-saved">Saved</span>
             ) : (
-              <button type="button" className="prep-big" disabled={busy} onClick={() => void save()}>
+              <button type="button" className="prep-big" disabled={busy || saveErr !== null || conflict} onClick={() => void save()}>
                 Save
               </button>
             )}
@@ -441,7 +541,7 @@ function Answer({
                 Follow-up
               </button>
             ) : null}
-            <button type="button" className="prep-link" onClick={onNext}>
+            <button type="button" className="prep-link" onClick={leave}>
               Next
             </button>
           </div>
@@ -486,13 +586,21 @@ function MineTab({ set, mine, onSaved }: { set: PrepSet; mine: Mine; onSaved: (k
 }
 
 function MineBox({ setId, k, prompt, initial, onSaved }: { setId: string; k: string; prompt: string; initial: string; onSaved: (key: string, body: string) => void }) {
-  const [body, setBody] = useState(initial);
+  const draftKey = `prep:${setId}:mine:${k}`;
+  const [body, setBodyState] = useState(() => readDraft(draftKey) || initial);
+  const setBody = (v: string) => {
+    setBodyState(v);
+    writeDraft(draftKey, v.trim() === initial.trim() ? '' : v);
+  };
   const [last, setLast] = useState(initial);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const inflight = useRef(false);
   const dirty = body.trim() !== last.trim();
 
   const save = async (): Promise<boolean> => {
+    if (inflight.current) return false;
+    inflight.current = true;
     setBusy(true);
     try {
       const res = await fetch('/prep/api/mine', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ setId, key: k, body }) });
@@ -502,12 +610,14 @@ function MineBox({ setId, k, prompt, initial, onSaved }: { setId: string; k: str
       }
       setErr(null);
       setLast(body);
+      writeDraft(draftKey, '');
       onSaved(k, body);
       return true;
     } catch {
       setErr('offline');
       return false;
     } finally {
+      inflight.current = false;
       setBusy(false);
     }
   };

@@ -45,11 +45,15 @@ export async function mine(setId: string): Promise<Record<string, { body: string
   return out;
 }
 
-export async function addAttempt(a: { setId: string; qid: string; said: string; seconds: number; ticks: number[]; stats: object }) {
-  const rows = await sql`
-    insert into prep_attempt (set_id, qid, said, seconds, ticks, stats)
-    values (${a.setId}, ${a.qid}, ${a.said}, ${a.seconds}, ${JSON.stringify(a.ticks)}::jsonb, ${JSON.stringify(a.stats)}::jsonb)
+/* client_id is made on the phone once per answer: a retry after a lost response finds the row
+ * already there and returns it instead of writing a second one. */
+export async function addAttempt(a: { setId: string; qid: string; clientId: string | null; said: string; seconds: number; ticks: number[]; stats: object }) {
+  const ins = await sql`
+    insert into prep_attempt (set_id, qid, client_id, said, seconds, ticks, stats)
+    values (${a.setId}, ${a.qid}, ${a.clientId}, ${a.said}, ${a.seconds}, ${JSON.stringify(a.ticks)}::jsonb, ${JSON.stringify(a.stats)}::jsonb)
+    on conflict (client_id) do nothing
     returning id, created_at`;
+  const rows = ins.length ? ins : await sql`select id, created_at from prep_attempt where client_id = ${a.clientId}`;
   return { id: Number(rows[0]?.id), createdAt: new Date(rows[0]?.created_at as string).toISOString() };
 }
 

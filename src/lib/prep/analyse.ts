@@ -43,6 +43,15 @@ export function norm(text: string): string {
   return ` ${flat} `;
 }
 
+/* Trap words match any ending on the last word ("price" catches "prices", "priced"): missing a
+ * warning word he really said is the costly mistake, an extra warning costs a glance. Keywords and
+ * fillers stay whole-word. */
+function saysForm(hay: string, phrase: string): boolean {
+  const needle = norm(phrase).trim();
+  if (needle === '') return false;
+  return hay.includes(` ${needle}`);
+}
+
 function countPhrase(hay: string, phrase: string): number {
   const needle = ` ${norm(phrase).trim()} `;
   if (needle.trim() === '') return 0;
@@ -62,7 +71,7 @@ export function analyse(text: string, seconds: number, keywords: string[], trapP
   const hit: string[] = [];
   const missed: string[] = [];
   for (const k of keywords) (countPhrase(hay, k) > 0 ? hit : missed).push(k);
-  const caught = trapPhrases.filter((t) => countPhrase(hay, t) > 0);
+  const caught = trapPhrases.filter((t) => saysForm(hay, t));
   // "price" inside "fixed price" is one slip, not two: drop a hit contained in a longer hit.
   const traps = caught.filter((t) => !caught.some((o) => o !== t && norm(o).includes(norm(t))));
   const secs = Math.max(0, Math.round(seconds));

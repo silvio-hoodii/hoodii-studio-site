@@ -81,8 +81,8 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   matcher: [
-    /* API prefixes only. Re-gating a page means adding its prefix to GATED_PAGES AND to this list;
-       the branch above is kept so that is two lines, not a rewrite. */
+    /* API prefixes, plus /prep (the one gated page, see GATED_PAGES). Gating a page means adding
+       its prefix to GATED_PAGES AND to this list; dropping /prep from either one exposes it. */
     '/api/unlock',
     '/gym/api/:path*',
     '/prep',

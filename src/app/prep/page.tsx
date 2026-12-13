@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { activeSet, attempts, mine } from '@/lib/prep/db';
 import { signedIn } from '@/lib/prep/guard';
-import PrepClient from './PrepClient';
+import PrepShell from './PrepShell';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,5 +13,5 @@ export default async function PrepPage() {
   const set = await activeSet();
   if (!set) return <main className="prep-main"><p className="prep-muted">Nothing loaded.</p></main>;
   const [tries, answers] = await Promise.all([attempts(set.id), mine(set.id)]);
-  return <PrepClient set={set} initialAttempts={tries} initialMine={answers} />;
+  return <PrepShell set={set} initialAttempts={tries} initialMine={answers} />;
 }

@@ -68,9 +68,11 @@ const nextConfig: NextConfig = {
              string, and /reading/shelf and /kitchen/find hotlink out to external sources. Without
              this, following one of those links hands the third party the full filtered URL. */
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          /* Nothing on this site uses a camera, a microphone or geolocation. Saying so means a
-             future dependency cannot quietly ask for one. */
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+          /* No camera, geolocation or payment anywhere. The microphone is allowed for this origin
+             only (`self`), since 2026-12-13: /prep listens to spoken answers, and `microphone=()`
+             blocked speech recognition site-wide with no message. Third-party frames still get no
+             microphone. */
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=(), payment=()' },
           /* No page here is meant to be framed, and the login form is the reason to care: framing
              it is the setup for a clickjacked password field. `frame-ancestors` in a CSP is the
              modern spelling and supersedes this, so when the CSP above lands, this becomes

@@ -19,7 +19,8 @@ export async function POST(req: Request) {
     if (!set || set.id !== String(b?.setId)) return NextResponse.json({ ok: false, error: 'set changed, reload' }, { status: 409 });
     const ticks = Array.isArray(b?.ticks) ? b.ticks.filter((n: unknown) => Number.isInteger(n)).slice(0, 20) : [];
     const seconds = Math.max(0, Math.min(3600, Math.round(Number(b?.seconds) || 0)));
-    const saved = await addAttempt({ setId: set.id, qid, said, seconds, ticks, stats: b?.stats ?? {} });
+    const clientId = typeof b?.clientId === 'string' && /^[\w-]{8,64}$/.test(b.clientId) ? b.clientId : null;
+    const saved = await addAttempt({ setId: set.id, qid, clientId, said, seconds, ticks, stats: b?.stats ?? {} });
     return NextResponse.json({ ok: true, ...saved });
   } catch (e) {
     return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });

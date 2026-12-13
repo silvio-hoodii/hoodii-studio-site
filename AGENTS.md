@@ -62,13 +62,14 @@ gates the whole deployment behind a Vercel login, which would kill the public ha
 
 ## Surfaces
 
-Every PAGE is public. Only WRITES need the cookie, per the reasoning in `src/proxy.ts`. The proxy runs on `/gym/api/*` and `/api/unlock` only. This table is what exists after the 2026-11-02 strip; the routes that left are in `docs/agents/retired-routes.md`.
+Every PAGE is public except `/prep` (since 2026-12-13). Only WRITES need the cookie, per the reasoning in `src/proxy.ts`. The proxy runs on `/gym/api/*`, `/api/unlock` and `/prep/*`; `/prep` must stay in both `GATED_PAGES` and the matcher, or its private content is exposed. This table is what exists after the 2026-11-02 strip; the routes that left are in `docs/agents/retired-routes.md`.
 
 | Route | What | Writes gated |
 |---|---|---|
 | `/` | **307 to `/gym` since 2026-12-03** (`next.config.ts`). The static name page of 2026-11-02 is deleted; `docs/agents/removed.md` has both strips | n/a |
 | `/gym` | **In use** at Smart Fit Pizarro since 2026-11-18: five days (`lo1 up1 lo2 up2 lo3`) in rotation, the quick log at the top of each day, a note box. The full row, his binding rules and the history: `docs/agents/gym.md` | yes (`/gym/api/*`) |
 | `/gym/log` | The whole lifting record | no writes |
+| `/prep` | **Gated page (reads too).** A throwaway interview practice tool, 2026-12-13: speak or type an answer, then time, pace, fillers, keywords and warning words. All content lives in Neon `prep_*` rows (`content/prep/schema.sql`), loaded from the private job-search repo; this public repo holds none of it. Retire by setting `prep_set.active=false` or deleting the route | yes, 401 on `/prep/api/*` |
 | `/login` | **ONE login route since 2026-09-04.** The guard is `safeReturnTo` in `src/lib/return-to.ts`: same-origin, never `/login` itself, tested in `return-to.test.ts`. The old per-app login paths 307 here | public |
 | `/api/unlock` | The inline unlock the gym's `SaveBlocked` posts to, so a locked device types the password where the write failed. **Was `/kitchen/api/unlock` until 2026-11-02**; the old path 307s here | public by necessity |
 | `/api/music/sync` | **Cron, hourly (24 entries in `vercel.json`). LOAD-BEARING:** it writes `music_play`, `music_top` and `music_sync`, silvioneyra.com's Songs reads `music_play`, and Spotify returns only the last 50 plays, so a missed run is a loss nobody can recover. Bearer `CRON_SECRET`. Detail: `docs/agents/music.md` | bearer |

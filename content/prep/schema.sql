@@ -9,7 +9,8 @@
 create table if not exists prep_set (
   id          text primary key,               -- short slug, no employer name needed
   title       text not null,
-  starts_at   timestamptz,                    -- the interview, stored with its offset
+  starts_at   timestamptz,                    -- the interview instant (Postgres keeps UTC; the local
+                                              -- time with its offset is data.startsAtLocal)
   data        jsonb not null,                 -- questions, numbers, values, askThem, mine (prompts)
   active      boolean not null default true,
   updated_at  timestamptz not null default now()
@@ -26,6 +27,9 @@ create table if not exists prep_attempt (
   feedback    text,                           -- written later by the assistant reading the attempt
   created_at  timestamptz not null default now()
 );
+-- One id per answer, made on the phone, so a retried save cannot write the same answer twice.
+alter table prep_attempt add column if not exists client_id text;
+create unique index if not exists prep_attempt_client on prep_attempt (client_id);
 create index if not exists prep_attempt_set_q on prep_attempt (set_id, qid, created_at desc);
 
 create table if not exists prep_mine (

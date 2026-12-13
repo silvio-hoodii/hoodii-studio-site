@@ -6,12 +6,12 @@
 import assert from 'node:assert/strict';
 import { analyse, clock, norm } from './analyse.ts';
 
-const kw = ['delinquency plan', 'thirty seconds', 'billingcenter', 'plan'];
+const kw = ['garden plan', 'thirty seconds', 'greenhouse', 'plan'];
 const traps = ['fixed price', 'in production', 'guarantee'];
 
 // Keywords on word boundaries, phrases across punctuation.
-let a = analyse('The Delinquency Plan runs; then BillingCenter, in thirty seconds.', 60, kw, traps);
-assert.deepEqual(a.hit, ['delinquency plan', 'thirty seconds', 'billingcenter', 'plan']);
+let a = analyse('The Garden Plan runs; then Greenhouse, in thirty seconds.', 60, kw, traps);
+assert.deepEqual(a.hit, ['garden plan', 'thirty seconds', 'greenhouse', 'plan']);
 assert.deepEqual(a.missed, []);
 assert.equal(a.words, 9);
 assert.equal(a.wpm, 9);
@@ -29,6 +29,13 @@ a = analyse('a fixed price', 5, [], ['fixed price', 'price']);
 assert.deepEqual(a.traps, ['fixed price']);
 a = analyse('the price went up', 5, [], ['fixed price', 'price']);
 assert.deepEqual(a.traps, ['price']);
+// Traps catch other endings of the last word, but never the middle of a word.
+a = analyse('both prices were fixed prices', 5, [], ['fixed price', 'price']);
+assert.deepEqual(a.traps, ['fixed price']);
+a = analyse('we guaranteed it', 5, [], ['guarantee']);
+assert.deepEqual(a.traps, ['guarantee']);
+a = analyse('an unpriced item', 5, [], ['price']);
+assert.deepEqual(a.traps, []);
 a = analyse('una garantía', 5, [], ['garantia']);
 assert.deepEqual(a.traps, ['garantia']);
 
@@ -46,8 +53,8 @@ assert.equal(analyse('hello there', 4, [], []).wpm, null);
 assert.equal(analyse('   ', 40, [], []).words, 0);
 
 // Numbers and money survive normalising.
-assert.ok(norm('From 4 hours to 30 seconds, 5% and $150K').includes(' 30 seconds '));
-assert.ok(norm('$150K').includes('$150k'));
+assert.ok(norm('From 3 days to 30 seconds, 5% and $20K').includes(' 30 seconds '));
+assert.ok(norm('$20K').includes('$20k'));
 
 // Repeated content words: three or more, stop words and short words ignored.
 a = analyse('billing billing billing that that that that the the the the process process', 30, [], []);
