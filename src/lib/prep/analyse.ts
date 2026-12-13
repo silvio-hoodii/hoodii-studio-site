@@ -36,6 +36,7 @@ export function norm(text: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
+    .replace(/[‘’]/g, "'") // phone keyboards and dictation type a curly apostrophe
     .replace(/[^a-z0-9%$.,' ]+/g, ' ')
     .replace(/[.,]+(\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
@@ -50,6 +51,16 @@ function saysForm(hay: string, phrase: string): boolean {
   const needle = norm(phrase).trim();
   if (needle === '') return false;
   return hay.includes(` ${needle}`);
+}
+
+/* A keyword is whole-word, but its last word may carry a plural or possessive ending: "payment
+ * plan" is said as "payment plans", "Accenture" as "Accenture's". Without this, reading the
+ * prepared answer word for word scored as low as 40% (adversary pass, 2026-12-13). Still no match
+ * inside a longer word: "plan" never counts in "planning". */
+function saysKeyword(hay: string, phrase: string): boolean {
+  const needle = norm(phrase).trim();
+  if (needle === '') return false;
+  return [' ', 's ', 'es ', "'s ", "s' "].some((end) => hay.includes(` ${needle}${end}`));
 }
 
 function countPhrase(hay: string, phrase: string): number {
@@ -70,7 +81,7 @@ export function analyse(text: string, seconds: number, keywords: string[], trapP
   const fillers = FILLERS.map((word) => ({ word, count: countPhrase(hay, word) })).filter((f) => f.count > 0);
   const hit: string[] = [];
   const missed: string[] = [];
-  for (const k of keywords) (countPhrase(hay, k) > 0 ? hit : missed).push(k);
+  for (const k of keywords) (saysKeyword(hay, k) ? hit : missed).push(k);
   const caught = trapPhrases.filter((t) => saysForm(hay, t));
   // "price" inside "fixed price" is one slip, not two: drop a hit contained in a longer hit.
   const traps = caught.filter((t) => !caught.some((o) => o !== t && norm(o).includes(norm(t))));

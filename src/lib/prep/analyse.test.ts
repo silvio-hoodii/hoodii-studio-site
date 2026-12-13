@@ -29,6 +29,12 @@ a = analyse('a fixed price', 5, [], ['fixed price', 'price']);
 assert.deepEqual(a.traps, ['fixed price']);
 a = analyse('the price went up', 5, [], ['fixed price', 'price']);
 assert.deepEqual(a.traps, ['price']);
+// Keywords take a plural or possessive ending, straight or curly apostrophe, and nothing longer.
+a = analyse('Garden plans and Greenhouse’s rules, the gardens', 30, ['garden plan', 'greenhouse', 'garden'], []);
+assert.deepEqual(a.hit, ['garden plan', 'greenhouse', 'garden']);
+a = analyse('the planning and the planned', 30, ['plan'], []);
+assert.deepEqual(a.missed, ['plan']);
+
 // Traps catch other endings of the last word, but never the middle of a word.
 a = analyse('both prices were fixed prices', 5, [], ['fixed price', 'price']);
 assert.deepEqual(a.traps, ['fixed price']);
