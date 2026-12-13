@@ -304,6 +304,9 @@ function Answer({
     setInterimState(v);
   };
   const closeRef = useRef<(() => void) | null>(null);
+  /* Saved with the answer so a wrong transcript from his phone can be diagnosed from the row:
+   * result events seen, the most finals in one session, finals skipped, sessions started. */
+  const diagRef = useRef({ events: 0, finals: 0, skipped: 0, sessions: 0, android: false });
   const lastHeardRef = useRef(0);
   const [listening, setListening] = useState(false);
   const [speechErr, setSpeechErr] = useState<string | null>(null);
@@ -387,12 +390,21 @@ function Answer({
     let base = textRef.current;
     r.onstart = () => {
       base = textRef.current;
+      diagRef.current.sessions += 1;
     };
     r.onresult = (e) => {
       if (recRef.current !== r || finishedRef.current) return;
       lastHeardRef.current = Date.now();
       const finals: string[] = [];
       let mid = '';
+      // Zero-confidence finals are skipped only when the same event also has a confident one: a
+      // phone that reports 0 on every final would otherwise lose the whole answer without a sign.
+      let anyConfident = false;
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res?.isFinal && (res[0].confidence ?? 1) > 0) anyConfident = true;
+      }
+      diagRef.current.events += 1;
       for (let i = 0; i < e.results.length; i++) {
         const res = e.results[i];
         if (!res) continue;
@@ -402,11 +414,16 @@ function Answer({
           mid += (mid ? ' ' : '') + said;
           continue;
         }
-        if (android && res[0].confidence === 0) continue;
+        if (android && anyConfident && res[0].confidence === 0) {
+          diagRef.current.skipped += 1;
+          continue;
+        }
         const prev = finals[finals.length - 1];
         if (prev !== undefined && startsWithWords(said, prev)) finals[finals.length - 1] = said;
         else if (prev === undefined || words(prev).join(' ') !== words(said).join(' ')) finals.push(said);
       }
+      diagRef.current.finals = Math.max(diagRef.current.finals, finals.length);
+      diagRef.current.android = android;
       if (finals.length) setText((base ? base.replace(/\s*$/, ' ') : '') + finals.join(' '));
       setInterim(mid);
     };
@@ -495,7 +512,8 @@ function Answer({
     inflightRef.current = true;
     setBusy(true);
     try {
-      const body = { setId: set.id, qid: q.id, clientId, said: text, seconds: done.seconds, ticks, stats: done };
+      const speech = diagRef.current.sessions > 0 ? { ...diagRef.current } : null;
+      const body = { setId: set.id, qid: q.id, clientId, said: text, seconds: done.seconds, ticks, stats: { ...done, speech } };
       const res = await fetch('/prep/api/attempt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       if (res.status === 409) {
         setSaveErr(null);
