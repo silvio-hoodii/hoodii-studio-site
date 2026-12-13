@@ -1,0 +1,97 @@
+/* What a spoken answer can be measured on without a language model in the page.
+ *
+ * The site has no model API (retired 2026-11-20, see the workspace rules), so every check here is
+ * deterministic: how long he spoke, how fast, the filler words, which of the question's keywords
+ * the answer reached, and whether it touched a phrase he must never say in an interview. The
+ * judgement calls (did the story land, was the number explained) stay with him, as ticks, and with
+ * the assistant that reads the saved attempts afterwards.
+ *
+ * Pure, so it runs the same on the phone and in the test (analyse.test.ts). */
+
+export const FILLERS = ['um', 'uh', 'erm', 'like', 'you know', 'basically', 'actually', 'i mean', 'kind of', 'sort of', 'o sea', 'este', 'entonces'];
+
+/* Words too common to be worth flagging when repeated. Short words (under 4 letters) are skipped
+ * before this list is consulted. */
+const STOP = new Set(['that', 'this', 'with', 'they', 'them', 'then', 'there', 'their', 'what', 'when', 'where', 'which', 'were', 'have', 'from', 'would', 'could', 'about', 'because', 'into', 'also', 'just', 'like', 'very', 'some', 'more', 'than', 'been', 'will', 'your', 'those', 'these', 'here', 'each', 'only', 'other', 'make', 'made', 'know', 'really', 'actually', 'basically', 'think', 'mean']);
+
+export type Analysis = {
+  words: number;
+  seconds: number;
+  wpm: number | null;
+  fillers: { word: string; count: number }[];
+  fillerTotal: number;
+  /** Fillers per 100 words; null under 20 words, where one "um" would read as 5%. */
+  fillerRate: number | null;
+  /** Content words said three or more times (Interview Warmup's "most-used words"). */
+  repeated: { word: string; count: number }[];
+  hit: string[];
+  missed: string[];
+  traps: string[];
+};
+
+/** Lowercase, strip accents and punctuation, collapse spaces, pad with spaces so a phrase can be
+ *  matched on word boundaries by plain `includes(' x ')`. */
+export function norm(text: string): string {
+  const flat = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9%$.,' ]+/g, ' ')
+    .replace(/[.,]+(\s|$)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return ` ${flat} `;
+}
+
+function countPhrase(hay: string, phrase: string): number {
+  const needle = ` ${norm(phrase).trim()} `;
+  if (needle.trim() === '') return 0;
+  let n = 0;
+  let i = hay.indexOf(needle);
+  while (i !== -1) {
+    n += 1;
+    i = hay.indexOf(needle, i + needle.length - 1);
+  }
+  return n;
+}
+
+export function analyse(text: string, seconds: number, keywords: string[], trapPhrases: string[]): Analysis {
+  const hay = norm(text);
+  const words = hay.trim() === '' ? 0 : hay.trim().split(' ').length;
+  const fillers = FILLERS.map((word) => ({ word, count: countPhrase(hay, word) })).filter((f) => f.count > 0);
+  const hit: string[] = [];
+  const missed: string[] = [];
+  for (const k of keywords) (countPhrase(hay, k) > 0 ? hit : missed).push(k);
+  const caught = trapPhrases.filter((t) => countPhrase(hay, t) > 0);
+  // "price" inside "fixed price" is one slip, not two: drop a hit contained in a longer hit.
+  const traps = caught.filter((t) => !caught.some((o) => o !== t && norm(o).includes(norm(t))));
+  const secs = Math.max(0, Math.round(seconds));
+  const fillerTotal = fillers.reduce((s, f) => s + f.count, 0);
+  const counts = new Map<string, number>();
+  for (const w of hay.trim().split(' ')) {
+    if (w.length < 4 || STOP.has(w)) continue;
+    counts.set(w, (counts.get(w) ?? 0) + 1);
+  }
+  const repeated = [...counts.entries()]
+    .filter(([, c]) => c >= 3)
+    .sort((x, y) => y[1] - x[1])
+    .map(([word, count]) => ({ word, count }));
+  return {
+    words,
+    seconds: secs,
+    wpm: secs >= 10 && words > 0 ? Math.round((words * 60) / secs) : null,
+    fillers,
+    fillerTotal,
+    fillerRate: words >= 20 ? Math.round((fillerTotal * 1000) / words) / 10 : null,
+    repeated,
+    hit,
+    missed,
+    traps,
+  };
+}
+
+/** "1:32" from seconds. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}

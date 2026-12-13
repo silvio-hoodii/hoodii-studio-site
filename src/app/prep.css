@@ -1,0 +1,81 @@
+/* /prep, the interview practice tool. Scoped under .prep; tokens only (globals.css). Phone first:
+ * one column, big targets, the question in large type because it is read from arm's length while
+ * speaking. --signal marks only what is true now (a keyword said, a time in the good zone). */
+
+.prep { background: var(--background); color: var(--foreground); min-height: 100dvh; }
+.prep-main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 4rem; font-family: var(--font-plex-sans); }
+.prep-head h1 { font-size: 1.15rem; margin: 0; font-weight: 600; }
+.prep-when { margin: .2rem 0 0; font-weight: 600; }
+.prep-muted { color: var(--muted-foreground); }
+.prep-head .prep-muted { margin: .2rem 0 .8rem; font-size: .9rem; }
+
+.prep-tabs, .prep-filters { display: flex; gap: .4rem; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: .6rem; margin-bottom: .8rem; }
+.prep-tabs button, .prep-filters button {
+  font: inherit; font-size: .92rem; padding: .45rem .7rem; min-height: 2.5rem;
+  border: 1px solid var(--border); background: var(--card); color: var(--foreground); border-radius: var(--radius-sm);
+}
+.prep-tabs button.on, .prep-filters button.on { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.prep-filters { border-bottom: 0; padding-bottom: 0; }
+
+.prep-card { border-top: 2px solid var(--foreground); padding-top: .8rem; }
+.prep-who { margin: 0; font-size: .9rem; font-weight: 600; }
+.prep-flag { color: var(--destructive); font-weight: 500; }
+.prep-q { font-size: 1.35rem; line-height: 1.35; margin: .4rem 0 1rem; font-weight: 600; }
+
+.prep-controls { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin: .7rem 0; }
+.prep-big {
+  font: inherit; font-weight: 600; min-height: 3rem; padding: .6rem 1.4rem;
+  background: var(--primary); color: var(--primary-foreground); border: 1px solid var(--primary); border-radius: var(--radius-sm);
+}
+.prep-big.on { background: var(--signal); border-color: var(--signal); }
+.prep-big:disabled { opacity: .4; }
+.prep-link {
+  font: inherit; min-height: 2.75rem; padding: .4rem .8rem; background: transparent; color: var(--foreground);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.prep-link:disabled { opacity: .4; }
+.prep-clock { font-family: var(--font-plex-mono); font-size: 1.4rem; color: var(--muted-foreground); }
+.prep-clock.good, .prep-stats dd.good { color: var(--signal); }
+.prep-clock.long, .prep-stats dd.long { color: var(--destructive); }
+
+.prep-said, .prep-mine textarea {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 1rem; line-height: 1.5; padding: .6rem;
+  border: 1px solid var(--input); background: var(--card); color: var(--foreground); border-radius: var(--radius-sm);
+}
+
+.prep-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin: 0 0 .8rem; }
+.prep-stats div { border-top: 1px solid var(--border); padding-top: .3rem; }
+.prep-stats dt { font-size: .75rem; color: var(--muted-foreground); }
+.prep-stats dd { margin: 0; font-family: var(--font-plex-mono); font-size: 1.15rem; }
+
+.prep-trap { color: var(--destructive); font-weight: 600; }
+.prep-kw { display: flex; flex-wrap: wrap; gap: .3rem; }
+.prep-kw span { font-size: .85rem; padding: .15rem .45rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.prep-kw .hit { border-color: var(--signal); color: var(--signal); }
+.prep-kw .miss { color: var(--muted-foreground); text-decoration: line-through; }
+
+.prep-covers { list-style: none; padding: 0; margin: .8rem 0; }
+.prep-covers li { border-bottom: 1px solid var(--border); }
+.prep-covers label { display: flex; gap: .6rem; align-items: center; min-height: 2.75rem; }
+.prep-covers input { width: 1.2rem; height: 1.2rem; }
+
+.prep-prepared, .prep-history { margin: .6rem 0; border-top: 1px solid var(--border); padding-top: .4rem; }
+.prep-prepared summary, .prep-history summary { cursor: pointer; min-height: 2.5rem; display: flex; align-items: center; font-weight: 600; }
+.prep-prepared p { line-height: 1.55; }
+.prep-history ul { list-style: none; padding: 0; }
+.prep-feedback { border-left: 2px solid var(--signal); padding-left: .6rem; margin: .3rem 0; }
+.prep-saved { color: var(--signal); font-weight: 600; }
+
+.prep-group h2, .prep-sheet h2 { font-size: 1rem; margin: 1.4rem 0 .4rem; border-top: 2px solid var(--foreground); padding-top: .5rem; }
+.prep-mine { margin: .6rem 0 1rem; }
+.prep-mine label span { display: block; margin-bottom: .3rem; }
+
+.prep-sheet table { border-collapse: collapse; width: 100%; }
+.prep-sheet th, .prep-sheet td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); padding: .4rem .3rem; }
+.prep-sheet th { font-family: var(--font-plex-mono); font-weight: 500; white-space: nowrap; }
+.prep-sheet ul { padding-left: 1.1rem; }
+.prep-sheet li { margin: .4rem 0; }
+
+.prep-log { list-style: none; padding: 0; }
+.prep-log li { border-bottom: 1px solid var(--border); padding: .4rem 0; }
+.prep-log summary { cursor: pointer; }

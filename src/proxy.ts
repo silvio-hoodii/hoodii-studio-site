@@ -14,7 +14,10 @@ import { AUTH_COOKIE, cookieAuthorises } from '@/lib/auth';
  * routes; recover them from the tag before-strip-2026-11-02.
  */
 
-const GATED_PAGES: string[] = [];
+/* /prep is the one exception to "pages are public", added 2026-12-13 on his ask: an interview
+ * practice tool whose content (his stories, the questions) is private, so READS are gated too, not
+ * only writes. Its API answers 401 rather than redirecting, so a fetch gets a refusal it can show. */
+const GATED_PAGES: string[] = ['/prep'];
 
 /* ONE LOGIN PATH, since 2026-09-04. Kept as a constant because it is still load-bearing for the
  * redirect below: without the exemption, re-gating a page whose prefix also covers the login path
@@ -39,6 +42,15 @@ export function proxy(req: NextRequest) {
    * intent rather than by verb is what stops /gym rendering an empty grid and "0/20 sets" for a day
    * that has a full session in the database (found 2026-08-14). */
   if (pathname === '/gym/api/plan' || pathname === '/gym/api/session') return NextResponse.next();
+
+  // The practice tool's API: every method, reads included.
+  if (pathname.startsWith('/prep/api')) {
+    if (authed) return NextResponse.next();
+    return NextResponse.json(
+      { ok: false, error: 'locked', hint: 'Sign in once and this device stays signed in.' },
+      { status: 401 },
+    );
+  }
 
   // Writes to the set log.
   if (pathname.startsWith('/gym/api')) {
@@ -73,5 +85,7 @@ export const config = {
        the branch above is kept so that is two lines, not a rewrite. */
     '/api/unlock',
     '/gym/api/:path*',
+    '/prep',
+    '/prep/:path*',
   ],
 };
