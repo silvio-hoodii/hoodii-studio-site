@@ -26,6 +26,7 @@ type SR = {
   start: () => void;
   stop: () => void;
   onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onstart: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((e: { error: string }) => void) | null;
 };
@@ -264,10 +265,13 @@ function Answer({
    * the initial state is safe.) */
   const draftKey = `prep:${set.id}:${q.id}`;
   const [text, setTextState] = useState(() => readDraft(draftKey));
+  // The latest text for speech handlers, which outlive the render that created them.
+  const textRef = useRef(text);
   const setText = (v: string | ((t: string) => string)) =>
     setTextState((t) => {
       const nextText = typeof v === 'function' ? v(t) : v;
       writeDraft(draftKey, nextText);
+      textRef.current = nextText;
       return nextText;
     });
   const [interim, setInterim] = useState('');
@@ -317,17 +321,32 @@ function Answer({
     r.interimResults = true;
     // Every handler checks it is still the current recogniser: a paused one must not restart
     // beside a new one, and must not add text after Done.
+    /* Rebuilt from the whole result list on every event, never appended: Android Chrome is reported
+     * to resend earlier results, and some builds send each final as the whole transcript so far
+     * ("hello", then "hello world"). Appending doubled those words. A final that starts with the one
+     * before it replaces it. `base` is the text from before this recognition session. */
+    let base = textRef.current;
+    r.onstart = () => {
+      base = textRef.current;
+    };
     r.onresult = (e) => {
       if (recRef.current !== r || finishedRef.current) return;
-      let fin = '';
+      const finals: string[] = [];
       let mid = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
+      for (let i = 0; i < e.results.length; i++) {
         const res = e.results[i];
         if (!res) continue;
-        if (res.isFinal) fin += res[0].transcript;
-        else mid += res[0].transcript;
+        const said = res[0].transcript.trim();
+        if (!said) continue;
+        if (!res.isFinal) {
+          mid += (mid ? ' ' : '') + said;
+          continue;
+        }
+        const prev = finals[finals.length - 1];
+        if (prev !== undefined && said.toLowerCase().startsWith(prev.toLowerCase())) finals[finals.length - 1] = said;
+        else if (prev === undefined || !prev.toLowerCase().endsWith(said.toLowerCase())) finals.push(said);
       }
-      if (fin) setText((t) => (t ? t.replace(/\s*$/, ' ') : '') + fin.trim());
+      if (finals.length) setText((base ? base.replace(/\s*$/, ' ') : '') + finals.join(' '));
       setInterim(mid);
     };
     r.onerror = (e) => {
@@ -419,8 +438,15 @@ function Answer({
   };
 
   const leave = () => {
-    if (text.trim() && !saved && !window.confirm('This answer is not saved. Leave it?')) return;
-    stopSpeech();
+    if ((text + interim).trim() && !saved && !window.confirm('This answer is not saved. Leave it?')) return;
+    // He chose to drop it: stop listening without folding half-heard words back in, and clear the
+    // draft, or the question comes back pre-filled next time.
+    finishedRef.current = true;
+    listeningRef.current = false;
+    const r = recRef.current;
+    recRef.current = null;
+    r?.stop();
+    writeDraft(draftKey, '');
     onNext();
   };
 
