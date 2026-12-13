@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { activeSet, addAttempt } from '@/lib/prep/db';
+import { addAttempt, setById } from '@/lib/prep/db';
 import { signedIn } from '@/lib/prep/guard';
 
 export const runtime = 'nodejs';
@@ -15,8 +15,10 @@ export async function POST(req: Request) {
     const qid = String(b?.qid ?? '').trim().slice(0, 40);
     if (!said || !qid) return NextResponse.json({ ok: false, error: 'qid and said required' }, { status: 400 });
     if (said.length > 20000) return NextResponse.json({ ok: false, error: 'too long' }, { status: 400 });
-    const set = await activeSet();
-    if (!set || set.id !== String(b?.setId)) return NextResponse.json({ ok: false, error: 'set changed, reload' }, { status: 409 });
+    // Saved against the set the answer was given for, active or not: reloading the questions while
+    // he practises must not cost him the answer on screen. Refused only if that set no longer exists.
+    const set = await setById(String(b?.setId ?? ''));
+    if (!set) return NextResponse.json({ ok: false, error: 'set gone' }, { status: 409 });
     const ticks = Array.isArray(b?.ticks) ? b.ticks.filter((n: unknown) => Number.isInteger(n)).slice(0, 20) : [];
     const seconds = Math.max(0, Math.min(3600, Math.round(Number(b?.seconds) || 0)));
     const clientId = typeof b?.clientId === 'string' && /^[\w-]{8,64}$/.test(b.clientId) ? b.clientId : null;

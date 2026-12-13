@@ -25,7 +25,7 @@ type SR = {
   interimResults: boolean;
   start: () => void;
   stop: () => void;
-  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string; confidence?: number } }> }) => void) | null;
   onstart: (() => void) | null;
   onend: (() => void) | null;
   onerror: ((e: { error: string }) => void) | null;
@@ -45,6 +45,18 @@ function readDraft(key: string): string {
   } catch {
     return '';
   }
+}
+/** A draft written as {body, at}; anything else (an older plain-text draft) counts as undated. */
+function readStamped(key: string): { body: string; at: string } | null {
+  const raw = readDraft(key);
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as { body?: unknown; at?: unknown };
+    if (typeof v.body === 'string' && typeof v.at === 'string') return { body: v.body, at: v.at };
+  } catch {
+    /* not JSON */
+  }
+  return { body: raw, at: '' };
 }
 function writeDraft(key: string, value: string) {
   try {
@@ -178,6 +190,13 @@ function Drill({ set, tries, onSaved }: { set: PrepSet; tries: Attempt[]; onSave
   const [currentId, setCurrentId] = useState<string | null>(() => order(qs, tries, 'next')[0]?.id ?? null);
   const [round, setRound] = useState(0);
   const [follow, setFollow] = useState<{ parent: Question; n: number } | null>(null);
+  // Shown this session (since the page opened or the filter changed). "Next" goes to the first
+  // question in the order not yet shown: after a save the answered one re-sorts among the answered,
+  // and "the one after it" kept returning to answered questions while others were never reached.
+  const [shown, setShown] = useState<string[]>(() => {
+    const first = order(qs, tries, 'next')[0]?.id;
+    return first ? [first] : [];
+  });
   const base = qs.find((q) => q.id === currentId) ?? qs[0];
   if (!base) return <p className="prep-muted">No questions.</p>;
 
@@ -187,7 +206,7 @@ function Drill({ set, tries, onSaved }: { set: PrepSet; tries: Attempt[]; onSave
         id: `${follow.parent.id}.f${follow.n + 1}`,
         question: follow.parent.followups[follow.n] ?? '',
         covers: [],
-        prepared: follow.n === follow.parent.followups.length - 1 && follow.parent.followupPrepared ? follow.parent.followupPrepared : null,
+        prepared: follow.parent.followupsPrepared?.[follow.n] ?? null,
         followups: [],
       }
     : base;
@@ -196,17 +215,20 @@ function Drill({ set, tries, onSaved }: { set: PrepSet; tries: Attempt[]; onSave
     const queue = order(qs, tries, filter);
     setFollow(null);
     setRound((r) => r + 1);
-    // The one after the current one in today's order. Picking "the first that is not this one"
-    // bounced between two unanswered questions forever.
-    const i = queue.findIndex((q) => q.id === base.id);
-    setCurrentId(queue[(i + 1) % Math.max(1, queue.length)]?.id ?? null);
+    const fresh = queue.find((q) => q.id !== base.id && !shown.includes(q.id));
+    // Every question shown once: start a new pass from the top of the order.
+    const nextId = fresh?.id ?? queue.find((q) => q.id !== base.id)?.id ?? base.id;
+    setShown(fresh ? [...shown, nextId] : [nextId]);
+    setCurrentId(nextId);
   };
 
   const pick = (k: Filter) => {
+    const first = order(qs, tries, k)[0]?.id ?? null;
     setFilter(k);
     setFollow(null);
     setRound((r) => r + 1);
-    setCurrentId(order(qs, tries, k)[0]?.id ?? null);
+    setShown(first ? [first] : []);
+    setCurrentId(first);
   };
 
   return (
@@ -267,14 +289,22 @@ function Answer({
   const [text, setTextState] = useState(() => readDraft(draftKey));
   // The latest text for speech handlers, which outlive the render that created them.
   const textRef = useRef(text);
-  const setText = (v: string | ((t: string) => string)) =>
-    setTextState((t) => {
-      const nextText = typeof v === 'function' ? v(t) : v;
-      writeDraft(draftKey, nextText);
-      textRef.current = nextText;
-      return nextText;
-    });
-  const [interim, setInterim] = useState('');
+  // Computed eagerly from the ref, so code that runs right after (Done after the recogniser closes)
+  // reads the text it just set, not the one from the last render.
+  const setText = (v: string | ((t: string) => string)) => {
+    const nextText = typeof v === 'function' ? v(textRef.current) : v;
+    textRef.current = nextText;
+    writeDraft(draftKey, nextText);
+    setTextState(nextText);
+  };
+  const [interim, setInterimState] = useState('');
+  const interimRef = useRef('');
+  const setInterim = (v: string) => {
+    interimRef.current = v;
+    setInterimState(v);
+  };
+  const closeRef = useRef<(() => void) | null>(null);
+  const lastHeardRef = useRef(0);
   const [listening, setListening] = useState(false);
   const [speechErr, setSpeechErr] = useState<string | null>(null);
   const [activeMs, setActiveMs] = useState(0);
@@ -292,12 +322,14 @@ function Answer({
   const finishedRef = useRef(false);
   const canSpeak = speechCtor() !== null;
 
-  /* The clock counts only while he is answering: listening, or typed within the last 8 seconds.
-   * A pause to think does not push the time into the red or drag the pace down. */
+  /* The clock counts only while he is answering: words heard, or keys typed, within the last 8
+   * seconds. A pause to think, spoken or typed, does not push the time into the red or drag the
+   * pace down. */
   useEffect(() => {
     if (done) return;
     const t = setInterval(() => {
-      if (listeningRef.current || Date.now() - lastKeyRef.current < 8000) setActiveMs((m) => m + 250);
+      const now = Date.now();
+      if ((listeningRef.current && now - lastHeardRef.current < 8000) || now - lastKeyRef.current < 8000) setActiveMs((m) => m + 250);
     }, 250);
     return () => clearInterval(t);
   }, [done]);
@@ -311,10 +343,27 @@ function Answer({
     [],
   );
 
+  /* Release the recogniser: fold any half-heard words into the text, then let a waiting Pause or
+   * Done go on. */
+  const detach = () => {
+    const mid = interimRef.current.trim();
+    if (mid) setText((t) => (t ? t.replace(/\s*$/, ' ') : '') + mid);
+    setInterim('');
+    recRef.current = null;
+    setListening(false);
+    const c = closeRef.current;
+    closeRef.current = null;
+    c?.();
+  };
+
   const startSpeech = () => {
     const C = speechCtor();
     if (!C) return;
+    // A recogniser still closing from Pause is released first, so its words are kept and it can
+    // never run beside the new one.
+    if (recRef.current) detach();
     setSpeechErr(null);
+    lastHeardRef.current = Date.now();
     const r = new C();
     r.lang = 'en-US';
     r.continuous = true;
@@ -323,14 +372,25 @@ function Answer({
     // beside a new one, and must not add text after Done.
     /* Rebuilt from the whole result list on every event, never appended: Android Chrome is reported
      * to resend earlier results, and some builds send each final as the whole transcript so far
-     * ("hello", then "hello world"). Appending doubled those words. A final that starts with the one
-     * before it replaces it. `base` is the text from before this recognition session. */
+     * ("hello", then "hello world"). Appending doubled those words. A final whose words start with
+     * the words of the one before replaces it; a final identical to the one before is dropped.
+     * Words, not letters: "no" after "I said no" is a new final, not a repeat. On Android, finals
+     * with confidence 0 are skipped (react-speech-recognition does the same for the same bug).
+     * `base` is the text from before this recognition session. */
+    const android = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+    const words = (s: string) => s.toLowerCase().split(/\s+/).filter(Boolean);
+    const startsWithWords = (a: string, b: string) => {
+      const wa = words(a);
+      const wb = words(b);
+      return wb.length > 0 && wb.length <= wa.length && wb.every((w, i) => wa[i] === w);
+    };
     let base = textRef.current;
     r.onstart = () => {
       base = textRef.current;
     };
     r.onresult = (e) => {
       if (recRef.current !== r || finishedRef.current) return;
+      lastHeardRef.current = Date.now();
       const finals: string[] = [];
       let mid = '';
       for (let i = 0; i < e.results.length; i++) {
@@ -342,9 +402,10 @@ function Answer({
           mid += (mid ? ' ' : '') + said;
           continue;
         }
+        if (android && res[0].confidence === 0) continue;
         const prev = finals[finals.length - 1];
-        if (prev !== undefined && said.toLowerCase().startsWith(prev.toLowerCase())) finals[finals.length - 1] = said;
-        else if (prev === undefined || !prev.toLowerCase().endsWith(said.toLowerCase())) finals.push(said);
+        if (prev !== undefined && startsWithWords(said, prev)) finals[finals.length - 1] = said;
+        else if (prev === undefined || words(prev).join(' ') !== words(said).join(' ')) finals.push(said);
       }
       if (finals.length) setText((base ? base.replace(/\s*$/, ' ') : '') + finals.join(' '));
       setInterim(mid);
@@ -364,15 +425,15 @@ function Answer({
     };
     r.onend = () => {
       if (recRef.current !== r) return;
-      setInterim('');
       if (listeningRef.current && !finishedRef.current) {
+        setInterim('');
         try {
           r.start();
         } catch {
           listeningRef.current = false;
-          setListening(false);
+          detach();
         }
-      } else setListening(false);
+      } else detach();
     };
     recRef.current = r;
     try {
@@ -385,20 +446,43 @@ function Answer({
     }
   };
 
-  const stopSpeech = () => {
+  /* Ask the recogniser to stop and wait for it (at most 800 ms): the last final result often
+   * arrives after stop(). Detaching at once threw those words away. */
+  const [closing, setClosing] = useState(false);
+  const stopSpeech = (): Promise<void> => {
     listeningRef.current = false;
     const r = recRef.current;
-    recRef.current = null;
-    r?.stop();
-    if (interim) setText((t) => (t ? t.replace(/\s*$/, ' ') : '') + interim.trim());
-    setInterim('');
-    setListening(false);
+    if (!r) {
+      setListening(false);
+      return Promise.resolve();
+    }
+    setClosing(true);
+    return new Promise((resolve) => {
+      let over = false;
+      const end = () => {
+        if (over) return;
+        over = true;
+        if (recRef.current === r) {
+          closeRef.current = null;
+          detach();
+        }
+        setClosing(false);
+        resolve();
+      };
+      closeRef.current = end;
+      setTimeout(end, 800);
+      try {
+        r.stop();
+      } catch {
+        end();
+      }
+    });
   };
 
-  const finish = () => {
+  const finish = async () => {
+    await stopSpeech();
     finishedRef.current = true;
-    const full = (text + (interim ? ' ' + interim : '')).trim();
-    stopSpeech();
+    const full = textRef.current.trim();
     setText(full);
     // Follow-ups have no keyword list of their own; scoring them against the parent's understated
     // them in the log.
@@ -445,6 +529,7 @@ function Answer({
     listeningRef.current = false;
     const r = recRef.current;
     recRef.current = null;
+    closeRef.current = null;
     r?.stop();
     writeDraft(draftKey, '');
     onNext();
@@ -468,11 +553,11 @@ function Answer({
           <div className="prep-controls">
             {canSpeak ? (
               listening ? (
-                <button type="button" className="prep-big on" onClick={stopSpeech}>
+                <button type="button" className="prep-big on" onClick={() => void stopSpeech()}>
                   Pause
                 </button>
               ) : (
-                <button type="button" className="prep-big" onClick={startSpeech}>
+                <button type="button" className="prep-big" disabled={closing} onClick={startSpeech}>
                   {text ? 'Keep talking' : 'Speak'}
                 </button>
               )
@@ -494,7 +579,7 @@ function Answer({
             }}
           />
           <div className="prep-controls">
-            <button type="button" className="prep-big" disabled={!(text + interim).trim()} onClick={finish}>
+            <button type="button" className="prep-big" disabled={closing || !(text + interim).trim()} onClick={() => void finish()}>
               Done
             </button>
             <button type="button" className="prep-link" onClick={leave}>
@@ -551,7 +636,7 @@ function Answer({
 
           {saveErr ? <SaveBlocked err={saveErr} noun="answer" onRetry={save} loginHref="/login?to=/prep" /> : null}
           {conflict ? (
-            <p className="prep-trap">The questions were reloaded since this page opened. Your answer is kept on this phone: reload the page and it will be in the box.</p>
+            <p className="prep-trap">This practice set was removed, so the answer cannot be saved. Open What you said above and copy it now.</p>
           ) : null}
 
           <div className="prep-controls">
@@ -603,7 +688,7 @@ function MineTab({ set, mine, onSaved }: { set: PrepSet; mine: Mine; onSaved: (k
           {set.data.mine
             .filter((m) => m.group === g)
             .map((m) => (
-              <MineBox key={m.key} setId={set.id} k={m.key} prompt={m.prompt} initial={mine[m.key]?.body ?? ''} onSaved={onSaved} />
+              <MineBox key={m.key} setId={set.id} k={m.key} prompt={m.prompt} initial={mine[m.key]?.body ?? ''} initialAt={mine[m.key]?.updatedAt ?? null} onSaved={onSaved} />
             ))}
         </div>
       ))}
@@ -611,12 +696,17 @@ function MineTab({ set, mine, onSaved }: { set: PrepSet; mine: Mine; onSaved: (k
   );
 }
 
-function MineBox({ setId, k, prompt, initial, onSaved }: { setId: string; k: string; prompt: string; initial: string; onSaved: (key: string, body: string) => void }) {
+function MineBox({ setId, k, prompt, initial, initialAt, onSaved }: { setId: string; k: string; prompt: string; initial: string; initialAt: string | null; onSaved: (key: string, body: string) => void }) {
   const draftKey = `prep:${setId}:mine:${k}`;
-  const [body, setBodyState] = useState(() => readDraft(draftKey) || initial);
+  /* The draft is stored with the time it was typed and used only if newer than the saved answer:
+   * an old draft on this phone must not cover, and then overwrite, a newer answer saved elsewhere. */
+  const [body, setBodyState] = useState(() => {
+    const d = readStamped(draftKey);
+    return d && (!initialAt || d.at > initialAt) ? d.body : initial;
+  });
   const setBody = (v: string) => {
     setBodyState(v);
-    writeDraft(draftKey, v.trim() === initial.trim() ? '' : v);
+    writeDraft(draftKey, v.trim() === initial.trim() ? '' : JSON.stringify({ body: v, at: new Date().toISOString() }));
   };
   const [last, setLast] = useState(initial);
   const [err, setErr] = useState<string | null>(null);

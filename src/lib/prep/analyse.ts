@@ -40,27 +40,64 @@ export function norm(text: string): string {
     .replace(/[^a-z0-9%$.,' ]+/g, ' ')
     .replace(/[.,]+(\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    .split(' ')
+    .map(canon)
+    .join(' ');
   return ` ${flat} `;
+}
+
+/* One spelling per word, applied to what he said and to every keyword alike. Speech recognition
+ * writes numbers as words or digits unpredictably and uses US spelling, so "four hours" must equal
+ * "4 hours" and "standardize" must equal "standardise". */
+const NUMBER_WORDS: Record<string, string> = {
+  zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
+  eleven: '11', twelve: '12', thirteen: '13', fourteen: '14', fifteen: '15', sixteen: '16', seventeen: '17', eighteen: '18',
+  nineteen: '19', twenty: '20', thirty: '30', forty: '40', fifty: '50', sixty: '60', seventy: '70', eighty: '80', ninety: '90',
+};
+function canon(w: string): string {
+  const n = NUMBER_WORDS[w];
+  if (n) return n;
+  // -ize forms to -ise, kept only where the stem is long enough not to touch "size" or "prize".
+  return w.length > 6 ? w.replace(/iz(e|es|ed|ing|ation|ations)$/, 'is$1') : w;
 }
 
 /* Trap words match any ending on the last word ("price" catches "prices", "priced"): missing a
  * warning word he really said is the costly mistake, an extra warning costs a glance. Keywords and
  * fillers stay whole-word. */
 function saysForm(hay: string, phrase: string): boolean {
-  const needle = norm(phrase).trim();
+  // "A unless B": a warning only when B was not said with it (a phrase that is fine inside the
+  // sentence the prep teaches, wrong on its own).
+  const [main = '', unless] = phrase.split(/\s+unless\s+/);
+  if (unless && saysForm(hay, unless)) return false;
+  // A trailing "$" means whole word, with a plural ending at most: "rag$" must not fire on "ragged".
+  const whole = main.trim().endsWith('$');
+  const needle = norm(main.replace(/\$\s*$/, '')).trim();
   if (needle === '') return false;
-  return hay.includes(` ${needle}`);
+  return whole ? saysKeyword(hay, needle) : hay.includes(` ${needle}`);
 }
 
 /* A keyword is whole-word, but its last word may carry a plural or possessive ending: "payment
- * plan" is said as "payment plans", "Accenture" as "Accenture's". Without this, reading the
+ * plan" is said as "payment plans", "Garden Co" as "Garden Co's". Without this, reading the
  * prepared answer word for word scored as low as 40% (adversary pass, 2026-12-13). Still no match
- * inside a longer word: "plan" never counts in "planning". */
+ * inside a longer word: "plan" never counts in "planning".
+ * A one-word keyword of 8+ letters also matches when speech splits it  ("GreenHouse" written as
+ * "green house"): checked against the text with the spaces between words removed, at a word
+ * start and a word end. */
 function saysKeyword(hay: string, phrase: string): boolean {
   const needle = norm(phrase).trim();
   if (needle === '') return false;
-  return [' ', 's ', 'es ', "'s ", "s' "].some((end) => hay.includes(` ${needle}${end}`));
+  if ([' ', 's ', 'es ', "'s ", "s' "].some((end) => hay.includes(` ${needle}${end}`))) return true;
+  if (needle.includes(' ') || needle.length < 8) return false;
+  const words = hay.trim().split(' ');
+  for (let i = 0; i < words.length; i++) {
+    let joined = words[i] ?? '';
+    for (let j = i + 1; j < Math.min(words.length, i + 4) && joined.length < needle.length + 3; j++) {
+      joined += words[j];
+      if ([needle, needle + 's', needle + "'s"].includes(joined)) return true;
+    }
+  }
+  return false;
 }
 
 function countPhrase(hay: string, phrase: string): number {
@@ -84,7 +121,11 @@ export function analyse(text: string, seconds: number, keywords: string[], trapP
   for (const k of keywords) (saysKeyword(hay, k) ? hit : missed).push(k);
   const caught = trapPhrases.filter((t) => saysForm(hay, t));
   // "price" inside "fixed price" is one slip, not two: drop a hit contained in a longer hit.
-  const traps = caught.filter((t) => !caught.some((o) => o !== t && norm(o).includes(norm(t))));
+  // Shown as the plain words: the "$" and "unless ..." markers are for the matcher only.
+  const label = (p: string) => (p.split(/\s+unless\s+/)[0] ?? p).replace(/\$\s*$/, '').trim();
+  const traps = caught
+    .filter((t) => !caught.some((o) => o !== t && norm(label(o)).includes(norm(label(t)))))
+    .map(label);
   const secs = Math.max(0, Math.round(seconds));
   const fillerTotal = fillers.reduce((s, f) => s + f.count, 0);
   const counts = new Map<string, number>();

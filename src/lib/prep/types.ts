@@ -16,7 +16,10 @@ export type Question = {
   partlyHis?: boolean;
   /** script: a prepared answer exists; shape: only what a good answer covers; his: only he has the facts. */
   mode?: 'script' | 'shape' | 'his';
-  followupPrepared?: string;
+  /** Prepared answers to the follow-ups, by the same index as `followups` (null where none).
+   *  Replaced a single `followupPrepared` shown under the LAST follow-up, which put the one
+   *  prepared answer under the wrong question (adversary pass 2, 2026-12-13). */
+  followupsPrepared?: (string | null)[];
 };
 
 export type MinePrompt = { key: string; group: string; prompt: string };

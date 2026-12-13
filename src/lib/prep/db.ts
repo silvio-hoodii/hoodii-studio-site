@@ -9,10 +9,7 @@ const DATABASE_URL = process.env.GYM_DATABASE_URL || process.env.KITCHEN_DATABAS
 if (!DATABASE_URL) throw new Error('GYM_DATABASE_URL is not set');
 const sql = neon(DATABASE_URL);
 
-export async function activeSet(): Promise<PrepSet | null> {
-  const rows = await sql`
-    select id, title, starts_at, data from prep_set where active order by updated_at desc limit 1`;
-  const r = rows[0];
+function toSet(r: Record<string, unknown> | undefined): PrepSet | null {
   if (!r) return null;
   return {
     id: String(r.id),
@@ -20,6 +17,19 @@ export async function activeSet(): Promise<PrepSet | null> {
     startsAt: r.starts_at ? new Date(r.starts_at as string).toISOString() : null,
     data: r.data as SetData,
   };
+}
+
+export async function activeSet(): Promise<PrepSet | null> {
+  const rows = await sql`
+    select id, title, starts_at, data from prep_set where active order by updated_at desc limit 1`;
+  return toSet(rows[0]);
+}
+
+/** Any set, active or not: writes go to the set the page was opened on. */
+export async function setById(id: string): Promise<PrepSet | null> {
+  if (!id) return null;
+  const rows = await sql`select id, title, starts_at, data from prep_set where id = ${id}`;
+  return toSet(rows[0]);
 }
 
 export async function attempts(setId: string): Promise<Attempt[]> {

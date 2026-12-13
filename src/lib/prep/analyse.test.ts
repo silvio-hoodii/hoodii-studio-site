@@ -35,6 +35,28 @@ assert.deepEqual(a.hit, ['garden plan', 'greenhouse', 'garden']);
 a = analyse('the planning and the planned', 30, ['plan'], []);
 assert.deepEqual(a.missed, ['plan']);
 
+// Speech spellings: a long product name split in two, numbers as words, US -ize.
+a = analyse('the green house team took four hours to standardize it', 30, ['greenhouse', '4 hours', 'standardise'], []);
+assert.deepEqual(a.hit, ['greenhouse', '4 hours', 'standardise']);
+a = analyse('in 30 seconds', 30, ['thirty seconds'], []);
+assert.deepEqual(a.hit, ['thirty seconds']);
+// ...but a split word never joins across into something else, and short words never join.
+a = analyse('a green field and a house', 30, ['greenhouse'], []);
+assert.deepEqual(a.missed, ['greenhouse']);
+a = analyse('the prize size', 30, ['prise'], []);
+assert.deepEqual(a.missed, ['prise']);
+// Trap "$" = whole word; "A unless B" = only when B is not said.
+a = analyse('a ragged edge', 5, [], ['rag$']);
+assert.deepEqual(a.traps, []);
+a = analyse('we used RAG for it', 5, [], ['rag$']);
+assert.deepEqual(a.traps, ['rag']);
+a = analyse('a team of 150', 5, [], ['team of 15$']);
+assert.deepEqual(a.traps, []);
+a = analyse('the old figure, said alone', 5, [], ['old figure unless new figure']);
+assert.deepEqual(a.traps, ['old figure']);
+a = analyse('the old figure; to be exact the new figure', 5, [], ['old figure unless new figure']);
+assert.deepEqual(a.traps, []);
+
 // Traps catch other endings of the last word, but never the middle of a word.
 a = analyse('both prices were fixed prices', 5, [], ['fixed price', 'price']);
 assert.deepEqual(a.traps, ['fixed price']);
@@ -63,8 +85,8 @@ assert.ok(norm('From 3 days to 30 seconds, 5% and $20K').includes(' 30 seconds '
 assert.ok(norm('$20K').includes('$20k'));
 
 // Repeated content words: three or more, stop words and short words ignored.
-a = analyse('billing billing billing that that that that the the the the process process', 30, [], []);
-assert.deepEqual(a.repeated, [{ word: 'billing', count: 3 }]);
+a = analyse('garden garden garden that that that that the the the the process process', 30, [], []);
+assert.deepEqual(a.repeated, [{ word: 'garden', count: 3 }]);
 // Filler rate only from 20 words up.
 assert.equal(analyse('um one two three', 10, [], []).fillerRate, null);
 a = analyse('um ' + 'word '.repeat(19), 30, [], []);
