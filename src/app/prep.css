@@ -19,7 +19,8 @@
 
 .prep-card { border-top: 2px solid var(--foreground); padding-top: .8rem; }
 .prep-who { margin: 0; font-size: .9rem; font-weight: 600; }
-.prep-flag { color: var(--destructive); font-weight: 500; }
+/* Not red: red on this page means a warning word he said. This only says the facts are his. */
+.prep-flag { color: var(--foreground); font-weight: 600; }
 .prep-q { font-size: 1.35rem; line-height: 1.35; margin: .4rem 0 1rem; font-weight: 600; }
 
 .prep-controls { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin: .7rem 0; }
@@ -72,7 +73,12 @@
 
 .prep-sheet table { border-collapse: collapse; width: 100%; }
 .prep-sheet th, .prep-sheet td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); padding: .4rem .3rem; }
-.prep-sheet th { font-family: var(--font-plex-mono); font-weight: 500; white-space: nowrap; }
+/* Figure above its meaning, one per row: side by side, the unbreakable figures ("5 points of market
+ * penetration") left the meaning a sliver and pushed the page 25 px past a phone screen (2026-12-13). */
+.prep-sheet tr { display: block; border-bottom: 1px solid var(--border); padding: .4rem 0; }
+.prep-sheet th, .prep-sheet td { display: block; border-bottom: 0; padding: 0 .3rem; }
+.prep-sheet th { font-family: var(--font-plex-mono); font-weight: 500; }
+.prep-sheet td { color: var(--muted-foreground); }
 .prep-sheet ul { padding-left: 1.1rem; }
 .prep-sheet li { margin: .4rem 0; }
 
