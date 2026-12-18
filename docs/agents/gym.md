@@ -101,6 +101,9 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   Press" alt was the plate-loaded incline (#101) and now carries its name; `bb-curl` reads "EZ Bar Curl
   (fixed bar)" (#105), id kept. Data repaired the same day from #102 #104 #106 #109-#112 #115, backup
   `HOODII/_archive/gym-corrections/2026-12-18-notes-100-115-before.json`.
+- **Next session = the one done longest ago, never the same half (lower or upper) the day after
+  (2026-12-18)**, after Lower 3 on Thursday offered Lower 1 on Friday. `pickNextDay` (round.mts,
+  round.test.ts); a cut-short session is still offered again first.
 - **A day done this round opens folded (2026-12-10)**, his words: "I could see all the other sessions,
   sets and logs ... it makes me feel like they have not been completed." `doneThisRound` (round.mts,
   round.test.ts) keeps the newest session of each day since the last `nextDay`, within 14 days, not

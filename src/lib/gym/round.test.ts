@@ -4,7 +4,7 @@
  *
  * The first case is his real week of 2026-12-10: Lower 1 next, and every other day done since it.
  */
-import { doneThisRound, type RoundRow } from './round.mts';
+import { doneThisRound, pickNextDay, type RoundRow } from './round.mts';
 
 const ROT = ['lo1', 'up1', 'lo2', 'up2', 'lo3'];
 const row = (date: string, day: string | null, setsLogged = 15, status: string | null = 'finished', extrasLogged = 0): RoundRow =>
@@ -32,6 +32,23 @@ eq('a cut-short next day is passed over, the rest still count',
 eq('free day and unknown keys are skipped', keys(doneThisRound([row('2026-12-08', 'free'), row('2026-12-08', null), ...real], ROT, 'lo1', '2026-12-10')), ['lo2', 'lo3', 'up1', 'up2']);
 eq('a session with nothing logged is not done', keys(doneThisRound([row('2026-12-08', 'up1', 0), row('2026-12-07', 'lo3')], ROT, 'lo1', '2026-12-10')), ['lo3']);
 eq('a lap stops the walk', keys(doneThisRound([row('2026-12-08', 'up2'), row('2026-12-07', 'lo3'), row('2026-12-06', 'up2'), row('2026-12-05', 'lo2')], ROT, 'lo1', '2026-12-10')), ['lo3', 'up2']);
+/* Which session is next (2026-12-18). Newest first. */
+const inOrder = ['lo3', 'up2', 'lo2', 'up1', 'lo1'];
+eq('lower 3 yesterday: not lower again', pickNextDay(inOrder, ROT, 1), 'up1');
+eq('lower 3 today: the next line is not lower either', pickNextDay(inOrder, ROT, 0), 'up1');
+eq('lower 3 two days ago: lower 1, as the rotation', pickNextDay(inOrder, ROT, 2), 'lo1');
+eq('then the day after upper 1: lower 1 was not skipped', pickNextDay(['up1', 'lo3', 'up2', 'lo2', 'lo1'], ROT, 1), 'lo1');
+eq('in order, the day after lower 1 is upper 1', pickNextDay(['lo1', 'lo3', 'up2', 'lo2', 'up1'], ROT, 1), 'up1');
+eq('nothing logged: the first day', pickNextDay([], ROT, null), 'lo1');
+eq('only lower 1 ever: the rotation order', pickNextDay(['lo1'], ROT, 3), 'up1');
+{
+  let days = inOrder; const seen: string[] = [];
+  for (let i = 0; i < 20; i++) { const n = pickNextDay(days, ROT, 1); seen.push(n); days = [n, ...days.filter((d) => d !== n)]; }
+  eq('20 days in a row: never the same half twice', seen.some((d, i) => i > 0 && d.slice(0, 2) === seen[i - 1]!.slice(0, 2)), false);
+  eq('20 days in a row: every session comes round', [...new Set(seen)].sort(), [...ROT].sort());
+}
+const now1218 = [row('2026-12-17', 'lo3'), row('2026-12-16', 'up2'), row('2026-12-12', 'lo2'), row('2026-12-11', 'up1'), row('2026-12-10', 'lo1')];
+eq('12-18: upper 1 next, lower 1 and upper 1 both open', keys(doneThisRound(now1218, ROT, 'up1', '2026-12-18')), ['lo2', 'lo3', 'up2']);
 eq('older than 14 days is not done', keys(doneThisRound([row('2026-11-20', 'up2')], ROT, 'lo1', '2026-12-10')), []);
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

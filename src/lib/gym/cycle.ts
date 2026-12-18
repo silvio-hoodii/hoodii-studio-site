@@ -2,6 +2,7 @@ import 'server-only';
 import { getRotationState } from './db';
 import { loadProgram } from './program';
 import { FREE_DAY, ROTATION, ROTATION_SINCE } from './program-shared';
+import { pickNextDay } from './round.mts';
 import type { DayKey } from './types';
 
 function dateDiffDays(a: string, b: string): number {
@@ -78,7 +79,8 @@ async function excludedIsodow(): Promise<number[]> {
   }
 }
 
-/** Rolling "what's next": the session after the last one done, in ROTATION order. Four since
+/** Rolling "what's next": the session done longest ago, never the half of the body he trained the day
+ * before (`pickNextDay` in round.mts, 2026-12-18); in order, that is ROTATION. Four since
  * 2026-10-04 (Lower 1, Upper 1, Lower 2, Upper 2); A and B alternated before that.
  *
  * READS THE APP'S LOG AND THE WATCH, since 2026-09-03. Until then it read the app only, on the
@@ -112,13 +114,12 @@ export async function computeNextUp(today: string): Promise<NextUp> {
   let lastDate: string | null = null;
   let daysSince: number | null = null;
   let cutShort = false;
-  let base = 0; // index into ROTATION of the session the rotation would offer from the app log alone
+  let repeat: DayKey | null = null;
 
   if (lastRow?.date) {
     const lastDay = lastRow.day as DayKey | null;
     lastDate = lastRow.date;
     daysSince = dateDiffDays(today, lastDate);
-    const idx = lastDay ? ROTATION.indexOf(lastDay) : -1;
     /* A DAY HE CUT SHORT IS NOT A DAY HE DID, so the rotation does not step past it.
      *
      * 2026-08-16, in the note box: "Didn't have that much time so can we just restart from here next
@@ -127,7 +128,7 @@ export async function computeNextUp(today: string): Promise<NextUp> {
      * of code moved him to Upper A and Lower A was simply gone. Answering that in prose would have
      * been telling him to remember something; the fix is that there is nothing to remember. */
     cutShort = lastRow.status === 'cutshort';
-    base = idx === -1 ? 0 : cutShort ? idx : (idx + 1) % ROTATION.length;
+    if (cutShort && lastDay) repeat = lastDay;
   }
 
   /* Watch sessions after the last logged rotation date, on dates the app has no session for, not on
@@ -137,7 +138,7 @@ export async function computeNextUp(today: string): Promise<NextUp> {
   const assumedDates = state.watchDates;
   const assumedFromWatch = assumedDates.length;
 
-  const rotationNext: DayKey = ROTATION[base]!;
+  const rotationNext: DayKey = repeat ?? pickNextDay(state.doneOrder, ROTATION, daysSince);
   /* NO SATURDAY SESSION SINCE 2026-09-06. Session C was folded into A and B on his word ("session c,
      whatever that is... fold"); the jumps and bounds are primers inside the two sessions now. The
      rotation is the whole schedule: whichever of A and B he did not do last. */

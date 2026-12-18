@@ -659,6 +659,8 @@ export async function getRotationState(
   since: string = '1970-01-01',
 ): Promise<{
   last: { date: string; day: string | null; status: string | null } | null;
+  /** Each of `keys` once, the most recently done first, under the same test of real work as `last`. */
+  doneOrder: string[];
   todayDay: string | null;
   watchDates: string[];
 }> {
@@ -691,6 +693,18 @@ export async function getRotationState(
     )
     select
       (select row_to_json(l) from last l) as last,
+      coalesce((
+        select array_agg(d.day order by d.date desc, d.newest desc nulls last) from (
+          select distinct on (s.day) s.day, s.date,
+            (select max(g.logged_at) from gym_set g where g.date = s.date and g.day = s.day
+                and coalesce(g.off_plan, false) = false and coalesce(g.estimated, false) = false) as newest
+          from gym_session s
+          where s.day = any(${keys})
+            and exists (select 1 from gym_set g where g.date = s.date and g.day = s.day and ${PERFORMED} and g.reps is not null and g.reps > 0
+                          and coalesce(g.off_plan, false) = false)
+          order by s.day, s.date desc
+        ) d
+      ), '{}') as done_order,
       (select t.day from gym_session t
         where t.date = ${today}
           and exists (select 1 from gym_set g where g.date = t.date and g.day = t.day and ${PERFORMED})
@@ -709,10 +723,11 @@ export async function getRotationState(
       ), '{}') as watch_dates
   `;
   const r = rows[0] as
-    | { last: { date: string; day: string | null; status: string | null } | null; today_day: string | null; watch_dates: string[] | null }
+    | { last: { date: string; day: string | null; status: string | null } | null; done_order: string[] | null; today_day: string | null; watch_dates: string[] | null }
     | undefined;
   return {
     last: r?.last ?? null,
+    doneOrder: r?.done_order ?? [],
     todayDay: r?.today_day ?? null,
     watchDates: r?.watch_dates ?? [],
   };

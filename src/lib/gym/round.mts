@@ -61,3 +61,32 @@ export function doneThisRound(
   }
   return out;
 }
+
+/* WHICH SESSION COMES NEXT, since 2026-12-18. His words, the morning after Lower 3: "even though I did
+ * lower yesterday to do lower again ... it doesn't take into account the fact that maybe I just go back
+ * to back and apply rest days in between." The rotation starts and ends on a lower day and counted on a
+ * weekend between them, so Lower 3 on a Thursday offered Lower 1 on the Friday.
+ *
+ * The session done longest ago comes next. With every day done in order that IS the rotation order. If
+ * the last session was yesterday or today, its half of the body (lower or upper) is passed over. Longest
+ * ago, not "one step on", because stepping from the Upper 1 he is sent to would skip Lower 1 for good.
+ *
+ * `daysNewestFirst`: each rotation day once, the most recently done first. `gapDays`: days from the last
+ * session to today. */
+const half = (day: string) => day.slice(0, 2);
+
+export function pickNextDay<K extends string>(
+  daysNewestFirst: readonly string[],
+  rotation: readonly K[],
+  gapDays: number | null,
+): K {
+  const last = daysNewestFirst[0];
+  const start = last ? rotation.indexOf(last as K) + 1 : 0;
+  /* From the day after the last one, so days never done keep the rotation's order. */
+  const order = rotation.map((_, i) => rotation[(start + i) % rotation.length]!);
+  const age = (d: K) => { const i = daysNewestFirst.indexOf(d); return i === -1 ? Infinity : i; };
+  const tooSoon = last !== undefined && gapDays !== null && gapDays <= 1;
+  const rested = tooSoon ? order.filter((d) => half(d) !== half(last)) : order;
+  const pool = rested.length ? rested : order;
+  return pool.reduce((best, d) => (age(d) > age(best) ? d : best));
+}

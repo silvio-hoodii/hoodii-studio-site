@@ -16,8 +16,9 @@ import type { Day, DayKey, Exercise, Alt, ExerciseType } from './types';
  *  lower. New keys, so no old row is read as one of these. A missed morning does not skip a session:
  *  the next one is the one after the last one done, as before. */
 export const DAY_ORDER: DayKey[] = ['lo1', 'up1', 'lo2', 'up2', 'lo3'];
-/** THE ROTATION: the next lifting session is the one after the last one done, in this order, and
- *  any length works. cycle.ts reads only this list. */
+/** THE ROTATION: the next lifting session is the one done longest ago, which in order is this list, but
+ *  never the same half of the body two days running (`pickNextDay` in round.mts, 2026-12-18: lo3 wraps
+ *  to lo1). It reads the half off the first two letters of the key. cycle.ts reads only this list. */
 export const ROTATION: DayKey[] = ['lo1', 'up1', 'lo2', 'up2', 'lo3'];
 /** The first day of the current rotation. Watch lifts before it are not steps of it: without this,
  *  a rotation with nothing logged under its keys yet counted every watch lift ever recorded. */
