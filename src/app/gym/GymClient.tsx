@@ -444,6 +444,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   /* The card whose "Other lift" search is open, and what is typed in it. One at a time, like the note. */
   const [otherOpen, setOtherOpen] = useState<string | null>(null);
   const [otherQuery, setOtherQuery] = useState('');
+  /* THE EXTRA BOX SEARCHES AS HE TYPES (2026-12-18, his #108: "Picker fpr did something else is so bad
+     how do i find something I don't need a lost I need to search fast"). It was a <datalist>, which a
+     phone shows as a native list. `extraPick` is the lift he tapped, so its id is the catalogue's even
+     when the shown name differs from the datalist's. The rest fill gets the same search (`fillQuery`). */
+  const [extraPick, setExtraPick] = useState<{ id: string; name: string } | null>(null);
+  const [fillQuery, setFillQuery] = useState('');
+  /* An extra set's "remove" asks once: the index in the list armed by the first tap. */
+  const [rmArmed, setRmArmed] = useState<number | null>(null);
   /* Finish pressed with sets still to do: the page asks once (see the Finish button). */
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [exNoteKind, setExNoteKind] = useState<NoteKind | null>(null);
@@ -1103,7 +1111,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   function logExtra() {
     const name = extraName.trim();
     if (!name) return;
-    const id = extraIdFor(name);
+    const id = extraPick && extraPick.name === name ? extraPick.id : extraIdFor(name);
     /* NO SET INDEX. The server derives it, inside the insert, from what is already in the table.
      *
      * This counted `extraLog.filter(...).length + 1`, and `extraLog` is React state the hydrate
@@ -1126,6 +1134,32 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     });
     setExtraLog((prev) => [...prev, { id, name, weight: extraWeight, reps: extraReps }]);
     setExtraReps('');
+  }
+
+  /** TAKES BACK ONE EXTRA SET (his #106, 2026-12-11: "how do i edit one that I added already that 36 24
+   *  is duplicated"). To edit one he removes it and adds it again; the box is refilled with its numbers.
+   *  The server deletes the newest row with this lift and these numbers (deleteOffPlanSet), so the add of
+   *  that same set still on its way is awaited first: a delete that overtook its insert would find
+   *  nothing, and the set would come back on the next reload. */
+  async function removeExtra(i: number) {
+    const e = extraLog[i];
+    if (!e) return;
+    setRmArmed(null);
+    setExtraLog((prev) => prev.filter((_, j) => j !== i));
+    setExtraName(e.name);
+    setExtraPick({ id: e.id, name: e.name });
+    setExtraWeight(e.weight);
+    setExtraReps(e.reps);
+    const adds = [...inflightRef.current.entries()].filter(([k]) => k.startsWith(`extra:${date}:${e.id}:`)).map(([, p]) => p);
+    await Promise.allSettled(adds);
+    /* An add still queued from offline goes first; if it cannot, this remove queues behind it (the
+       queue replays in order), so the pair still lands as add-then-remove. */
+    if ([...pendingRef.current.keys()].some((k) => k.startsWith(`extra:${date}:${e.id}:`))) await retryPending();
+    void write(`rmextra:${date}:${e.id}:${Date.now()}`, '/gym/api/set', {
+      date, exerciseId: e.id, removeOffPlan: true,
+      weight: e.weight === '' ? null : Number(e.weight),
+      reps: e.reps === '' ? null : Number(e.reps),
+    });
   }
 
   /** The catalogue's id for a name he picked, case aside; a slug of what he typed when the catalogue
@@ -1353,6 +1387,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   function chooseFill(key: string, cand: FillCandidate) {
     setFills((prev) => ({ ...prev, [key]: cand }));
     setFillOpen(null);
+    setFillQuery('');
   }
 
   /* CLEARING IS ONLY OFFERED WHILE NOTHING IS LOGGED, and the guard is in the render rather than
@@ -2232,14 +2267,25 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                     </div>
                     {otherOpen === ex.id && (() => {
                       const q = otherQuery.trim();
-                      const found = q
+                      /* A HIT THAT CANNOT GO ON THIS CARD IS SHOWN, NOT DROPPED (2026-12-18). On 12-11 he
+                         typed what he did on the High Row card and "Lat Pulldown" matched, sat on another
+                         card, and was filtered out without a word: his #103, "impossible to switch". It
+                         stays in the list, greyed, saying where it is. */
+                      const hits = q
                         ? searchLifts(q, quickIndex, quickPrefer, 12)
                           .map((e) => anyLifts.find((a) => a.id === e.id))
-                          .filter((a): a is Alt => !!a && a.id !== eff.id && freeForCard(a.id))
+                          .filter((a): a is Alt => !!a && a.id !== eff.id)
                           .slice(0, 8)
                         : [];
+                      const found = hits.filter((a) => freeForCard(a.id));
+                      const blockedWhy = (id: string): string => {
+                        const card = blocks.flatMap((b) => b.exercises).find((e) => effOf(e).id === id);
+                        if (card) return 'on its own card today';
+                        if (fillIdsNow.has(id)) return 'in a rest today';
+                        return 'logged as an extra today';
+                      };
                       const typedId = q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-                      const exact = found.some((a) => a.name.toLowerCase() === q.toLowerCase());
+                      const exact = hits.some((a) => a.name.toLowerCase() === q.toLowerCase());
                       const pick = (a: Alt) => { swapExercise(ex.id, a); setOtherOpen(null); setOtherQuery(''); };
                       return (
                         <div className="other-pick">
@@ -2254,8 +2300,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                             autoCorrect="off"
                             spellCheck={false}
                           />
-                          {found.map((a) => (
+                          {hits.map((a) => found.includes(a) ? (
                             <button className="other-opt" key={a.id} onClick={() => pick(a)}>{a.name}</button>
+                          ) : (
+                            <button className="other-opt" key={a.id} disabled>{a.name} · {blockedWhy(a.id)}</button>
                           ))}
                           {q.length >= 3 && !exact && typedId && freeForCard(typedId) && (
                             <button
@@ -2582,14 +2630,47 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                   <button className="fill-toggle" onClick={() => setFillOpen(fillOpen === key ? null : key)}>
                     {fillOpen === key ? 'Nothing, leave the rest empty' : `Do something in the ${lead.rest} rest? ▾`}
                   </button>
-                  {fillOpen === key && (
+                  {fillOpen === key && (() => {
+                    /* A SEARCH ABOVE THE LIST (2026-12-18). His #108/#109 on 12-12, on the RDL card: he
+                       did 16 kg curls between sets and wrote "how do i find something I don't need a
+                       lost I need to search fast". The legal list stays as what shows before he types;
+                       what he did is data, so typing reaches every lift not already in use today. */
+                    const fq = fillQuery.trim();
+                    const fhits = fq
+                      ? searchLifts(fq, quickIndex, quickPrefer, 10)
+                        .map((e) => anyLifts.find((a) => a.id === e.id))
+                        .filter((a): a is Alt => !!a && !takenNow.has(a.id))
+                        .slice(0, 6)
+                      : [];
+                    return (
                     <div className="fill-list">
+                      <input
+                        className="other-search"
+                        type="search"
+                        value={fillQuery}
+                        onChange={(e) => setFillQuery(e.target.value)}
+                        placeholder="Type what you did: curl, raise..."
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                      />
+                      {fq ? (
+                        <div className="other-pick">
+                          {fhits.map((a) => (
+                            <button className="other-opt" key={a.id} onClick={() => {
+                              const known = offer.find((c) => c.id === a.id);
+                              chooseFill(key, known ?? { id: a.id, name: a.name, zone: a.zone, station: a.station, group: '', logged: 0, lastWeight: null, where: '' });
+                            }}>{a.name}</button>
+                          ))}
+                          {!fhits.length && <div className="quiet">Nothing by that name. Use the quick log at the top.</div>}
+                        </div>
+                      ) : null}
                       {/* THE LIST IS ALREADY LEGAL. Every option here passed the same station and
                           adjacency test content/gym/validate.mjs enforces, so nothing offered can be
                           refused later. The old tool got this backwards and recommended three
                           pairings the gate rejects; its own header records why that is worse than
                           suggesting nothing. */}
-                      {offer.map((c) => (
+                      {!fq && offer.map((c) => (
                         <button className="fill-opt" key={c.id} onClick={() => chooseFill(key, c)}>
                           <div className="fill-opt-name">{c.name}</div>
                           <div className="fill-opt-meta quiet">
@@ -2605,7 +2686,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                         </button>
                       ))}
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
               );
             }
@@ -2734,14 +2816,33 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         * to send and got wiped out of the box is gone from the world. */}
       {!free && !stations && !folded && <div className="extra-box">
         <div className="section-label">Did something else? Log it</div>
+        {/* NO <datalist> HERE since 2026-12-18 (his #108): the phone drew it as a native list to scroll.
+            Matches show as buttons under the box while he types, the same search as "Other lift". */}
         <input
           className="extra-name"
-          list="gym-extra-names"
+          type="search"
           value={extraName}
-          onChange={(e) => setExtraName(e.target.value)}
-          placeholder="Hanging knee raise"
-          autoCapitalize="sentences"
+          onChange={(e) => { setExtraName(e.target.value); setExtraPick(null); }}
+          placeholder="Type it: curl, abduction, lat pull..."
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
         />
+        {(() => {
+          const q = extraName.trim();
+          if (!q || (extraPick && extraPick.name === q)) return null;
+          const hits = searchLifts(q, quickIndex, quickPrefer, 6);
+          if (!hits.length) return null;
+          return (
+            <div className="other-pick">
+              {hits.map((h) => (
+                <button className="other-opt" key={h.id} onClick={() => { setExtraName(h.name); setExtraPick({ id: h.id, name: h.name }); }}>
+                  {h.name}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
         <div className="extra-row">
           <input className="extra-num" inputMode="decimal" value={extraWeight}
                  onChange={(e) => setExtraWeight(e.target.value)} placeholder={U} />
@@ -2756,6 +2857,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                 {e.name}
                 {e.weight ? ` ${e.weight} ${U}` : ''}
                 {e.reps ? ` x ${e.reps}` : ''}
+                {' · '}
+                {rmArmed === i ? (
+                  <>
+                    <button className="extra-rm" onClick={() => void removeExtra(i)}>take it out, numbers back in the box</button>
+                    {' · '}
+                    <button className="extra-rm" onClick={() => setRmArmed(null)}>keep</button>
+                  </>
+                ) : (
+                  <button className="extra-rm" onClick={() => setRmArmed(i)}>edit</button>
+                )}
               </div>
             ))}
           </div>

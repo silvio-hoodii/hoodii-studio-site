@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { appendOffPlanSet, upsertSet, SetConflict } from '@/lib/gym/db';
+import { appendOffPlanSet, deleteOffPlanSet, upsertSet, SetConflict } from '@/lib/gym/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,18 @@ export async function POST(req: Request) {
      *
      * Handled before the `setIdx` check on purpose: an off-plan request carries no index, and the
      * server's is the only one used. */
+    /* TAKING BACK AN EXTRA SET (2026-12-18, his note #106). Same route, so the probe's write stub and
+       the auth gate already cover it. See deleteOffPlanSet in db.ts for what it may touch. */
+    if (b?.removeOffPlan) {
+      if (!b?.date || !b?.exerciseId) {
+        return NextResponse.json({ ok: false, error: 'date and exerciseId required' }, { status: 400 });
+      }
+      const n = (v: unknown) => (v == null || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+      const removed = await deleteOffPlanSet({ date: String(b.date), exerciseId: String(b.exerciseId), weight: n(b.weight), reps: n(b.reps) });
+      revalidatePath('/');
+      return NextResponse.json({ ok: true, removed });
+    }
+
     if (b?.offPlan) {
       if (!b?.date || !b?.exerciseId) {
         return NextResponse.json({ ok: false, error: 'date and exerciseId required' }, { status: 400 });

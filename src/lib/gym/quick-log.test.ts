@@ -226,6 +226,15 @@ const search: [string, string, string][] = [
   ['incline chest press', 'machine-chest-press', 'lo3'],
   ['db hip thrust', 'machine-hip-thrust', 'lo3'],
   ['hip thr', 'smith-hip-thrust', 'lo3'],
+  /* 12-11, his #102 and #104: the two plate-loaded machines he could not find on Upper 1. */
+  ['plate loaded lat pulldown', 'plate-lat-pulldown', 'up1'],
+  ['lat pull', 'plate-lat-pulldown', 'up1'],
+  ['chest supported row', 'plate-chest-row', 'up1'],
+  ['chest supported row machine', 'plate-chest-row', 'up2'],
+  /* 12-12, his #108/#109: what he typed into the extra box and the RDL's rest. */
+  ['db curl', 'bicep-curl', 'lo2'],
+  ['abduct', 'machine-hip-abduction', 'up1'],
+  ['ez curl', 'bb-curl', 'up1'],
 ];
 for (const [text, want, day] of search) {
   const got = searchLifts(text, index, preferOn(day)).map((e) => e.id);

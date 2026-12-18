@@ -327,6 +327,18 @@
           "confidence": "stated",
           "evidence": "He used it on 2026-11-18: 40 kg a side, 3x6.",
           "sharedInOneWindow": false
+        },
+        "plate-pulldown": {
+          "name": "Lat pulldown, plate-loaded",
+          "confidence": "stated",
+          "evidence": "His note #102, 2026-12-11, on the High Row card: \"Plate loaded lat pulldown 80kg per side, replace i could fin it\". He used it that day.",
+          "sharedInOneWindow": false
+        },
+        "plate-row": {
+          "name": "Chest-supported row, plate-loaded",
+          "confidence": "stated",
+          "evidence": "His note #104, 2026-12-11, on the Lat Pulldown card: \"Xhest supperre row plate loaded machine 40kg perside\". He used it that day.",
+          "sharedInOneWindow": false
         }
       }
     },

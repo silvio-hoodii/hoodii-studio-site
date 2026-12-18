@@ -354,6 +354,7 @@
 .training .swap-revert,
 .training .ex-skip,
 .training .ex-unskip,
+.training .extra-rm,
 .training .logged-as-show,
 .training .exnote-move {
   display: inline-flex;
@@ -393,6 +394,7 @@
   border: 0; border-bottom: 1px solid var(--border);
 }
 .training .other-typed { color: var(--muted-foreground); font-family: var(--font-mono); font-size: 13px; }
+.training .other-opt:disabled { color: var(--muted-foreground); cursor: default; }
 
 /* ---- rest timer bar. Sticky rather than fixed-overlay, same reasoning as .kos .rail. ---- */
 .training .timer-bar {

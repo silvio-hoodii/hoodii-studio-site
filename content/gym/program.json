@@ -578,7 +578,7 @@
               ]
             },
             {
-              "name": "BB Curl (fixed bar)",
+              "name": "EZ Bar Curl (fixed bar)",
               "sets": 3,
               "reps": "8",
               "rest": "90s",
@@ -713,10 +713,10 @@
                 },
                 {
                   "id": "machine-chest-press",
-                  "name": "Machine Chest Press",
+                  "name": "Incline Chest Press (plate-loaded, kg a side)",
                   "zone": "machines",
                   "station": "chest-press",
-                  "cue": "A press on a machine, moderate rather than heavy: the barbell bench is where the press gets pushed. Set the seat so the handles line up with the MIDDLE of your chest. Press out until the arms are straight without locking hard, then come back slowly until you feel the stretch. Shoulder blades stay pinned back against the pad."
+                  "cue": "A press on a machine, moderate rather than heavy: the barbell bench is where the press gets pushed. Set the seat so the handles line up with the MIDDLE of your chest. Press out until the arms are straight without locking hard, then come back slowly until you feel the stretch. Shoulder blades stay pinned back against the pad. Plates load on each arm: log the plates on ONE side."
                 }
               ]
             },
@@ -814,6 +814,13 @@
                   "zone": "cable",
                   "station": "cable-row",
                   "cue": "Sit tall, pull the handle to your stomach, squeeze the shoulder blades, arms straight on the way back."
+                },
+                {
+                  "id": "plate-chest-row",
+                  "name": "Chest-Supported Row (plate-loaded, kg a side)",
+                  "zone": "machines",
+                  "station": "plate-row",
+                  "cue": "Chest on the pad, pull the handles back until the elbows pass your body, squeeze the shoulder blades, arms straight at the front. Each arm has its own plates: log the plates on ONE side."
                 }
               ]
             },
@@ -867,6 +874,13 @@
                   "zone": "machines",
                   "station": "assisted-pullup",
                   "cue": "Counterweight set for 8 clean reps. Log the counterweight; it should go DOWN over time."
+                },
+                {
+                  "id": "plate-lat-pulldown",
+                  "name": "Lat Pulldown (plate-loaded, kg a side)",
+                  "zone": "machines",
+                  "station": "plate-pulldown",
+                  "cue": "Thighs under the pads, pull the handles down to your upper chest, elbows down to the ribs, then let them rise until the arms are straight. Each arm has its own plates: log the plates on ONE side."
                 }
               ]
             }
@@ -901,7 +915,7 @@
               "progression": "weight"
             },
             {
-              "name": "BB Curl (fixed bar)",
+              "name": "EZ Bar Curl (fixed bar)",
               "sets": 3,
               "reps": "8",
               "rest": "90s",
@@ -1355,6 +1369,13 @@
                   "station": "bench",
                   "reps": "12",
                   "cue": "For when every pull-up bar and pulldown is taken. Lie across a bench, one dumbbell held in both hands over your chest, arms nearly straight. Lower it behind your head until you feel the stretch under your armpits, then pull it back over your chest with the same straight arms. Lats, the same muscles as the pull-up."
+                },
+                {
+                  "id": "plate-lat-pulldown",
+                  "name": "Lat Pulldown (plate-loaded, kg a side)",
+                  "zone": "machines",
+                  "station": "plate-pulldown",
+                  "cue": "Thighs under the pads, pull the handles down to your upper chest, elbows down to the ribs, then let them rise until the arms are straight. Each arm has its own plates: log the plates on ONE side."
                 }
               ]
             }
@@ -1390,6 +1411,13 @@
                   "zone": "benchDb",
                   "station": "bench",
                   "cue": "Chest on an incline bench, a dumbbell in each hand, pull both to your ribs. Log one dumbbell's weight."
+                },
+                {
+                  "id": "plate-chest-row",
+                  "name": "Chest-Supported Row (plate-loaded, kg a side)",
+                  "zone": "machines",
+                  "station": "plate-row",
+                  "cue": "Chest on the pad, pull the handles back until the elbows pass your body, squeeze the shoulder blades, arms straight at the front. Each arm has its own plates: log the plates on ONE side."
                 }
               ],
               "log": true,
@@ -1590,10 +1618,10 @@
                 },
                 {
                   "id": "machine-chest-press",
-                  "name": "Machine Chest Press",
+                  "name": "Incline Chest Press (plate-loaded, kg a side)",
                   "zone": "machines",
                   "station": "chest-press",
-                  "cue": "A press on a machine, moderate rather than heavy: the barbell bench is where the press gets pushed. Set the seat so the handles line up with the MIDDLE of your chest. Press out until the arms are straight without locking hard, then come back slowly until you feel the stretch. Shoulder blades stay pinned back against the pad."
+                  "cue": "A press on a machine, moderate rather than heavy: the barbell bench is where the press gets pushed. Set the seat so the handles line up with the MIDDLE of your chest. Press out until the arms are straight without locking hard, then come back slowly until you feel the stretch. Shoulder blades stay pinned back against the pad. Plates load on each arm: log the plates on ONE side."
                 }
               ]
             },

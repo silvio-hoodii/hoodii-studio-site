@@ -944,6 +944,15 @@
           "station": "low-row",
           "loadable": true,
           "note": "Added 2026-11-18 for Smart Fit Pizarro. He logs the plates on ONE side, as he wrote it."
+        },
+        {
+          "id": "plate-chest-row",
+          "name": "Chest-Supported Row (plate-loaded, kg a side)",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "plate-row",
+          "loadable": true,
+          "note": "Added 2026-12-18 from his note #104 (12-11): \"chest supported row plate loaded machine 40kg per side\". Its own id, not the DB chest-supported row: another load scale. He logs ONE side."
         }
       ],
       "jointAction": "Scapular retraction, shoulder extension and horizontal abduction, elbow flexion. Bent-over variants add trunk anti-flexion.",
@@ -982,6 +991,15 @@
           "aliases": [
             "lat-pulldown-alt"
           ]
+        },
+        {
+          "id": "plate-lat-pulldown",
+          "name": "Lat Pulldown (plate-loaded, kg a side)",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "plate-pulldown",
+          "loadable": true,
+          "note": "Added 2026-12-18 from his note #102 (12-11): \"Plate loaded lat pulldown 80kg per side\". Its own id, not the cable pulldown: a plate side is not a stack. He logs ONE side."
         },
         {
           "id": "assisted-pullup",
@@ -1242,12 +1260,12 @@
         },
         {
           "id": "bb-curl",
-          "name": "BB Curl (fixed bar)",
+          "name": "EZ Bar Curl (fixed bar)",
           "implement": "barbell",
           "zone": "benchDb",
           "station": null,
           "loadable": true,
-          "note": "Fixed barbells, no plates, 12 to 46 kg straight and EZ (his notes 2026-11-26). First logged 2026-11-27, note #84: 38 kg x 8 x 3. The step between bars is not known."
+          "note": "Fixed barbells, no plates, 12 to 46 kg straight and EZ (his notes 2026-11-26). First logged 2026-11-27, note #84: 38 kg x 8 x 3. The step between bars is not known. Named EZ since 2026-12-18, his note #105 on the card: \"This is ez bar too, same bar\" (the overhead extension beside it was already EZ). Id kept, so the history stays."
         },
         {
           "id": "cable-curl",
