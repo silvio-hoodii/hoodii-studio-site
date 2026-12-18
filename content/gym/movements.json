@@ -947,7 +947,7 @@
         },
         {
           "id": "plate-chest-row",
-          "name": "Chest-Supported Row (plate-loaded, kg a side)",
+          "name": "Plate-Loaded Chest-Supported Row (kg a side)",
           "implement": "machine",
           "zone": "machines",
           "station": "plate-row",
@@ -994,7 +994,7 @@
         },
         {
           "id": "plate-lat-pulldown",
-          "name": "Lat Pulldown (plate-loaded, kg a side)",
+          "name": "Plate-Loaded Lat Pulldown (kg a side)",
           "implement": "machine",
           "zone": "machines",
           "station": "plate-pulldown",

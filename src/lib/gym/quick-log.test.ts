@@ -69,6 +69,13 @@ const cases: [string, Want[], string?][] = [
   ['standing bb press 15kg per side x 5 x 3', [{ id: 'bb-overhead-press', sets: S3(50, 5) }]],
   ['bb row 30kg per side x7x3', [{ id: 'bb-row', sets: S3(80, 7) }], 'up2'],
   ['incline chest press 25 per side x10x3', [{ id: 'machine-chest-press', sets: S3(25, 10) }], 'up2'],
+  /* 2026-12-18: the plate-loaded twins are read only when he says so; the plain lift reads as before. */
+  ['lat pulldown 93x6x3', [{ id: 'lat-pulldown', sets: S3(93, 6) }], 'lo1'],
+  ['lat pulldown 93x6x3', [{ id: 'lat-pulldown', sets: S3(93, 6) }], 'up1'],
+  ['lat pulldown machine 50x10x3', [{ id: 'lat-pulldown', sets: S3(50, 10) }], 'up1'],
+  ['chest supported row 28x10x3', [{ id: 'chest-supported-row', sets: S3(28, 10) }], 'up2'],
+  ['plate loaded lat pulldown 80x6x3 per side', [{ id: 'plate-lat-pulldown', sets: S3(80, 6) }], 'up1'],
+  ['chest supported row machine 40x6x3', [{ id: 'plate-chest-row', sets: S3(40, 6) }], 'up1'],
   ['goblet squat 30x10x3 per side', [{ id: 'heavy-goblet-squat', ok: false }]],
   ['barbell curls 10x8x3 per side', [{ id: 'bb-curl', ok: false }]],
   ['bb row 30x7 35x6 per side', [{ id: 'bb-row', ok: false }], 'up2'],

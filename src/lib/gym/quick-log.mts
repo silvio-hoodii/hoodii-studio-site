@@ -161,15 +161,35 @@ function score(q: string[], c: string[], vocab: Set<string>): { s: number; stron
   return { s: hit * 2 - missC * 0.5 - missQ * 0.3, strong };
 }
 
+/* A PLATE-LOADED TWIN OF A LIFT HE ALREADY LOGS BY NAME (2026-12-18). "plate" and "loaded" are filler and
+   the name's brackets are dropped, so the plate machines read exactly like the lift they share a name
+   with: on adding them, "lat pulldown 93x6x3" went to the note (a tie) on every day and "chest supported
+   row 28x10x3" logged the machine instead of the dumbbell row. A twin is read only when his words say
+   plate or machine, and then the plain lift steps aside; otherwise the plain lift is read, as before. */
+/* "machine" names the row's twin (the dumbbell row is no machine) but not the pulldown's: the cable
+   pulldown is a pin machine too. */
+const PLATE_TWIN: Record<string, { base: string; says: RegExp }> = {
+  'plate-lat-pulldown': { base: 'lat-pulldown', says: /\bplates?\b|\bplate[- ]?loaded\b/i },
+  'plate-chest-row': { base: 'chest-supported-row', says: /\bplates?\b|\bplate[- ]?loaded\b|\bmachine\b/i },
+};
+/** Ids the reader leaves out for this text: a twin his words do not name, or the plain lift when they do. */
+function twinSkips(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const [twin, { base, says }] of Object.entries(PLATE_TWIN)) out.add(says.test(text) ? base : twin);
+  return out;
+}
+
 /** The best lift for a phrase. `prefer` ranks ids on today's card first on a tie, then the week's. */
 export function matchLift(text: string, index: QuickEntry[], prefer: (id: string) => number = () => 0):
   { entry: QuickEntry; s: number } | null {
   const q = tokens(text);
   if (!q.length) return null;
   const vocab = vocabOf(index);
+  const skip = twinSkips(text);
   /* Each lift's best score over its names. */
   const byId = new Map<string, { entry: QuickEntry; s: number }>();
   for (const e of index) {
+    if (skip.has(e.id)) continue;
     const names = [e.name, ...(e.phrases ?? []), ...(PHRASES[e.id] ?? [])];
     for (const n of names) {
       const c = tokens(n);

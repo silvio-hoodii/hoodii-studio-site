@@ -817,7 +817,7 @@
                 },
                 {
                   "id": "plate-chest-row",
-                  "name": "Chest-Supported Row (plate-loaded, kg a side)",
+                  "name": "Plate-Loaded Chest-Supported Row (kg a side)",
                   "zone": "machines",
                   "station": "plate-row",
                   "cue": "Chest on the pad, pull the handles back until the elbows pass your body, squeeze the shoulder blades, arms straight at the front. Each arm has its own plates: log the plates on ONE side."
@@ -877,7 +877,7 @@
                 },
                 {
                   "id": "plate-lat-pulldown",
-                  "name": "Lat Pulldown (plate-loaded, kg a side)",
+                  "name": "Plate-Loaded Lat Pulldown (kg a side)",
                   "zone": "machines",
                   "station": "plate-pulldown",
                   "cue": "Thighs under the pads, pull the handles down to your upper chest, elbows down to the ribs, then let them rise until the arms are straight. Each arm has its own plates: log the plates on ONE side."
@@ -1372,7 +1372,7 @@
                 },
                 {
                   "id": "plate-lat-pulldown",
-                  "name": "Lat Pulldown (plate-loaded, kg a side)",
+                  "name": "Plate-Loaded Lat Pulldown (kg a side)",
                   "zone": "machines",
                   "station": "plate-pulldown",
                   "cue": "Thighs under the pads, pull the handles down to your upper chest, elbows down to the ribs, then let them rise until the arms are straight. Each arm has its own plates: log the plates on ONE side."
@@ -1414,7 +1414,7 @@
                 },
                 {
                   "id": "plate-chest-row",
-                  "name": "Chest-Supported Row (plate-loaded, kg a side)",
+                  "name": "Plate-Loaded Chest-Supported Row (kg a side)",
                   "zone": "machines",
                   "station": "plate-row",
                   "cue": "Chest on the pad, pull the handles back until the elbows pass your body, squeeze the shoulder blades, arms straight at the front. Each arm has its own plates: log the plates on ONE side."
