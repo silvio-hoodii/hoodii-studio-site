@@ -87,6 +87,20 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   the catch-all and the reload treat it as one; the reload rebuilds it from `anyLifts` (page.tsx) or the
   row's name. Lifts already on a card or logged as an extra are not offered. Probe:
   `otherLiftSearchSwapsTheCardAndLogs`; its selectors exclude `.alt-other` from the chip tests.
+- **Every lift picker searches as he types, and an extra set can be taken back (2026-12-18)**, his notes
+  #100 to #108 on 12-11 and 12-12 ("Picker fpr did something else is so bad ... I need to search fast";
+  "how do i edit one that I added already that 36 24 is duplicated"). The "Did something else" box has
+  no `<datalist>` (a phone draws it as a native list): `searchLifts` hits show as buttons and a tap
+  keeps the hit's id (`extraPick`). Each extra set has "edit", then "take it out, numbers back in the
+  box": `removeOffPlan` on `/gym/api/set` deletes the newest off-plan, non-fill row with that lift and
+  those numbers on that date (`deleteOffPlanSet`), after any add of that lift in flight or queued.
+  The rest fill ("Do something in the rest?") has the same search above its legal list. "Other lift"
+  shows a hit it cannot use greyed with where it is ("on its own card today") instead of dropping it.
+  Plate-loaded lat pulldown and chest-supported row (`plate-lat-pulldown`, `plate-chest-row`, kg a
+  side, his #102/#104) are their own ids and alts on Upper 1 and Upper 2. The up1/lo3 "Machine Chest
+  Press" alt was the plate-loaded incline (#101) and now carries its name; `bb-curl` reads "EZ Bar Curl
+  (fixed bar)" (#105), id kept. Data repaired the same day from #102 #104 #106 #109-#112 #115, backup
+  `HOODII/_archive/gym-corrections/2026-12-18-notes-100-115-before.json`.
 - **A day done this round opens folded (2026-12-10)**, his words: "I could see all the other sessions,
   sets and logs ... it makes me feel like they have not been completed." `doneThisRound` (round.mts,
   round.test.ts) keeps the newest session of each day since the last `nextDay`, within 14 days, not

@@ -34,7 +34,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, error: 'date and exerciseId required' }, { status: 400 });
       }
       const n = (v: unknown) => (v == null || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
-      const removed = await deleteOffPlanSet({ date: String(b.date), exerciseId: String(b.exerciseId), weight: n(b.weight), reps: n(b.reps) });
+      const removed = await deleteOffPlanSet({ date: String(b.date), exerciseId: String(b.exerciseId), weight: n(b.weight), reps: n(b.reps),
+        fillFor: typeof b.fillFor === 'string' && b.fillFor ? b.fillFor : null });
       revalidatePath('/');
       return NextResponse.json({ ok: true, removed });
     }

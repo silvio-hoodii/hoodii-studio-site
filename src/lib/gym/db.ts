@@ -338,17 +338,21 @@ export async function appendOffPlanSet(s: {
  *  feature is shit how do i edit one that I added already that 36 24 is duplicated". An extra set could
  *  only ever be added. The client never knows the index (the server picks it, see above), so the set is
  *  named by what he sees: the lift and its numbers on that date. Identical rows are interchangeable, so
- *  the newest one goes. Only an off-plan row that fills no rest: a card's or a partner's set is never
- *  touched here. Returns how many rows went (0 or 1), so a retried delete cannot take a second one
+ *  the newest one goes. Only an off-plan row: a card's set is never touched here (a card row is never
+ *  off_plan without a fill_for, see upsertSet). Returns how many rows went (0 or 1), so a retried delete cannot take a second one
  *  unless he asked twice: the client sends one request per tap, keyed by the tap. */
 export async function deleteOffPlanSet(s: {
-  date: string; exerciseId: string; weight: number | null; reps: number | null;
+  date: string; exerciseId: string; weight: number | null; reps: number | null; fillFor: string | null;
 }): Promise<number> {
+  /* `::real`, THE COLUMN'S OWN TYPE. Compared as numeric, a stored real 22.3 is 22.2999992 and matched
+     nothing, so the set came back on reload (adversary, 2026-12-18; seen on Neon: real vs numeric false,
+     real vs real true). `fill_for` as the list row carries it: an orphan fill (its lead on another tab)
+     shows in the extras list too, and only that row may go. */
   const rows = await sql`
     delete from gym_set where id = (
       select id from gym_set
-       where date = ${s.date} and exercise_id = ${s.exerciseId} and off_plan and fill_for is null
-         and weight is not distinct from ${s.weight}::numeric and reps is not distinct from ${s.reps}::numeric
+       where date = ${s.date} and exercise_id = ${s.exerciseId} and off_plan and fill_for is not distinct from ${s.fillFor}
+         and weight is not distinct from ${s.weight}::real and reps is not distinct from ${s.reps}::real
        order by set_idx desc limit 1)
     returning id
   `;

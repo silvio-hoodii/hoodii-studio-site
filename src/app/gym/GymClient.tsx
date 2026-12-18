@@ -362,7 +362,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [typedDay, setTypedDay] = useState<Record<string, string>>({});
   /* Names of the lifts in today's rows, for the catch-all line below the quick log. */
   const [rowNames, setRowNames] = useState<Record<string, string>>({});
-  const [extraLog, setExtraLog] = useState<{ id: string; name: string; weight: string; reps: string }[]>([]);
+  const [extraLog, setExtraLog] = useState<{ id: string; name: string; weight: string; reps: string; fillFor?: string | null }[]>([]);
   /* The free day's cards: picked and not yet logged (cards with a set come back from `extraLog`),
      what is typed in each card's one entry row, and his last session of each for the ghost. */
   const [freeAdded, setFreeAdded] = useState<{ id: string; name: string }[]>([]);
@@ -904,7 +904,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             name: r.exercise_name ?? r.exercise_id,
             weight: r.weight != null ? String(r.weight) : '',
             reps: r.reps != null ? String(r.reps) : '',
+            fillFor: r.fill_for ?? null,
           })));
+        /* The list was just replaced: an armed "take it out" would point at another row. */
+        setRmArmed(null);
         setSets((prev) => {
           const next = { ...prev };
           /* OFF-PLAN ROWS ARE NOT CARD ROWS. They share the exercise_id key space with prescribed
@@ -1156,7 +1159,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
        queue replays in order), so the pair still lands as add-then-remove. */
     if ([...pendingRef.current.keys()].some((k) => k.startsWith(`extra:${date}:${e.id}:`))) await retryPending();
     void write(`rmextra:${date}:${e.id}:${Date.now()}`, '/gym/api/set', {
-      date, exerciseId: e.id, removeOffPlan: true,
+      date, exerciseId: e.id, removeOffPlan: true, fillFor: e.fillFor ?? null,
       weight: e.weight === '' ? null : Number(e.weight),
       reps: e.reps === '' ? null : Number(e.reps),
     });
@@ -2639,7 +2642,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                     const fhits = fq
                       ? searchLifts(fq, quickIndex, quickPrefer, 10)
                         .map((e) => anyLifts.find((a) => a.id === e.id))
-                        .filter((a): a is Alt => !!a && !takenNow.has(a.id))
+                        .filter((a): a is Alt => !!a && !takenNow.has(a.id) && !otherDayIds.has(a.id))
                         .slice(0, 6)
                       : [];
                     return (
