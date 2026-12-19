@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { LIGHT } from '@/lib/tokens.generated';
 
-/* THE WEB MANIFEST. Adds the icon and the standalone window on a phone's home screen; no service worker,\n * nothing cached. Stripped on 2026-11-02: the only shortcut left is the gym. */
+/* THE WEB MANIFEST. Adds the icon and the standalone window on a phone's home screen; no service worker,\n * nothing cached. Stripped on 2026-11-02 to the gym; the bar joined it on 2026-12-19. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Silvio Neyra',
@@ -26,6 +26,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'Gym', short_name: 'Gym', url: '/gym' },
+      { name: 'Bar', short_name: 'Bar', url: '/bar' },
     ],
   };
 }

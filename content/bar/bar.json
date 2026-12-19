@@ -1,0 +1,492 @@
+{
+  "$comment": "The home bar at /bar. Every recipe sentence is copied from the page built with him on 2026-12-15 and 2026-12-18 (HOODII/Interests/topics/home-bar-inventory-and-recipes.html, now a pointer here). **x** renders bold. `needs` names items in `items`; a drink whose need is marked out says so. `when` on a line shows it only for that answer to a question in `facts`. Agents never mark an item have/low/out: he does, on the page. The whisky sour was tested at the party on 12-18; `tested: false` marks ideas not tried yet.",
+  "jigger": "**Jigger, 1 oz side:** 2 oz = full, twice. 1 oz = full, once. ¾ oz = three quarters full. ½ oz = half full.",
+  "groups": [
+    { "id": "shaken", "name": "Shaken" },
+    { "id": "stirred", "name": "Stirred, no shaker" },
+    { "id": "easy", "name": "Easy ones, no shaker" },
+    { "id": "na", "name": "No alcohol" },
+    { "id": "big", "name": "Jug and toast" },
+    { "id": "next", "name": "Ideas to try next (not tested yet)" }
+  ],
+  "glasses": {
+    "short": "Short, wide glass",
+    "tall": "Tall glass",
+    "wine": "Wine glass",
+    "flute": "Narrow glass (flute)",
+    "jug": "Jug of at least 1.5 L"
+  },
+  "drinks": [
+    {
+      "id": "sour",
+      "name": "Whisky sour",
+      "group": "shaken",
+      "glass": "short",
+      "tested": true,
+      "summary": "whisky, lime, goma, egg white",
+      "needs": ["whisky", "lime", "goma"],
+      "optional": { "egg": "No egg: skip step 3 and shake once, with the ice." },
+      "versions": [
+        {
+          "glasses": 2,
+          "intro": "Short, wide glasses. No wine for now.",
+          "steps": [
+            { "text": "Fill **2 glasses** with new ice and set them aside." },
+            {
+              "text": "In the empty shaker, with no ice, put:",
+              "items": [
+                "**whisky (4 oz)**: fill the 1 oz side 4 times",
+                "**lime juice (1½ oz)**: fill it once, then halfway",
+                "**goma (1 oz)**: fill it once",
+                "**egg white (1 oz)**: fill it once"
+              ]
+            },
+            { "text": "Close it and shake hard for **15 seconds**. Keep a finger on the small cap.", "timer": 15 },
+            { "text": "Open it, add **ice (6 to 8 cubes)**, and close it." },
+            { "text": "Shake hard for **15 to 20 seconds**, until the metal feels very cold.", "timer": 20 },
+            { "text": "Take off only the small cap. Pour a little into each glass, going back and forth, so both get the same drink and foam." },
+            { "text": "Making 2 more right now? Save the ice (see below). If not, throw it away and rinse the shaker." }
+          ]
+        },
+        {
+          "glasses": 1,
+          "intro": "Short, wide glass. No wine for now.",
+          "steps": [
+            { "text": "Fill **1 glass** with new ice and set it aside." },
+            {
+              "text": "In the empty shaker, with no ice, put:",
+              "items": [
+                "**whisky (2 oz)**: fill the 1 oz side twice",
+                "**lime juice (¾ oz)**: three quarters full",
+                "**goma (½ oz)**: half full",
+                "**egg white (½ oz)**: half full"
+              ]
+            },
+            { "text": "Close it and shake hard for **15 seconds**. Keep a finger on the small cap.", "timer": 15 },
+            { "text": "Open it, add **ice (6 cubes)**, and close it." },
+            { "text": "Shake hard for **15 to 20 seconds**, until the metal feels very cold.", "timer": 20 },
+            { "text": "Take off only the small cap and pour into the glass." },
+            { "text": "Throw the ice away and rinse the shaker." }
+          ]
+        }
+      ],
+      "notes": [
+        { "title": "Reuse the ice for the next 2", "glasses": 2, "box": true, "text": "After pouring, tip the shaker ice into an empty cup. Do steps 1 to 3 with the shaker empty. In step 4, pour off the water from the cup, put the old ice back in the shaker, and add 2 or 3 new cubes. Reuse it **one time**, right away, and only for another sour with egg. Then throw it away and wash the shaker and the cup." },
+        { "title": "No egg", "text": "Skip step 3 and shake once, with the ice." },
+        { "title": "Don't make 3 or 4 at once", "text": "The shaker gets too full." },
+        { "title": "To make it a New York Sour later", "text": "Leave 1 or 2 cm empty in each glass. Pour Gran Tinto wine (½ oz) into each one, very slowly over the back of a spoon. Don't stir." }
+      ]
+    },
+    {
+      "id": "smash",
+      "name": "Whisky with mint and lime",
+      "group": "shaken",
+      "glass": "short",
+      "tested": false,
+      "summary": "whisky, lime, goma, mint",
+      "needs": ["whisky", "lime", "goma", "mint"],
+      "versions": [
+        {
+          "glasses": 1,
+          "intro": "1 glass. Short, wide glass. No egg.",
+          "steps": [
+            { "text": "Fill the glass with ice and set it aside." },
+            { "text": "In the shaker, put **mint (8 green leaves)** and **goma (½ oz)**. Press the leaves gently 5 times with the handle of a wooden spoon." },
+            { "text": "Add **whisky (2 oz)**, **lime juice (¾ oz)** and **ice (6 cubes)**." },
+            { "text": "Close it and shake hard for 15 seconds.", "timer": 15 },
+            { "text": "Take off only the small cap and pour into the glass." },
+            { "text": "Put **mint (2 or 3 leaves)** on top." }
+          ]
+        }
+      ],
+      "notes": [
+        { "title": "With blueberries", "text": "In step 2, add **blueberries (8)** and press until they burst." }
+      ]
+    },
+    {
+      "id": "boul",
+      "name": "Whisky, Campari and Martini Rosso",
+      "group": "stirred",
+      "glass": "short",
+      "tested": false,
+      "summary": "whisky, Campari, Martini Rosso, orange",
+      "taste": "Strong and bitter. No shaker.",
+      "needs": ["whisky", "campari", "rosso", "orange"],
+      "versions": [
+        {
+          "glasses": 1,
+          "intro": "1 glass. Short, wide glass. Strong and bitter. No shaker.",
+          "steps": [
+            { "text": "Fill the glass with ice." },
+            { "text": "Pour in **whisky (1½ oz)**, **Campari (1 oz)** and **Martini Rosso (1 oz)**." },
+            { "text": "Stir with a long spoon for 30 seconds.", "timer": 30 },
+            { "text": "Add **orange (1 round slice)**." }
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "negroni",
+      "name": "Negroni",
+      "group": "stirred",
+      "glass": "short",
+      "tested": true,
+      "summary": "gin, Campari, Martini Rosso, orange",
+      "taste": "Strong and bitter. No shaker.",
+      "needs": ["gin", "campari", "rosso", "orange"],
+      "versions": [
+        {
+          "glasses": 1,
+          "intro": "1 glass. Short, wide glass. Strong and bitter. No shaker.",
+          "steps": [
+            { "text": "Fill the glass with **ice (5 or 6 big cubes)**." },
+            { "text": "Pour in **Tanqueray gin (1 oz)**, **Campari (1 oz)** and **Martini Rosso (1 oz)**." },
+            { "text": "Stir with a long spoon for 20 to 30 seconds, until the glass feels very cold.", "timer": 30 },
+            { "text": "Add **orange (1 round slice)**, about as thick as a pencil." }
+          ]
+        }
+      ],
+      "notes": [
+        { "title": "Too bitter?", "text": "Add Sprite (2 oz) and stir once." }
+      ]
+    },
+    {
+      "id": "whisky-sprite",
+      "name": "Whisky and Sprite",
+      "group": "easy",
+      "glass": "tall",
+      "tested": false,
+      "summary": "whisky, lime, Sprite",
+      "needs": ["whisky", "lime", "sprite"],
+      "versions": [
+        { "glasses": 1, "steps": [ { "text": "Fill the glass with ice. Add whisky (2 oz), lime juice (½ oz) and cold Sprite (4 oz). Stir once." } ] }
+      ],
+      "notes": []
+    },
+    {
+      "id": "campari-oj",
+      "name": "Campari and orange juice",
+      "group": "easy",
+      "glass": "tall",
+      "tested": false,
+      "summary": "Campari, orange juice",
+      "needs": ["campari", "oj"],
+      "versions": [
+        { "glasses": 1, "steps": [ { "text": "Fill the glass with ice. Add Campari (1½ oz) and cold orange juice (4 oz). Stir for 5 seconds." } ] }
+      ],
+      "notes": []
+    },
+    {
+      "id": "gin-tonic",
+      "name": "Gin and tonic",
+      "group": "easy",
+      "glass": "tall",
+      "tested": false,
+      "summary": "gin, tonic (Mr Perkins), lime",
+      "needs": ["gin", "perkins", "lime"],
+      "blockedBy": { "perkins": "soda" },
+      "ifUnknown": { "perkins": "Only if the Perkins label says tonic" },
+      "versions": [
+        { "glasses": 1, "steps": [ { "text": "Fill the glass with ice. Add Tanqueray gin (1½ oz), cold tonic (4 oz) and a squeeze of lime (1 quarter). Stir once." } ] }
+      ],
+      "notes": [
+        { "title": "Only if the Perkins label says tonic", "when": { "perkins": "unknown" }, "text": "" }
+      ]
+    },
+    {
+      "id": "fizz",
+      "name": "Honey and lime fizz",
+      "group": "na",
+      "glass": "tall",
+      "tested": false,
+      "summary": "honey mix, lime, Mr Perkins, mint",
+      "needs": ["honey", "lime", "perkins"],
+      "versions": [
+        {
+          "glasses": 1,
+          "intro": "1 glass. Tall glass.",
+          "before": "**First make the honey mix**, because plain honey sticks to the ice. Put ½ cup of honey and ½ cup of hot water in a jar. Stir until it is one smooth liquid, then cool it in the fridge. Makes enough for about 8 glasses.",
+          "steps": [
+            { "text": "Cut 1 lime across the middle into thin round slices, about 3 mm thick, with the peel on. Keep 2 slices per glass." },
+            { "text": "In a tall glass, put honey mix (1 oz) and lime juice (1 oz). Stir for 5 seconds.", "when": { "perkins": ["soda", "unknown"] } },
+            { "text": "In a tall glass, put honey mix (½ oz) and lime juice (1 oz). Stir for 5 seconds.", "when": { "perkins": "tonic" } },
+            { "text": "Fill the glass with ice. Slide the 2 lime slices between the ice and the side of the glass." },
+            { "text": "Add cold Mr Perkins (5 oz). Stir once, slowly." },
+            { "text": "Put a few mint leaves on top." }
+          ]
+        }
+      ],
+      "notes": [
+        { "title": "If the Perkins is tonic", "when": { "perkins": "unknown" }, "text": "Use only ½ oz of honey mix, because tonic is already sweet. It will taste a little bitter." },
+        { "title": "Perkins is tonic", "when": { "perkins": "tonic" }, "text": "It will taste a little bitter." },
+        { "title": "With Sprite", "text": "Leave out the honey." },
+        { "title": "Babies", "text": "Don't give honey to babies under 1 year old." }
+      ]
+    },
+    {
+      "id": "coconut",
+      "name": "Coconut and orange, frozen",
+      "group": "na",
+      "glass": "wine",
+      "tested": false,
+      "summary": "cream of coconut, orange juice, lime, blender",
+      "needs": ["coconut", "oj", "lime"],
+      "versions": [
+        {
+          "glasses": 2,
+          "intro": "Blender, 2 glasses.",
+          "steps": [
+            { "text": "Put 3 oz cream of coconut, 8 oz (1 cup) cold orange juice, 1 oz lime juice and 2 cups of ice in the blender." },
+            { "text": "Blend for about 30 seconds, until there are no big pieces of ice.", "timer": 30 },
+            { "text": "Pour into 2 glasses." }
+          ]
+        }
+      ],
+      "notes": [
+        { "title": "With alcohol", "text": "Add 3 oz of cachaça or vodka before blending. Keep it apart from the no-alcohol ones." }
+      ]
+    },
+    {
+      "id": "tinto",
+      "name": "Tinto de verano",
+      "group": "big",
+      "glass": "jug",
+      "tested": true,
+      "summary": "Gran Tinto, lime, orange, Sprite (about 6 glasses)",
+      "needs": ["grantinto", "lime", "orange", "sprite"],
+      "versions": [
+        {
+          "glasses": 6,
+          "intro": "1 jug, about 6 glasses. Serve in wine glasses.",
+          "steps": [
+            { "text": "In a jug of at least 1.5 L, mix 1 bottle of Gran Tinto, the juice of 2 limes, and 5 orange pieces (round slices cut in half, peel on)." },
+            { "text": "Cover it and put it in the fridge for 1 to 2 hours." },
+            { "text": "Just before serving, add 500 ml (2 cups) of cold Sprite. Stir once, slowly. Taste it: if it is too sweet, squeeze in another lime." },
+            { "text": "Pour into glasses full of ice. Put 1 orange piece and a few mint leaves in each glass." }
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "toast",
+      "name": "Champagne toast with the rosemary tree",
+      "group": "big",
+      "glass": "flute",
+      "tested": true,
+      "summary": "champagne, red grapes, rosemary",
+      "needs": ["champagne", "grapes", "rosemary"],
+      "versions": [
+        {
+          "glasses": 1,
+          "steps": [
+            { "text": "Cut a piece of rosemary 7 to 10 cm long. Pull the leaves off the bottom 3 cm." },
+            { "text": "Put 3 or 4 small, cold red grapes in a narrow glass, tight around the bare stem so it stands up." },
+            { "text": "Tilt the glass and pour very cold champagne slowly down the side." }
+          ]
+        }
+      ],
+      "notes": [
+        { "title": "Your test", "text": "Blueberries floated, grapes stayed down." }
+      ]
+    },
+    {
+      "id": "pisco-sour",
+      "name": "Pisco sour",
+      "group": "next",
+      "glass": "short",
+      "tested": false,
+      "summary": "the same steps as the whisky sour, with pisco",
+      "needs": ["pisco", "lime", "goma"],
+      "versions": [ { "glasses": 1, "steps": [ { "text": "The same steps as the whisky sour, with pisco." } ] } ],
+      "notes": []
+    },
+    {
+      "id": "caipirinha",
+      "name": "Caipirinha",
+      "group": "next",
+      "glass": "short",
+      "tested": false,
+      "summary": "cachaça, lime and sugar, pressed in the glass",
+      "needs": ["cachaca", "lime"],
+      "versions": [ { "glasses": 1, "steps": [ { "text": "Cachaça, lime and sugar, pressed in the glass. Not written out yet." } ] } ],
+      "notes": []
+    },
+    {
+      "id": "blue-margarita",
+      "name": "Blue margarita",
+      "group": "next",
+      "glass": "short",
+      "tested": false,
+      "summary": "tequila, lime and the blue curaçao",
+      "needs": ["tequila", "lime", "curacao"],
+      "versions": [ { "glasses": 1, "steps": [ { "text": "Tequila, lime and the blue curaçao. Not written out yet." } ] } ],
+      "notes": []
+    }
+  ],
+  "swaps": [
+    { "need": "goma", "use": "honey", "whenFact": { "goma": "bad" }, "title": "No goma", "text": "Use the same amount of honey mix (see Honey and lime fizz)." }
+  ],
+  "facts": [
+    {
+      "key": "perkins",
+      "q": "Does the Mr Perkins label say tonic or soda water?",
+      "options": [ { "value": "tonic", "label": "Tonic (bitter and sweet)" }, { "value": "soda", "label": "Soda water (plain)" } ]
+    },
+    {
+      "key": "goma",
+      "q": "Is the goma still good? Wipe the mouth of the bottle and pour a little into a clear glass. Cloudy, bits in it or smells sour means bad.",
+      "options": [ { "value": "good", "label": "Clear, still good" }, { "value": "bad", "label": "Bad, thrown out" } ]
+    }
+  ],
+  "itemGroups": [
+    { "id": "bottles", "name": "Bottles" },
+    { "id": "fresh", "name": "Fresh and mixers" }
+  ],
+  "items": [
+    { "id": "whisky", "group": "bottles", "short": "whisky", "name": "Whisky for cocktails", "note": "Johnnie Walker Red 1.125 L (about two thirds or more), J&B 1.125 L, Ballantine's Finest (small), Clan Campbell, Teacher's minis" },
+    { "id": "yemonks", "group": "bottles", "name": "Ye Monks Scotch", "note": "**Don't open.** Looks old and still sealed. Check its value first", "keep": true },
+    { "id": "campari", "group": "bottles", "short": "Campari", "name": "Campari", "note": "2 bottles: one nearly full, one low" },
+    { "id": "rosso", "group": "bottles", "short": "Martini Rosso", "name": "Martini Rosso, 750 ml", "note": "The red vermouth the recipes ask for. Refrigerate after opening" },
+    { "id": "gin", "group": "bottles", "short": "gin", "name": "Tanqueray gin", "note": "Open" },
+    { "id": "curacao", "group": "bottles", "short": "blue curaçao", "name": "Le Mans blue curaçao, 750 ml", "note": "Looked nearly full" },
+    { "id": "goma", "group": "bottles", "short": "goma", "name": "Wislan jarabe de goma", "note": "Looked nearly full. The cap looks rusty" },
+    { "id": "wislan", "group": "bottles", "name": "Wislan granadina, amargo, sour apple", "note": "Sour apple is partly used" },
+    { "id": "pisco", "group": "bottles", "short": "pisco", "name": "Pisco (Santiago Queirolo)" },
+    { "id": "tequila", "group": "bottles", "short": "tequila", "name": "Tequila (Jose Cuervo)" },
+    { "id": "vodka", "group": "bottles", "name": "Vodka (Russkaya)" },
+    { "id": "cachaca", "group": "bottles", "short": "cachaça", "name": "Cachaça (Ypióca)" },
+    { "id": "sipping", "group": "bottles", "name": "Mandatario XO; Père Jules Calvados", "note": "Better for sipping" },
+    { "id": "liqueurs", "group": "bottles", "name": "Crema de menta, Toé liqueur", "note": "Both partly used" },
+    { "id": "brandies", "group": "bottles", "name": "Poblete Torre Blanca, Hammer apricot brandy" },
+    { "id": "moyobamba", "group": "bottles", "name": "Orange bottle, label says Moyobamba", "note": "Not identified. Photo of the full label needed" },
+    { "id": "finestcall", "group": "bottles", "name": "Finest Call mango and strawberry", "note": "Check dates. Throw out if it smells sour, has mold, the lid is bulging, or it was opened and left out of the fridge" },
+    { "id": "coconut", "group": "bottles", "short": "cream of coconut", "name": "Cream of coconut (Wislan and Réal)", "note": "Check dates. Throw out if it smells sour, has mold, the lid is bulging, or it was opened and left out of the fridge" },
+    { "id": "grantinto", "group": "bottles", "short": "Gran Tinto", "name": "Tabernero Gran Tinto (Malbec)", "note": "Semi-dry. Use in cocktails" },
+    { "id": "borgona", "group": "bottles", "name": "Tabernero Borgoña", "note": "Semi-dry" },
+    { "id": "champagne", "group": "fresh", "short": "champagne", "name": "Champagne", "note": "Very cold" },
+    { "id": "lime", "group": "fresh", "short": "limes", "name": "Limes", "note": "Each lime drink needs 1 or 2" },
+    { "id": "egg", "group": "fresh", "short": "eggs", "name": "Eggs (for the whites)", "note": "1 large egg gives about 1 oz, enough for 2 drinks" },
+    { "id": "orange", "group": "fresh", "short": "oranges", "name": "Oranges" },
+    { "id": "oj", "group": "fresh", "short": "orange juice", "name": "Orange juice" },
+    { "id": "sprite", "group": "fresh", "short": "Sprite", "name": "Sprite" },
+    { "id": "perkins", "group": "fresh", "short": "Mr Perkins", "name": "Mr Perkins" },
+    { "id": "honey", "group": "fresh", "short": "honey", "name": "Honey" },
+    { "id": "mint", "group": "fresh", "short": "mint", "name": "Mint" },
+    { "id": "rosemary", "group": "fresh", "short": "rosemary", "name": "Rosemary" },
+    { "id": "grapes", "group": "fresh", "short": "grapes", "name": "Small red grapes" },
+    { "id": "blueberries", "group": "fresh", "name": "Blueberries" }
+  ],
+  "tonight": [
+    {
+      "title": "Put on the bar",
+      "items": [
+        "Shaker, jigger, long spoon, normal spoon, wooden spoon",
+        "Knife, cutting board, bottle opener and corkscrew",
+        "A bowl of ice with a big spoon or tongs, so nobody uses their hands",
+        "A second bowl of ice for the egg white jar",
+        "A bucket for old ice and peels, 2 cloths, napkins, straws",
+        "A jug of water and glasses for it",
+        "Something to eat"
+      ]
+    },
+    {
+      "title": "Do early",
+      "items": [
+        "Squeeze 10 limes into a jar, through a small strainer to catch seeds. Close it and keep it cold. Use it the same day.",
+        "Count the limes left. Each lime drink needs 1 or 2, so buy about 15 more if you can.",
+        "Make the honey mix and cool it.",
+        "Check the goma (see Bottles) and the dates on the coconut creams.",
+        "Read the Perkins label: tonic or soda water?",
+        "Put the wine, champagne, Sprite, juice and Perkins in the fridge.",
+        "Rinse the mint, rosemary, grapes and blueberries. Dry them with a paper towel.",
+        "Make one whisky sour and taste it."
+      ]
+    }
+  ],
+  "during": [
+    "Rinse the shaker with water after every drink, and wash it with soap after using egg.",
+    "Use new ice in each glass. Never put shaker ice in a glass.",
+    "Keep the no-alcohol drinks in a different place, with a paper label.",
+    "Anyone who drinks takes a taxi or has a driver who didn't drink."
+  ],
+  "howto": [
+    {
+      "id": "measure",
+      "title": "Measuring",
+      "body": "Use the small metal measuring cup (the jigger), on its **1 oz side**.",
+      "list": [
+        "**2 oz** = fill the 1 oz side to the top, twice",
+        "**1 oz** = fill it to the top, once (30 ml, or 2 tablespoons)",
+        "**¾ oz** = fill it three quarters full",
+        "**½ oz** = fill it halfway, once (15 ml, or 1 tablespoon)"
+      ]
+    },
+    {
+      "id": "egg",
+      "title": "Egg whites",
+      "body": "Only the clear part is used, never the yellow yolk. It adds a smooth white foam and almost no flavor. **1 drink = ½ oz of egg white. 1 large egg gives about 1 oz, enough for 2 drinks.** A light yellow tint is fine: it only makes a bit less foam.",
+      "steps": [
+        "Use fresh, refrigerated eggs with clean shells and no cracks. Wash your hands.",
+        "Put out 2 small cups and 1 clean jar with a lid.",
+        "Tap the middle of an egg on the counter. Open it over the first cup, keeping the yolk in one half of the shell.",
+        "Move the yolk gently from one half of the shell to the other, 3 or 4 times. The clear part falls into the cup.",
+        "Drop the yolk into the second cup.",
+        "Look at the clear part. If it is clean, pour it into the jar. If there are a few yellow spots, scoop them out with a clean spoon. If the yolk broke and it is very yellow, don't use that egg, and wash the cup.",
+        "Do the same with each egg, always over the small cup first.",
+        "Stir the jar with a clean fork for 10 seconds. Then pour from the jar into the jigger, holding it over an empty cup. A spoon does not work.",
+        "Close the jar and keep it in the fridge. At the bar, stand it in a bowl of ice.",
+        "Throw away what is left at the end of the night."
+      ],
+      "warn": "**The egg is raw.** Tell people before serving it. Don't give it to anyone pregnant, elderly, or with a weak immune system. The drink also works without egg."
+    },
+    {
+      "id": "shaker",
+      "title": "How the shaker works",
+      "body": "It has 3 parts: the big cup, the top with holes, and the small round cap.",
+      "steps": [
+        "Put the ingredients in the big cup.",
+        "Push the top with holes firmly onto the cup. Push the small cap onto the top.",
+        "Hold it with two hands: one on the bottom, and one on top with a finger pressing the small cap down.",
+        "Shake hard, up and down, over your shoulder.",
+        "To serve, take off **only the small cap** and pour. The holes hold back the ice."
+      ],
+      "warn": "**Never shake Sprite, sparkling water or champagne.** The gas can push the lid off.",
+      "after": "If the top gets stuck, hold the cup under warm water for a few seconds and twist."
+    },
+    {
+      "id": "glasses",
+      "title": "Which glass",
+      "rows": [
+        ["**Short and wide**, flat bottom, no stem (whisky glass)", "Whisky sour, whisky with mint, whisky with Campari, Negroni"],
+        ["**Tall and straight**, no stem (like a water or soda glass)", "Whisky and Sprite, Campari and orange juice, gin and tonic, honey and lime fizz"],
+        ["**Big and round, with a stem** (wine glass)", "Tinto de verano, frozen coconut and orange"],
+        ["**Tall and very narrow, with a stem** (champagne flute)", "Champagne toast with grapes and rosemary"]
+      ],
+      "after": "**Not enough of one kind?** Short glass: use a small wine glass. Tall glass: use a big wine glass. Flute: use your narrowest glass, with more grapes to hold up the rosemary."
+    },
+    {
+      "id": "champagne",
+      "title": "Opening the champagne",
+      "steps": [
+        "Make sure it is very cold, and don't shake it. Warm bottles spray.",
+        "Take off the foil. Point the bottle away from people, lamps and windows.",
+        "Put your thumb on top of the cork and keep it there. Untwist the wire loop about 6 half turns, and leave the wire on the cork.",
+        "Cover the cork with a cloth and hold it tightly.",
+        "With the other hand, slowly turn the **bottle**, not the cork. Let the cork come out slowly with a small hiss."
+      ]
+    }
+  ],
+  "learned": {
+    "date": "December 18",
+    "items": [
+      "**Whisky sour:** 1 oz of lime per glass was too much. ¾ oz was better. The goma was about right.",
+      "**New York Sour** (the same drink with red wine on top): you liked it.",
+      "**Two at a time** works. The shaker ice can be used for one more round.",
+      "**Measuring egg white:** a spoon doesn't work. Stir the jar with a fork, then pour from the jar into the jigger, holding it over an empty cup.",
+      "**Separating eggs:** open each one over its own small cup, so one broken yolk doesn't get into the rest.",
+      "**Champagne toast:** blueberries float, grapes stay down."
+    ]
+  }
+}

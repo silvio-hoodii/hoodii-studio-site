@@ -12,7 +12,7 @@ This version has breaking changes. APIs, conventions, and file structure may all
 
 ## What this repo is
 
-**A gym log and one collector.** Built for an audience of one. **Since 2026-12-03 `/` redirects to `/gym`** (his ruling of 2026-12-02: "hoodii studio only thing i use is the gym app"); the static name page is deleted, and so are `content/curio`, `content/french`, `content/kitchen` and `content/usage` (their tables were dropped or are read elsewhere; git has the files).
+**A gym log, a home bar (`/bar`, since 2026-12-19, his ask: "turn the home bar that we built into an actual app") and one collector.** Built for an audience of one. **Since 2026-12-03 `/` redirects to `/gym`** (his ruling of 2026-12-02: "hoodii studio only thing i use is the gym app"); the static name page is deleted, and so are `content/curio`, `content/french`, `content/kitchen` and `content/usage` (their tables were dropped or are read elsewhere; git has the files).
 What is left is listed under Surfaces; everything else is in git at the tag above.
 
 ## Read this file before touching X
@@ -69,6 +69,7 @@ Every PAGE is public except `/prep` (since 2026-12-13). Only WRITES need the coo
 | `/` | **307 to `/gym` since 2026-12-03** (`next.config.ts`). The static name page of 2026-11-02 is deleted; `docs/agents/removed.md` has both strips | n/a |
 | `/gym` | **In use** at Smart Fit Pizarro since 2026-11-18: five days (`lo1 up1 lo2 up2 lo3`) in rotation, the quick log at the top of each day, a note box. The full row, his binding rules and the history: `docs/agents/gym.md` | yes (`/gym/api/*`) |
 | `/gym/log` | The whole lifting record | no writes |
+| `/bar` | **The home bar, built 2026-12-19** from the page made with him at his 12-18 party. A menu, each drink on one screen (steps tick, shake timers, 1 or 2 glasses), Tonight (checklist kept on the phone, "what did people like"), Bottles (have / low / out and two label questions; an out item strikes its drinks), How to. Recipes in `content/bar/bar.json`, copied word for word from that page: **agents never rewrite a recipe line or mark a bottle**; his notes change recipes. Read `node scripts/bar-notes.mjs` before touching it (`--handled <id>` after acting). State in Neon `bar_item`, `bar_fact`, `bar_pour` (`content/bar/schema.sql`, `node content/bar/migrate.mjs`). Reads public and noindex like the gym | yes (`/bar/api/*`, in `src/proxy.ts` prefix AND matcher, plus `isAuthed()` in each route) |
 | `/prep` | **Gated page (reads too).** A throwaway interview practice tool, 2026-12-13: speak or type an answer, then time, pace, fillers, keywords and warning words. All content lives in Neon `prep_*` rows (`content/prep/schema.sql`), loaded from the private job-search repo; this public repo holds none of it. Retire by setting `prep_set.active=false` or deleting the route | yes, 401 on `/prep/api/*` |
 | `/login` | **ONE login route since 2026-09-04.** The guard is `safeReturnTo` in `src/lib/return-to.ts`: same-origin, never `/login` itself, tested in `return-to.test.ts`. The old per-app login paths 307 here | public |
 | `/api/unlock` | The inline unlock the gym's `SaveBlocked` posts to, so a locked device types the password where the write failed. **Was `/kitchen/api/unlock` until 2026-11-02**; the old path 307s here | public by necessity |
@@ -77,7 +78,7 @@ Every PAGE is public except `/prep` (since 2026-12-13). Only WRITES need the coo
 | `robots.txt`, `sitemap.xml`, `icon`, `apple-icon`, `opengraph-image`, `manifest` | Plumbing. The sitemap is empty since 2026-12-03 (`/` redirects, `/gym` is noindex); the manifest starts at `/gym` | n/a |
 | Retired routes | Every deleted route and where it 307s now: `docs/agents/retired-routes.md` | n/a |
 
-**Scripts used from OUTSIDE this repo, which must stay at these paths** (HealthOS, ReadLaterOS, CuriosityOS, skills and silvioneyra-com call them): `scripts/read-source.mjs`, `scripts/walmart-price.mjs`, `scripts/check-ladder.mjs`, `scripts/revalidate.mjs` (a no-op that exits 0 since 2026-11-02, kept because two laptop scripts still call it), `content/health/sync.mjs` (the book's Swims read what it writes), `content/gym/program.json`. The tables they fill are read by HealthOS and silvioneyra-com, so **no table is dropped from here** (the 2026-12-02 Neon cleanup dropped the kitchen, curio-save, reading and french tables on his ruling; branch `snapshot-before-cleanup-2026-12-02` holds them).
+**Scripts used from OUTSIDE this repo, which must stay at these paths** (HealthOS, skills and silvioneyra-com call them): `scripts/read-source.mjs`, `scripts/walmart-price.mjs`, `scripts/check-ladder.mjs`, `scripts/revalidate.mjs` (a no-op that exits 0 since 2026-11-02, kept because two laptop scripts still call it), `content/health/sync.mjs` (the book's Swims read what it writes), `content/gym/program.json`. The tables they fill are read by HealthOS and silvioneyra-com, so **no table is dropped from here** (the 2026-12-02 Neon cleanup dropped the kitchen, curio-save, reading and french tables on his ruling; branch `snapshot-before-cleanup-2026-12-02` holds them).
 ## How to ship
 
 Production deploys from `main`: `git push origin main` is the deploy, and there is no staging.
@@ -90,7 +91,7 @@ Production deploys from `main`: `git push origin main` is the deploy, and there 
 3. Push. `.githooks/pre-push` (wired with `git config core.hooksPath .githooks`) runs
    `node scripts/guard-live-session.mjs` first, which refuses while a workout is open (`GYM_GUARD_OFF=1`
    for an abandoned session), then `node scripts/verify.mjs`. Any failure blocks the push. Never
-   `--no-verify` without Silvio saying so.
+   `--no-verify`; a failing gate is a finding.
 4. Run `node scripts/wait-deploy.mjs --url <path> --expect "<text your change produces>"` in the
    background and carry on. Never a `curl` + `sleep` loop: the previous build serves 200 the whole time.
 
@@ -110,7 +111,7 @@ lives once, fail-closed, in `src/lib/auth.ts`; the cookie is set once, in `src/l
 **Check what is already on the port before you trust a local run.** On 2026-08-18 four `next start`
 servers from earlier sessions were still listening on 3002, 3007, 3009 and 3011, all serving old
 builds of this repo, and a probe printed nine confident failures about code that had already been
-replaced. Pick a port nothing holds: `netstat -ano | grep LISTENING | grep :30`.
+replaced. Pick a port nothing holds: `netstat -ano | Select-String 'LISTENING' | Select-String ':30'`.
 
 ## Domain status
 
@@ -126,5 +127,5 @@ vars, never inline.
 - **No "Hoodii" branding.** His name plus the domain. No Hoodii logos, no Hoodii Inc framing.
 - **Voice is "I" (first person).** Personal site, not a company.
 - **No em dashes.** Zero tolerance, per `feedback_copy_no_ai_tells`.
-- **Honest states only.** (History: the front page renders no cards since the 2026-11-02 strip; `src/app/page.tsx` has none. The rule applies if cards return.) A card for an app that is not here yet renders as a dashed, unlinked
+- **Honest states only.** (History: the front page renders no cards since the 2026-11-02 strip. The rule applies if cards return.) A card for an app that is not here yet renders as a dashed, unlinked
   placeholder saying so. Never a link that 404s.

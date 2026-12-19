@@ -7,12 +7,13 @@ import Link from 'next/link';
  * It reads `--measure`, the one reading column the whole site shares.
  *
  * The app row that sat beside the home link (Training, Curio, Music, Reading) went with those apps
- * on 2026-11-02; with one app left there is nothing to switch between. */
+ * on 2026-11-02. The bar came back as a second app on 2026-12-19, so the row has one link again. */
 export default function SiteHeader() {
   return (
     <header className="site-header">
       <nav className="site-header-in" aria-label="Home">
         <Link href="/" className="home">Silvio Neyra</Link>
+        <Link href="/bar">Bar</Link>
       </nav>
     </header>
   );

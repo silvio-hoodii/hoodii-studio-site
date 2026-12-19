@@ -1,0 +1,155 @@
+/* /bar, the home bar. Scoped under .bar; tokens only (globals.css). Read on a phone at arm's length
+ * with one wet hand while serving: body 18px, steps 20px, every target 48px or more, the tab row
+ * pinned under the thumb. --signal marks only what is true now: a running timer, a step done, a
+ * bottle he has. --destructive marks out and the raw egg. */
+
+.bar { background: var(--background); color: var(--foreground); min-height: 100dvh; font-family: var(--font-plex-sans); }
+.bar-app { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+.bar-main { max-width: 40rem; margin: 0 auto; padding: 1rem 1.1rem 2rem; font-size: 1.125rem; line-height: 1.5; }
+.bar-main b { font-weight: 600; }
+
+.bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: 2px solid var(--foreground); padding-bottom: .5rem; }
+.bar-head h1, .bar-drink h1 { font-size: 1.75rem; line-height: 1.15; margin: 0; font-weight: 600; }
+.bar-other { color: var(--muted-foreground); font-size: 1rem; padding: .5rem 0 .5rem 1rem; min-width: 3rem; min-height: 3rem; display: inline-flex; align-items: center; }
+.bar-count { font-family: var(--font-plex-mono); color: var(--muted-foreground); font-size: 1rem; }
+
+.bar-group { margin-top: 1.75rem; }
+.bar-group h2, .bar-how h2 {
+  font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 600;
+  margin: 0 0 .25rem; color: var(--muted-foreground);
+}
+.bar-group ul { list-style: none; margin: 0; padding: 0; }
+
+/* The menu: one rule per drink, the whole row is the button. */
+.bar-row {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%; text-align: left;
+  font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--border);
+  padding: .8rem 0; min-height: 3.5rem; cursor: pointer;
+}
+.bar-row .name { font-size: 1.3rem; font-weight: 600; line-height: 1.25; }
+.bar-row .meta { color: var(--muted-foreground); font-size: 1rem; }
+.bar-row .what { font-size: 1.05rem; }
+.bar-row.off .name { text-decoration: line-through; color: var(--muted-foreground); }
+.bar-row.off .what { color: var(--muted-foreground); }
+.bar-row .why, .bar-warn { color: var(--destructive); font-weight: 600; font-size: 1rem; }
+.bar-row .lowline, .bar-lowline { font-size: 1rem; font-weight: 600; }
+
+/* One drink. */
+.bar-back {
+  font: inherit; font-size: 1rem; color: var(--muted-foreground); background: none; border: 0; padding: .5rem 0;
+  min-height: 3rem; cursor: pointer;
+}
+.bar-back::before { content: '\2039\00a0'; }
+.bar-intro { color: var(--muted-foreground); margin: .3rem 0 0; }
+.bar-warn, .bar-lowline { margin: .5rem 0 0; }
+
+.bar-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 1rem 0; border: 1px solid var(--border-strong); }
+.bar-seg button {
+  font: inherit; font-size: 1.05rem; font-weight: 600; min-height: 3.25rem; padding: .4rem .5rem;
+  background: var(--card); color: var(--foreground); border: 0; border-left: 1px solid var(--border-strong); cursor: pointer;
+}
+.bar-seg button:first-child { border-left: 0; }
+.bar-seg button.on { background: var(--primary); color: var(--primary-foreground); }
+.bar-seg button:disabled { opacity: .5; }
+
+.bar-box { border-left: 4px solid var(--foreground); padding: .6rem .8rem; margin: 1rem 0; background: var(--muted); }
+.bar-box p { margin: 0; }
+.bar-box .t { font-weight: 600; margin-bottom: .2rem; }
+.bar-box.warn { border-left-color: var(--destructive); }
+
+.bar-steps { list-style: none; margin: 1rem 0; padding: 0; border-top: 2px solid var(--foreground); }
+.bar-steps > li { display: flex; gap: .9rem; padding: .9rem 0; border-bottom: 1px solid var(--border); font-size: 1.25rem; line-height: 1.45; }
+.bar-steps .body { flex: 1; min-width: 0; }
+.bar-steps .body p { margin: 0; }
+.bar-steps .body ul { margin: .5rem 0 0; padding-left: 0; list-style: none; }
+.bar-steps .body ul li { padding: .25rem 0; }
+.bar-steps .tick {
+  flex: none; width: 3rem; height: 3rem; font: inherit; font-family: var(--font-plex-mono); font-size: 1.15rem; font-weight: 600;
+  background: var(--card); color: var(--foreground); border: 1px solid var(--border-strong); cursor: pointer;
+}
+.bar-steps li.done .tick { background: var(--signal); border-color: var(--signal); color: var(--primary-foreground); }
+.bar-steps li.done .body { color: var(--muted-foreground); }
+
+.bar-timer {
+  display: block; margin-top: .7rem; font: inherit; font-family: var(--font-plex-mono); font-size: 1.3rem; font-weight: 600;
+  min-height: 3.5rem; min-width: 11rem; padding: .5rem 1.2rem;
+  background: var(--primary); color: var(--primary-foreground); border: 0; cursor: pointer;
+}
+.bar-timer.run { background: var(--signal); font-size: 1.8rem; }
+.bar-timer.end { background: var(--card); color: var(--foreground); border: 2px solid var(--signal); }
+
+.bar-note { margin: .8rem 0; }
+.bar-jigger { font-size: 1rem; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: .6rem 0; margin: 1.25rem 0; }
+
+.bar-how { margin-top: 2rem; border-top: 2px solid var(--foreground); padding-top: .8rem; }
+.bar-rate textarea {
+  width: 100%; font: inherit; font-size: 1rem; padding: .6rem; min-height: 3.25rem;
+  background: var(--card); color: var(--foreground); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+}
+.bar-rate .bar-seg { margin: .5rem 0; }
+.bar-rate-row { display: flex; align-items: center; gap: 1rem; margin-top: .4rem; flex-wrap: wrap; }
+.bar-save {
+  font: inherit; font-size: 1rem; font-weight: 600; min-height: 3rem; padding: .4rem 1rem;
+  background: var(--card); color: var(--foreground); border: 1px solid var(--border-strong); cursor: pointer;
+}
+.bar-saved { color: var(--signal); font-weight: 600; }
+.bar-past { list-style: none; padding: 0; margin: .8rem 0 0; font-size: 1rem; }
+.bar-past li { padding: .3rem 0; border-bottom: 1px solid var(--border); }
+.bar-past .d { font-family: var(--font-plex-mono); color: var(--muted-foreground); }
+
+/* Tonight. */
+.bar-checks button {
+  display: flex; gap: .8rem; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: inherit;
+  background: none; border: 0; border-bottom: 1px solid var(--border); padding: .7rem 0; min-height: 3.25rem; cursor: pointer;
+}
+.bar-checks .box {
+  flex: none; width: 1.9rem; height: 1.9rem; border: 2px solid var(--border-strong);
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 600;
+}
+.bar-checks button.on .box { background: var(--signal); border-color: var(--signal); color: var(--primary-foreground); }
+.bar-checks button.on .txt { color: var(--muted-foreground); text-decoration: line-through; }
+.bar-plain li { padding: .45rem 0; border-bottom: 1px solid var(--border); }
+.bar-after > li { border-bottom: 1px solid var(--border); }
+.bar-after-name {
+  display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font: inherit; font-weight: 600;
+  color: inherit; background: none; border: 0; padding: .75rem 0; min-height: 3.25rem; cursor: pointer;
+}
+.bar-after-name .got { color: var(--signal); font-weight: 600; }
+.bar-after .bar-rate { padding-bottom: .9rem; }
+
+/* Bottles: name on the left, three level buttons on the right. */
+.bar-fact { margin-top: 1.25rem; }
+.bar-fact h2 { font-size: 1.1rem; font-weight: 600; margin: 0; line-height: 1.35; }
+.bar-fact .bar-seg { margin: .6rem 0 0; }
+.bar-items > li { display: flex; align-items: center; gap: .7rem; padding: .7rem 0; border-bottom: 1px solid var(--border); }
+.bar-items .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bar-items .name { font-weight: 600; line-height: 1.3; }
+.bar-items .note { font-size: .95rem; color: var(--muted-foreground); line-height: 1.35; }
+.bar-items .lv { flex: none; display: flex; border: 1px solid var(--border-strong); }
+.bar-items .lv button {
+  font: inherit; font-size: .95rem; font-weight: 600; width: 3.4rem; min-height: 3rem; padding: 0;
+  background: var(--card); color: var(--foreground); border: 0; border-left: 1px solid var(--border-strong); cursor: pointer;
+}
+.bar-items .lv button:first-child { border-left: 0; }
+.bar-items .lv button.on.have { background: var(--signal); color: var(--primary-foreground); }
+.bar-items .lv button.on.low { background: var(--primary); color: var(--primary-foreground); }
+.bar-items .lv button.on.out { background: var(--destructive); color: var(--primary-foreground); }
+
+/* How to. */
+.bar-fold { border-bottom: 1px solid var(--border); }
+.bar-fold summary { font-weight: 600; font-size: 1.2rem; padding: .8rem 0; min-height: 3.25rem; cursor: pointer; }
+.bar-fold ol, .bar-fold ul { padding-left: 1.5rem; }
+.bar-fold li { margin: .4rem 0; }
+.bar-fold table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.bar-fold td { vertical-align: top; padding: .5rem .3rem; border-bottom: 1px solid var(--border); }
+
+/* The tab row, under the thumb. */
+.bar-tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--background); border-top: 1px solid var(--border-strong); padding-bottom: env(safe-area-inset-bottom);
+}
+.bar-tabs button {
+  font: inherit; font-size: 1rem; font-weight: 600; min-height: 3.75rem; background: none; color: var(--muted-foreground);
+  border: 0; border-top: 3px solid transparent; cursor: pointer;
+}
+.bar-tabs button.on { color: var(--foreground); border-top-color: var(--foreground); }

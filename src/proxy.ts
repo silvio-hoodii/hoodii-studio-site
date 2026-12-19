@@ -52,8 +52,8 @@ export function proxy(req: NextRequest) {
     );
   }
 
-  // Writes to the set log.
-  if (pathname.startsWith('/gym/api')) {
+  // Writes to the set log, and to the home bar (bottle levels, answers, how a drink went; 2026-12-19).
+  if (pathname.startsWith('/gym/api') || pathname.startsWith('/bar/api')) {
     if (req.method === 'GET' || authed) return NextResponse.next();
     return NextResponse.json(
       { ok: false, error: 'locked', hint: 'Sign in once and this device stays signed in.' },
@@ -85,6 +85,7 @@ export const config = {
        its prefix to GATED_PAGES AND to this list; dropping /prep from either one exposes it. */
     '/api/unlock',
     '/gym/api/:path*',
+    '/bar/api/:path*',
     '/prep',
     '/prep/:path*',
   ],
