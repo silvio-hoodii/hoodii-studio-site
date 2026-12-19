@@ -587,7 +587,10 @@ a[target='_blank']:not(.row):not([aria-hidden='true'])::after {
   /* 44px is the tap floor. Applied to the link and not to the bar, so the hit area is the words. */
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
+  /* "Bar" (2026-12-19) is three letters: the width floor keeps it a 44px target too. */
+  min-width: 44px;
 }
 .site-header-in a:hover {
   text-decoration: underline;
