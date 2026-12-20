@@ -31,6 +31,11 @@ for (const m of ALL_HOME_MOVES) {
   check(`${m.id} has a target or a bout`, m.unit === 'trips' ? !!m.bout && !m.range : !!m.range && m.range[0] < m.range[1]);
   check(`${m.id} no calf raise, no jumping (his rulings, his weight)`, !/calf|\bjump (squat|lunge)/i.test(m.name));
 }
+/* His bench is solid concrete (2026-12-20): nothing fits under it. */
+for (const m of ALL_HOME_MOVES) {
+  const text = [...m.how, m.easier ?? '', m.harder ?? ''].join(' ');
+  check(`${m.id} needs nothing under the bench`, !/(under|below|beneath) the (bench|seat)/i.test(text) && !/copenhagen|inner-thigh/i.test(m.id + m.name));
+}
 for (const r of HOME_ROUTINES) check(`${r.id} starts lighter`, r.firstWeekRounds < r.rounds);
 check('seconds ids', HOME_SECONDS_IDS.includes('hm-plank') && !HOME_SECONDS_IDS.includes('hm-push-up') && !HOME_SECONDS_IDS.includes('hm-stairs'));
 

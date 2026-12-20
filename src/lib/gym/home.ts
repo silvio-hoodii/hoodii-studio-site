@@ -14,6 +14,11 @@
  *  - The clock is a pure function of elapsed time (`phaseNow`), like the Stations one: a throttled
  *    phone repaints late and is never wrong.
  *
+ *  THE PLACE (he measured it, 2026-12-20, with a photo). A solid stone and concrete seat, 33 cm deep,
+ *  plants behind it. The floor beside it has a step, so the seat is 38 cm high from the upper floor and
+ *  53 cm from the lower one. About 180 x 300 cm of floor. 19 stair steps. NOTHING GOES UNDER THE SEAT:
+ *  no move may need a leg or foot below it (that is why the inner-thigh side plank became a side lunge).
+ *
  *  STAIRS. 3 bouts of 20 s raised peak oxygen uptake about 12% in 6 weeks in untrained women (Allison
  *  2017, https://read.qxmd.com/read/28009784). One house flight is over in seconds, so here a bout is one
  *  minute of fast up and walked down, counted in trips. That adaptation is ours, not the trial's. */
@@ -62,18 +67,18 @@ export const HOME_ROUTINES: HomeRoutine[] = [
     firstWeekRounds: 2,
     rest: 60,
     when: 'Best on Friday evening or Saturday, so your legs are fresh for Monday.',
-    warmup: ['10 slow squats, no weight', '10 glute bridges on the floor', '10 push-ups with your hands on the bench'],
+    warmup: ['Clear the bench (pot, hose, metal), keep away from the crack, and check the floor is dry', '10 slow squats, no weight', '10 glute bridges on the floor', '10 push-ups with your hands on the bench, from the lower floor (53 cm side)'],
     groups: [
       [
         {
           id: 'hm-split-squat', name: 'Split squat, back foot on the bench', unit: 'reps', sided: true, range: [8, 15],
           how: [
-            'Stand with your back to the bench, about 60 cm in front of it.',
+            'Stand on the upper floor, where the bench is 38 cm high. Back to the bench, about 60 cm in front of it.',
             'Put the top of one foot on the bench behind you.',
             'Lean your chest a little forward and go down until the back knee almost touches the floor.',
             'Push up through the heel of the front foot. All reps on one leg, then the other.',
           ],
-          easier: 'Bench too high, or no balance: keep the back foot on the floor and hold a wall.',
+          easier: 'No balance: keep the back foot on the floor and hold a wall.',
           harder: 'Take 3 seconds to go down and stop 1 second at the bottom.',
         },
         {
@@ -83,15 +88,15 @@ export const HOME_ROUTINES: HomeRoutine[] = [
             'Take 2 seconds to go down until your chest is about 5 cm from the floor, elbows pointing back at an angle.',
             'Push back up. Stop when you could do only 1 or 2 more.',
           ],
-          easier: 'Fewer than 6, or your shoulder hurts: put your hands on the bench.',
-          harder: 'Put your feet on the bench and your hands on the floor.',
+          easier: 'Fewer than 6, or your shoulder hurts: put your hands on the bench from the lower floor (53 cm). When 15 is easy, do it from the upper floor (38 cm).',
+          harder: 'Put your feet on the bench and your hands on the upper floor (38 cm side).',
         },
       ],
       [
         {
           id: 'hm-sl-hip-thrust', name: 'One-leg hip thrust on the bench', unit: 'reps', sided: true, range: [8, 15],
           how: [
-            'Fold a towel over the edge of the bench. Sit on the floor with your upper back against it.',
+            'Fold a towel over the edge of the bench. Sit on the upper floor (38 cm side) with your upper back against it.',
             'One foot flat on the floor, the other leg in the air.',
             'Push through the heel and lift your hips until your body is flat from shoulders to knee.',
             'Squeeze your glute for 1 second at the top, then go down slowly. All reps, then the other leg.',
@@ -114,22 +119,23 @@ export const HOME_ROUTINES: HomeRoutine[] = [
         {
           id: 'hm-side-step-up', name: 'Sideways step-up', unit: 'reps', sided: true, range: [8, 15],
           how: [
-            'Stand side-on to the bench with the near foot flat on top of it.',
+            'Stand on the upper floor (38 cm side), side-on to the bench, with the near foot flat on top of it.',
             'Stand up using only that leg. Do not jump off the floor foot.',
             'Take 3 seconds to lower yourself back down. All reps, then the other leg.',
           ],
-          easier: 'If the bench is higher than 45 cm, use the second step of the stairs.',
+          easier: 'Use the first step of the stairs.',
           harder: 'Touch the floor with your heel only and go straight back up.',
         },
         {
-          id: 'hm-inner-thigh-plank', name: 'Inner-thigh side plank', unit: 'seconds', sided: true, range: [10, 25],
+          id: 'hm-side-lunge', name: 'Side lunge', unit: 'reps', sided: true, range: [8, 15],
           how: [
-            'Lie on your side with your elbow under your shoulder, the bench in front of your legs.',
-            'Bend the top leg and rest the inside of that knee on the bench.',
-            'Press the knee down and lift your hips until your body is straight. Hold.',
+            'Stand with your feet together. Take one big step to the side, about 90 cm.',
+            'Bend that knee and push your hips back. The other leg stays straight, both feet flat on the floor.',
+            'Take 2 seconds to go down until you feel the inside of the straight leg stretch.',
+            'Push the floor away and step back to the start. All reps, then the other side.',
           ],
-          easier: 'Leave the bottom foot on the floor to help.',
-          harder: 'Rest your ankle on the bench instead of your knee.',
+          easier: 'Go down only halfway.',
+          harder: 'Stay low for 3 seconds on every rep.',
         },
       ],
     ],
@@ -203,7 +209,7 @@ export const HOME_ROUTINES: HomeRoutine[] = [
         {
           id: 'hm-stairs', name: 'One minute on the stairs', unit: 'trips', bout: 60,
           how: [
-            'Go up as fast as you can, your whole foot on every step.',
+            'Go up all 19 steps as fast as you can, your whole foot on every step.',
             'Walk down with a hand on the rail. Do not run or jump down.',
             'Turn around and go up again until the minute ends. Up and down is 1 trip.',
           ],
