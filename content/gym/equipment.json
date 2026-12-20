@@ -339,6 +339,88 @@
           "confidence": "stated",
           "evidence": "His note #104, 2026-12-11, on the Lat Pulldown card: \"Xhest supperre row plate loaded machine 40kg perside\". He used it that day.",
           "sharedInOneWindow": false
+        },
+        "abs-machine": {
+          "name": "Abs machine",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): pin row 1. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false,
+          "carriedPartnersAllowed": false,
+          "carriedBecause": "Pin-loaded, on the machine floor. His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area\"."
+        },
+        "triceps-press-machine": {
+          "name": "Triceps press machine",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): pin row 1. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false,
+          "carriedPartnersAllowed": false,
+          "carriedBecause": "Pin-loaded, on the machine floor. His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area\"."
+        },
+        "biceps-curl-machine": {
+          "name": "Biceps curl machine",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): pin row 1. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false,
+          "carriedPartnersAllowed": false,
+          "carriedBecause": "Pin-loaded, on the machine floor. His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area\"."
+        },
+        "chest-press-pin": {
+          "name": "Chest press, pin-loaded",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): pin row 2. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false,
+          "carriedPartnersAllowed": false,
+          "carriedBecause": "Pin-loaded, on the machine floor. His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area\"."
+        },
+        "glute-kickback-machine": {
+          "name": "Glute kickback machine",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): pin row 3. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false,
+          "carriedPartnersAllowed": false,
+          "carriedBecause": "Pin-loaded, on the machine floor. His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area\"."
+        },
+        "lying-leg-curl": {
+          "name": "Lying leg curl",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): pin row 3. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false,
+          "carriedPartnersAllowed": false,
+          "carriedBecause": "Pin-loaded, on the machine floor. His note #61, 2026-11-19: \"apparently here you are not allowed to being db to machine area\"."
+        },
+        "pec-fly-plate": {
+          "name": "Pec fly, plate-loaded",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): free-weight floor. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false
+        },
+        "landmine-row": {
+          "name": "Landmine row",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): free-weight floor. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false
+        },
+        "standing-leg-curl": {
+          "name": "Standing leg curl, plate-loaded",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): free-weight floor. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false
+        },
+        "booty-builder-hip-thrust": {
+          "name": "Booty Builder hip thrust, pin-loaded",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): free-weight floor. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false,
+          "carriedPartnersAllowed": false,
+          "carriedBecause": "Pin-loaded on the free-weight floor; whether dumbbells are allowed beside it is not settled, so closed (see layout.freeWeightFloor)."
+        },
+        "booty-builder-abduction": {
+          "name": "Booty Builder standing abduction, pin-loaded",
+          "confidence": "stated",
+          "evidence": "His own list of the floor, 2026-11-27 (see layout): free-weight floor. Promoted from unexplored 2026-12-20 so it can be logged (note #116). The week does not use it.",
+          "sharedInOneWindow": false,
+          "carriedPartnersAllowed": false,
+          "carriedBecause": "Pin-loaded on the free-weight floor; whether dumbbells are allowed beside it is not settled, so closed (see layout.freeWeightFloor)."
         }
       }
     },
@@ -536,73 +618,23 @@
   "absent": {},
   "unexplored": {
     "$comment": "Machines he named on 2026-11-27 that the week does not use. Not stations yet, so no gate asks a movement to reach them. Promote one into zones when the week needs it.",
-    "abs-machine": {
-      "name": "Abs machine",
-      "floor": "pin",
-      "row": 1
-    },
     "back-extension-machine": {
       "name": "Back extension machine",
       "floor": "pin",
       "row": 1
-    },
-    "triceps-press-machine": {
-      "name": "Triceps press machine",
-      "floor": "pin",
-      "row": 1
-    },
-    "biceps-curl-machine": {
-      "name": "Biceps curl machine",
-      "floor": "pin",
-      "row": 1
-    },
-    "chest-press-pin": {
-      "name": "Chest press, pin-loaded",
-      "floor": "pin",
-      "row": 2
     },
     "leg-press-pin": {
       "name": "Leg press, pin-loaded",
       "floor": "pin",
       "row": 3
     },
-    "glute-kickback-machine": {
-      "name": "Glute kickback machine",
-      "floor": "pin",
-      "row": 3
-    },
-    "lying-leg-curl": {
-      "name": "Lying leg curl",
-      "floor": "pin",
-      "row": 3
-    },
-    "pec-fly-plate": {
-      "name": "Pec fly, plate-loaded",
-      "floor": "free-weight"
-    },
-    "landmine-row": {
-      "name": "Landmine row",
-      "floor": "free-weight"
-    },
-    "standing-leg-curl": {
-      "name": "Standing leg curl, plate-loaded",
-      "floor": "free-weight"
-    },
     "seated-calf-raise": {
       "name": "Seated calf raise, plate-loaded",
       "floor": "free-weight",
       "note": "Calf raises are out of the week (his ruling 2026-09-06)."
     },
-    "booty-builder-hip-thrust": {
-      "name": "Booty Builder hip thrust, pin-loaded",
-      "floor": "free-weight"
-    },
     "booty-builder-kickback": {
       "name": "Booty Builder kickback, pin-loaded",
-      "floor": "free-weight"
-    },
-    "booty-builder-abduction": {
-      "name": "Booty Builder standing abduction, pin-loaded",
       "floor": "free-weight"
     }
   },

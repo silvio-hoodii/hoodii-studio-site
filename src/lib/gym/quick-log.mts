@@ -105,10 +105,12 @@ export function tokens(text: string): string[] {
     .map((w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
 }
 
-/* One edit apart counts as the same word for words of five letters or more: "tricpe", "caryy". */
+/* One edit apart counts as the same word for words of five letters or more: "tricpe", "caryy". The typo
+   itself may be four letters, a five-letter word with one dropped: his note #118, "Ches supported row
+   plate loaded 40kg per side x 7x3", went to the note for the missing t (2026-12-18). */
 function near(a: string, b: string): boolean {
   if (a === b) return true;
-  if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+  if (Math.min(a.length, b.length) < 4 || Math.max(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
   const m = a.length, n = b.length;
   let prev2: number[] = [];
   let prev = Array.from({ length: n + 1 }, (_, j) => j);

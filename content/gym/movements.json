@@ -466,6 +466,24 @@
           "zone": "benchDb",
           "station": null,
           "loadable": false
+        },
+        {
+          "id": "lying-leg-curl",
+          "name": "Lying Leg Curl",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "lying-leg-curl",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
+        },
+        {
+          "id": "standing-leg-curl",
+          "name": "Standing Leg Curl (plate-loaded)",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "standing-leg-curl",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
         }
       ],
       "jointAction": "Knee flexion, hip static.",
@@ -537,6 +555,42 @@
           "station": "hip-thrust-machine",
           "loadable": true,
           "note": "Added 2026-11-18 on his pick: replaces the Smith hip thrust if Pizarro has one. Not confirmed there yet (open question on the station)."
+        },
+        {
+          "id": "glute-kickback-machine",
+          "name": "Glute Kickback Machine",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "glute-kickback-machine",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
+        },
+        {
+          "id": "cable-kickback",
+          "name": "Cable Glute Kickback",
+          "implement": "cable",
+          "zone": "cable",
+          "station": "cable-adjustable",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\""
+        },
+        {
+          "id": "db-hip-thrust",
+          "name": "DB Hip Thrust",
+          "implement": "dumbbell",
+          "zone": "benchDb",
+          "station": "bench",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" He did it on 2026-12-07 (note #95) and it was stored under this id with no catalogue entry."
+        },
+        {
+          "id": "pin-hip-thrust",
+          "name": "Booty Builder Hip Thrust (pin)",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "booty-builder-hip-thrust",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
         }
       ],
       "jointAction": "Hip extension with the knee flexed and the spine held still.",
@@ -743,6 +797,33 @@
           "zone": "benchDb",
           "station": "bench",
           "loadable": false
+        },
+        {
+          "id": "pin-chest-press",
+          "name": "Chest Press Machine (pin)",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "chest-press-pin",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
+        },
+        {
+          "id": "db-flat-press",
+          "name": "DB Flat Bench Press",
+          "implement": "dumbbell",
+          "zone": "benchDb",
+          "station": "bench",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\""
+        },
+        {
+          "id": "dip",
+          "name": "Dip",
+          "implement": "bodyweight",
+          "zone": "rack",
+          "station": "dip-pullup-station",
+          "loadable": false,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\""
         }
       ],
       "$tricepsNote": "TRICEPS ARE A SYNERGIST HERE, NOT AN AGONIST, and they were primary until 2026-08-29. He found it by reading the volume table: \"How come bench press, seated DB overhead press, machine chest press, and machine shoulder press are fully counting for triceps?\" THE PROOF IS INTERNAL. Every PULL in this file already counts its arm muscle as a synergist: pull-horizontal and pull-vertical both list biceps under secondary. Every PUSH counted its arm muscle in full. Same anatomical relationship, two different rules, and nothing but this table would ever have shown it. Pelland 2026 defines the fractional method by target: a direct set targets the muscle, an indirect set targets it as a secondary or synergist muscle and counts 0.5. The agonist of a bench press is the pectoralis major and of an overhead press the anterior deltoid; the triceps assist both. WHAT IT COST: triceps read 22 fractional sets a week against an efficient zone topping at 10, and that number was the whole basis of the advice to drop the overhead extension. The real figure is 15.5. The two-agonist entries elsewhere in this file are NOT the same case and stay: a squat extends the knee and the hip, so quadriceps and glutes are both agonists, and a row is both a shoulder extension and a scapular retraction. One movement, two prime movers is real; one movement, a prime mover plus the arm that assists it is not.",
@@ -783,6 +864,24 @@
           "station": "pec-deck",
           "loadable": true,
           "note": "Added 2026-11-18 for Smart Fit Pizarro."
+        },
+        {
+          "id": "db-fly",
+          "name": "DB Fly",
+          "implement": "dumbbell",
+          "zone": "benchDb",
+          "station": "bench",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his notes #116 and #117 (12-18): \"Why isn't db fly an option?\", \"Did db fly\"."
+        },
+        {
+          "id": "plate-pec-fly",
+          "name": "Pec Fly (plate-loaded, kg a side)",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "pec-fly-plate",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
         }
       ],
       "jointAction": "Shoulder horizontal adduction, elbow held static.",
@@ -856,6 +955,15 @@
           "zone": "benchDb",
           "station": null,
           "loadable": true
+        },
+        {
+          "id": "arnold-press",
+          "name": "Arnold Press",
+          "implement": "dumbbell",
+          "zone": "benchDb",
+          "station": "bench",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\""
         }
       ],
       "$tricepsNote": "TRICEPS ARE A SYNERGIST HERE, NOT AN AGONIST, and they were primary until 2026-08-29. He found it by reading the volume table: \"How come bench press, seated DB overhead press, machine chest press, and machine shoulder press are fully counting for triceps?\" THE PROOF IS INTERNAL. Every PULL in this file already counts its arm muscle as a synergist: pull-horizontal and pull-vertical both list biceps under secondary. Every PUSH counted its arm muscle in full. Same anatomical relationship, two different rules, and nothing but this table would ever have shown it. Pelland 2026 defines the fractional method by target: a direct set targets the muscle, an indirect set targets it as a secondary or synergist muscle and counts 0.5. The agonist of a bench press is the pectoralis major and of an overhead press the anterior deltoid; the triceps assist both. WHAT IT COST: triceps read 22 fractional sets a week against an efficient zone topping at 10, and that number was the whole basis of the advice to drop the overhead extension. The real figure is 15.5. The two-agonist entries elsewhere in this file are NOT the same case and stay: a squat extends the knee and the hip, so quadriceps and glutes are both agonists, and a row is both a shoulder extension and a scapular retraction. One movement, two prime movers is real; one movement, a prime mover plus the arm that assists it is not.",
@@ -953,6 +1061,15 @@
           "station": "plate-row",
           "loadable": true,
           "note": "Added 2026-12-18 from his note #104 (12-11): \"chest supported row plate loaded machine 40kg per side\". Its own id, not the DB chest-supported row: another load scale. He logs ONE side."
+        },
+        {
+          "id": "landmine-row",
+          "name": "Landmine Row",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "landmine-row",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
         }
       ],
       "jointAction": "Scapular retraction, shoulder extension and horizontal abduction, elbow flexion. Bent-over variants add trunk anti-flexion.",
@@ -1302,6 +1419,33 @@
           "zone": "benchDb",
           "station": null,
           "loadable": true
+        },
+        {
+          "id": "machine-biceps-curl",
+          "name": "Biceps Curl Machine",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "biceps-curl-machine",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
+        },
+        {
+          "id": "concentration-curl",
+          "name": "Concentration Curl",
+          "implement": "dumbbell",
+          "zone": "benchDb",
+          "station": "bench",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\""
+        },
+        {
+          "id": "cable-hammer-curl",
+          "name": "Cable Hammer Curl (rope)",
+          "implement": "cable",
+          "zone": "cable",
+          "station": "cable-adjustable",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\""
         }
       ],
       "jointAction": "Elbow flexion, with forearm rotation varying by grip.",
@@ -1373,6 +1517,15 @@
           "zone": "benchDb",
           "station": "bench",
           "loadable": true
+        },
+        {
+          "id": "machine-triceps-press",
+          "name": "Triceps Press Machine",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "triceps-press-machine",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
         }
       ],
       "jointAction": "Elbow extension, shoulder position varying by variant.",
@@ -1459,6 +1612,15 @@
           "zone": "benchDb",
           "station": null,
           "loadable": false
+        },
+        {
+          "id": "plank",
+          "name": "Plank",
+          "implement": "bodyweight",
+          "zone": "benchDb",
+          "station": null,
+          "loadable": false,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\""
         }
       ],
       "jointAction": "Resisting lumbar extension isometrically.",
@@ -1669,6 +1831,15 @@
           "station": "hip-abduction",
           "loadable": true,
           "note": "Added 2026-11-18 for Smart Fit Pizarro, on his pick of the abductor machine. The loadable sideways option that the cable version needed a column for."
+        },
+        {
+          "id": "standing-abduction-machine",
+          "name": "Standing Abduction Machine",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "booty-builder-abduction",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
         }
       ],
       "jointAction": "Hip abduction.",
@@ -1742,6 +1913,15 @@
           "loadable": true,
           "note": "THE ONLY LOADABLE TRUNK OPTION in the gym. Every trunk exercise currently prescribed is bodyweight and therefore cannot progress.",
           "$station": "MOVED TO THE ADJUSTABLE COLUMN 2026-09-06 on his words: \"The lat pull down is a station within the cable station, but it is only used for lat pulldowns. Same thing as the cable seated row... the straight arm pull down is the one that I do standing and that I can move around the pulley thing. It is the same place where I could do tricep pushdowns.\" An equipment fact only he could know; the catalogue had it wrong and called two exercises he cannot do together one station."
+        },
+        {
+          "id": "machine-ab-crunch",
+          "name": "Abs Machine",
+          "implement": "machine",
+          "zone": "machines",
+          "station": "abs-machine",
+          "loadable": true,
+          "note": "Added 2026-12-20 on his note #116 (12-18): \"are we missing more options?\" On his own list of the floor, 2026-11-27."
         }
       ],
       "jointAction": "Lumbar flexion, curling the pelvis toward the ribs. The hanging variants flex the hip at the same time, and the hip flexors rather than the abdominals are the prime movers of that half.",

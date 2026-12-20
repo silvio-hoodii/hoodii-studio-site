@@ -101,6 +101,14 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   Press" alt was the plate-loaded incline (#101) and now carries its name; `bb-curl` reads "EZ Bar Curl
   (fixed bar)" (#105), id kept. Data repaired the same day from #102 #104 #106 #109-#112 #115, backup
   `HOODII/_archive/gym-corrections/2026-12-18-notes-100-115-before.json`.
+- **Every machine on his floor list can be logged (2026-12-20)**, his #116 on 12-18: "Why isn't db fly an
+  option? Again dont only fix that, are we missing more options?" Twenty lifts joined movements.json: DB fly,
+  flat DB press, dip, plank, DB hip thrust and others, plus the eleven machines of his 2026-11-27 list
+  that sat in equipment.json `unexplored` among them. All show in "Other lift" and the extra box; DB Fly and the
+  plate-loaded fly are chips on Upper 1's Pec Fly. The week is unchanged. Still unexplored: the pin back
+  extension, pin leg press, Booty Builder kickback and seated calf raise. The quick log also forgives one dropped letter that
+  leaves four ("ches", #118). Upper 1 of 12-18 corrected from #117/#118, backup
+  `HOODII/_archive/gym-corrections/2026-12-18-upper1-before.json`.
 - **Next session = the one done longest ago, never the same half (lower or upper) the day after
   (2026-12-18)**, after Lower 3 on Thursday offered Lower 1 on Friday. `pickNextDay` (round.mts,
   round.test.ts); a cut-short session is still offered again first.

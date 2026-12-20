@@ -772,6 +772,20 @@
               "cue": "DRAFT, tell the note box what is wrong with it. Seat so the handles are at chest height. Elbows slightly bent and fixed. Bring the handles together in front of your chest, squeeze one second, open slowly until you feel the stretch across the chest.",
               "alts": [
                 {
+                  "id": "db-fly",
+                  "name": "DB Fly",
+                  "zone": "benchDb",
+                  "station": "bench",
+                  "cue": "Flat bench, a dumbbell in each hand, palms facing each other. Elbows slightly bent and fixed at that angle. Open your arms out to the sides until you feel the stretch across the chest, no lower, then bring them back together over it."
+                },
+                {
+                  "id": "plate-pec-fly",
+                  "name": "Pec Fly (plate-loaded, kg a side)",
+                  "zone": "machines",
+                  "station": "pec-fly-plate",
+                  "cue": "Same movement on the plate-loaded machine. Elbows slightly bent and fixed, bring the handles together, squeeze one second, open slowly. Log the plates on ONE side."
+                },
+                {
                   "id": "cable-fly",
                   "name": "Cable Fly",
                   "zone": "cable",

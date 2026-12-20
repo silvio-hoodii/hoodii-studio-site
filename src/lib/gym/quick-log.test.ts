@@ -76,6 +76,18 @@ const cases: [string, Want[], string?][] = [
   ['chest supported row 28x10x3', [{ id: 'chest-supported-row', sets: S3(28, 10) }], 'up2'],
   ['plate loaded lat pulldown 80x6x3 per side', [{ id: 'plate-lat-pulldown', sets: S3(80, 6) }], 'up1'],
   ['chest supported row machine 40x6x3', [{ id: 'plate-chest-row', sets: S3(40, 6) }], 'up1'],
+  /* 2026-12-18, his #118 verbatim (one letter dropped) and #117's lift, which no list had. */
+  ['Ches supported row plate loaded 40kg per side x 7x3', [{ id: 'plate-chest-row', sets: S3(40, 7) }], 'up1'],
+  ['db fly 10x11x3', [{ id: 'db-fly', sets: S3(10, 11) }], 'up1'],
+  ['Did db fly 10x11x3', [{ id: 'db-fly', sets: S3(10, 11) }], 'lo2'],
+  /* The lifts added that day must not take a line from the lift he already logs by that name. */
+  ['hip thrust 57x10x3', [{ id: 'machine-hip-thrust', sets: S3(57, 10) }], 'lo3'],
+  ['seated leg curl 50x10x3', [{ id: 'leg-curl', sets: S3(50, 10) }], 'lo1'],
+  ['db curl 16x10x3', [{ id: 'bicep-curl', sets: S3(16, 10) }], 'up1'],
+  ['hammer curl 20x10x3', [{ id: 'db-hammer-curl', sets: S3(20, 10) }], 'up2'],
+  ['incline chest press 40x8x3', [{ id: 'machine-chest-press', sets: S3(40, 8) }], 'up2'],
+  ['reverse fly 10x12x3', [{ id: 'db-reverse-fly', sets: S3(10, 12) }], 'up1'],
+  ['db hip thrust 36x11x3', [{ id: 'db-hip-thrust', sets: S3(36, 11) }], 'lo3'],
   ['goblet squat 30x10x3 per side', [{ id: 'heavy-goblet-squat', ok: false }]],
   ['barbell curls 10x8x3 per side', [{ id: 'bb-curl', ok: false }]],
   ['bb row 30x7 35x6 per side', [{ id: 'bb-row', ok: false }], 'up2'],
@@ -242,6 +254,13 @@ const search: [string, string, string][] = [
   ['db curl', 'bicep-curl', 'lo2'],
   ['abduct', 'machine-hip-abduction', 'up1'],
   ['ez curl', 'bb-curl', 'up1'],
+  /* 12-18, his #116: "Why isn't db fly an option? ... are we missing more options?" */
+  ['db fly', 'db-fly', 'up1'],
+  ['fly', 'db-fly', 'up1'],
+  ['kickback', 'glute-kickback-machine', 'lo2'],
+  ['lying leg', 'lying-leg-curl', 'lo1'],
+  ['abs', 'machine-ab-crunch', 'lo2'],
+  ['hip thrust', 'pin-hip-thrust', 'lo2'],
 ];
 for (const [text, want, day] of search) {
   const got = searchLifts(text, index, preferOn(day)).map((e) => e.id);
