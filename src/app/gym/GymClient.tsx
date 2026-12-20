@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import SaveBlocked from '@/components/SaveBlocked';
 import ExerciseDiagram from '@/components/training/ExerciseDiagram';
 import StationsTab from './StationsTab';
+import HomeTab, { type HomeLast } from './HomeTab';
+import { ALL_HOME_MOVES, isHomeId, type HomeMove } from '@/lib/gym/home';
 import { logId, logName, type Station, type StationExercise } from '@/lib/gym/stations';
 import { shortDate } from '@/lib/format';
 import type {
@@ -265,24 +267,31 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * FREE_DAY, so it moves the rotation exactly as much as the Free tab does: not at all. Which tab he
    * was on is remembered for the day, because a phone that drops the tab mid-circuit otherwise reopens
    * on Free, with the clock still running behind it. */
-  const [stations, setStationsOpen] = useState(false);
-  const openStations = (open: boolean) => {
-    setStationsOpen(open);
+  /* HOME joined it on 2026-12-20 (src/lib/gym/home.ts): the same kind of tab, so one state holds which of
+   * the two is open and they can never both be. `aside` is "not on a gym day": every gym-day block on
+   * this page is gated on it, so a fourth tab of this kind is one word here and not eight conditions. */
+  const [side, setSide] = useState<'stations' | 'home' | null>(null);
+  const stations = side === 'stations';
+  const home = side === 'home';
+  const aside = free || side !== null;
+  const openSide = (next: 'stations' | 'home' | null) => {
+    setSide(next);
     try {
-      if (open) localStorage.setItem('gym:stations:open', date);
-      else localStorage.removeItem('gym:stations:open');
+      if (next) localStorage.setItem('gym:side:open', `${date}:${next}`);
+      else localStorage.removeItem('gym:side:open');
     } catch { /* a private window */ }
   };
   useEffect(() => {
-    let wanted = false;
-    try { wanted = localStorage.getItem('gym:stations:open') === date; } catch { /* a private window */ }
-    if (wanted) queueMicrotask(() => setStationsOpen(true));
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('gym:side:open'); } catch { /* a private window */ }
+    const [d, which] = (saved ?? '').split(':');
+    if (d === date && (which === 'stations' || which === 'home')) queueMicrotask(() => setSide(which));
   }, [date]);
   /* Done days he opened anyway this page load ("Open the cards"). */
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const selectDay = (k: DayKey) => {
     setFree(false);
-    openStations(false);
+    openSide(null);
     if (k === activeDay) return;
     setSessionRead('loading');
     setActiveDay(k);
@@ -1153,6 +1162,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     setExtraPick({ id: e.id, name: e.name });
     setExtraWeight(e.weight);
     setExtraReps(e.reps);
+    await takeBack(e);
+  }
+
+  /** The server half of taking a set back, shared by the extras list and the Home tab. */
+  async function takeBack(e: { id: string; weight: string; reps: string; fillFor?: string | null }) {
     const adds = [...inflightRef.current.entries()].filter(([k]) => k.startsWith(`extra:${date}:${e.id}:`)).map(([, p]) => p);
     await Promise.allSettled(adds);
     /* An add still queued from offline goes first; if it cannot, this remove queues behind it (the
@@ -1179,7 +1193,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     const out: { id: string; name: string }[] = [];
     const seen = new Set<string>();
     for (const e of [...extraLog, ...freeAdded]) {
-      if (seen.has(e.id)) continue;
+      if (seen.has(e.id) || isHomeId(e.id)) continue;
       seen.add(e.id);
       out.push({ id: e.id, name: e.name });
     }
@@ -1264,6 +1278,43 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     });
     setExtraLog((prev) => [...prev, { id, name, weight: '', reps }]);
   }
+
+  /** One home set: reps, seconds or trips in the reps column, no weight (src/lib/gym/home.ts). */
+  function logHome(m: HomeMove, reps: string) {
+    void write(`extra:${date}:${m.id}:${Date.now()}`, '/gym/api/set', {
+      date, day: FREE_DAY, dayTitle: 'Home',
+      exerciseId: m.id, exerciseName: m.name, offPlan: true,
+      weight: null, reps: Number(reps),
+    });
+    setExtraLog((prev) => [...prev, { id: m.id, name: m.name, weight: '', reps }]);
+  }
+  async function undoHome(m: HomeMove) {
+    const i = extraLog.findLastIndex((e) => e.id === m.id);
+    const e = extraLog[i];
+    if (!e) return;
+    setExtraLog((prev) => prev.filter((_, j) => j !== i));
+    await takeBack(e);
+  }
+  /* His last session of each home move, read when the tab opens. Stops before today, like the free cards. */
+  const [homeLast, setHomeLast] = useState<Record<string, HomeLast | null>>({});
+  useEffect(() => {
+    if (!home) return;
+    let cancelled = false;
+    postJson('/gym/api/plan', { date, exercises: ALL_HOME_MOVES.map((m) => ({ id: m.id })) })
+      .then((data) => {
+        if (cancelled) return;
+        const byId: Record<string, HomeLast | null> = {};
+        for (const ex of (data.exercises || []) as { id: string; last: LastSession | null }[]) {
+          const reps = (ex.last?.sets ?? []).map((s) => s.reps ?? 0).filter((n) => n > 0);
+          byId[ex.id] = ex.last && reps.length ? { date: ex.last.date, reps } : null;
+        }
+        setHomeLast(byId);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [home, date]);
+  /* What the gym-day tabs list as extra work. A home set is not part of that day's gym session. */
+  const gymExtra = extraLog.map((e, i) => ({ ...e, i })).filter((e) => !isHomeId(e.id));
 
   /* ---- THE QUICK LOG, since 2026-12-03 ----
    *
@@ -1650,8 +1701,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
      sets and logs ... it makes me feel like they have not been completed." Not today's session, not
      once anything is logged on this tab today, not after "Open the cards". */
   const doneHere = doneDays[activeDay];
-  const folded = !free && !stations && !!doneHere && activeDay !== nextUp.todayDay && !unfolded.has(activeDay)
-    && totals.done === 0 && totals.primerDone === 0 && extraLog.length === 0;
+  const folded = !aside && !!doneHere && activeDay !== nextUp.todayDay && !unfolded.has(activeDay)
+    && totals.done === 0 && totals.primerDone === 0 && gymExtra.length === 0;
 
   /* "Session saved." is a claim about the database, so it is only allowed once the database has
    * agreed. Sets owed from earlier in the session go first: finishing a session whose sets never
@@ -1790,12 +1841,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           it before typing, because the inputs are disabled until it is 'ready' or 'failed'. */}
       <div className="tabs" data-session={sessionRead}>
         {DAY_ORDER.map((k) => (
-          <button key={k} className={`tab${k === activeDay && !free && !stations ? ' on' : ''}${doneDays[k] && k !== nextUp.todayDay ? ' done' : ''}`} onClick={() => selectDay(k)}>
+          <button key={k} className={`tab${k === activeDay && !aside ? ' on' : ''}${doneDays[k] && k !== nextUp.todayDay ? ' done' : ''}`} onClick={() => selectDay(k)}>
             {splitName(program.days[k])}
           </button>
         ))}
-        <button className={`tab${free && !stations ? ' on' : ''}`} onClick={() => { openStations(false); setFree(true); }}>Free</button>
-        <button className={`tab${stations ? ' on' : ''}`} onClick={() => { setFree(false); openStations(true); }}>Stations</button>
+        <button className={`tab${free && !side ? ' on' : ''}`} onClick={() => { openSide(null); setFree(true); }}>Free</button>
+        <button className={`tab${home ? ' on' : ''}`} onClick={() => { setFree(false); openSide('home'); }}>Home</button>
+        <button className={`tab${stations ? ' on' : ''}`} onClick={() => { setFree(false); openSide('stations'); }}>Stations</button>
       </div>
 
       {stations && (
@@ -1807,7 +1859,17 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         />
       )}
 
-      {free && !stations && (
+      {home && (
+        <HomeTab
+          nextName={splitName(program.days[nextUp.nextDay])}
+          logged={extraLog}
+          last={homeLast}
+          onLog={logHome}
+          onUndo={(m) => void undoHome(m)}
+        />
+      )}
+
+      {free && !side && (
         <div className="free">
           <div className="count" style={{ marginTop: 22 }}>Free</div>
           {/* THE ONE LINE THAT ANSWERS HIS WORRY, a fact and not a lecture: the programmed session is
@@ -1870,7 +1932,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         </div>
       )}
 
-      {!free && !stations && (<>
+      {!aside && (<>
       <div className="count" style={{ marginTop: 22 }}>{day.title}</div>
 
       {/* WHAT HE DID LAST TIME, one line, under the title, since 2026-09-06. His words: "I don't
@@ -1972,11 +2034,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           {/* THE BUTTON NAMES THE DAY IT FILES UNDER (2026-12-04). The quick log writes under the tab on
               screen, so a line typed while looking at another day's tab went to that day, silently. */}
           <button className="btn" onClick={logQuick} disabled={!quickLines.length || sessionRead !== 'ready'}>
-            {free || stations ? 'Log it' : `Log it to ${splitName(program.days[activeDay])}`}
+            {aside ? 'Log it' : `Log it to ${splitName(program.days[activeDay])}`}
           </button>
           {quickDone && <span className="quiet" role="status">{quickDone}</span>}
         </div>
-        {!free && !stations && nextUp.todayDay && nextUp.todayDay !== activeDay && program.days[nextUp.todayDay] && quickLines.length > 0 && (
+        {!aside && nextUp.todayDay && nextUp.todayDay !== activeDay && program.days[nextUp.todayDay] && quickLines.length > 0 && (
           <div className="quiet quick-otherday">
             Today&apos;s session is {splitName(program.days[nextUp.todayDay])}; this logs to {splitName(program.days[activeDay])}.
           </div>
@@ -1992,11 +2054,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         )}
         {/* WHAT HE ADDED OFF THE CARD TODAY, here and not only in the list at the foot of the page, about
             5,000px down on a phone (2026-12-03 phone audit). One line: each lift, its sets. */}
-        {extraLog.length > 0 && (
+        {gymExtra.length > 0 && (
           <div className="lasttime">
             <span className="lasttime-k">Extra today</span>{' '}
-            {[...new Set(extraLog.map((x) => x.id))].map((id, i) => {
-              const rows = extraLog.filter((x) => x.id === id);
+            {[...new Set(gymExtra.map((x) => x.id))].map((id, i) => {
+              const rows = gymExtra.filter((x) => x.id === id);
               return (
                 <span key={id} className="tnum">
                   {i > 0 && ' · '}
@@ -2817,7 +2879,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         * The text is NOT cleared unless the write actually landed. Sets are different: the input
         * itself holds the value and a queued set can be re-read off the screen. A note that failed
         * to send and got wiped out of the box is gone from the world. */}
-      {!free && !stations && !folded && <div className="extra-box">
+      {!aside && !folded && <div className="extra-box">
         <div className="section-label">Did something else? Log it</div>
         {/* NO <datalist> HERE since 2026-12-18 (his #108): the phone drew it as a native list to scroll.
             Matches show as buttons under the box while he types, the same search as "Other lift". */}
@@ -2853,9 +2915,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                  onChange={(e) => setExtraReps(e.target.value)} placeholder="reps" />
           <button className="btn" onClick={logExtra} disabled={!extraName.trim()}>Add set</button>
         </div>
-        {extraLog.length > 0 && (
+        {gymExtra.length > 0 && (
           <div className="extra-list">
-            {extraLog.map((e, i) => (
+            {gymExtra.map(({ i, ...e }) => (
               <div className="extra-item" key={`${e.id}-${i}`}>
                 {e.name}
                 {e.weight ? ` ${e.weight} ${U}` : ''}
@@ -2911,7 +2973,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       </div>
 
       {/* No Finish under a folded done day: "Finish workout (0/21)" under "Done Dec 4" was the owed look again. */}
-      {!free && !stations && !folded && <div style={{ marginTop: 30, marginBottom: 30 }}>
+      {!aside && !folded && <div style={{ marginTop: 30, marginBottom: 30 }}>
         {finishedDays.includes(activeDay) ? (
           <p className="lede">
             Session saved. {totals.done}/{totals.total} sets logged.

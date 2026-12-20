@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { getCombinedLog, countCombinedLog, getSetsForDates } from '@/lib/gym/log';
 import { loadProgram } from '@/lib/gym/program';
 import { UNIT } from '@/lib/gym/ladder';
+import { HOME_SECONDS_IDS } from '@/lib/gym/home';
 import { shortDate, logDate } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -61,7 +62,7 @@ export default async function GymLogPage() {
    * rather than a guessed one. The unit for a historic set of a deleted exercise is not recoverable
    * from the database, and inventing it is worse than omitting it. */
   const program = await loadProgram();
-  const timed = new Set<string>();
+  const timed = new Set<string>(HOME_SECONDS_IDS);
   for (const day of Object.values(program.days)) {
     for (const block of day.blocks) {
       for (const ex of block.exercises) {

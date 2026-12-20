@@ -391,6 +391,12 @@ export async function deleteOffPlanSet(s: {
 const PERFORMED_SQL = '(done = true or (reps is not null and reps > 0))';
 const PERFORMED = sql.unsafe(PERFORMED_SQL);
 
+/* A HOME SET NEVER ANSWERS A QUESTION ABOUT THE GYM, since 2026-12-20. He does the home routines in the
+ * evening of a gym day (src/lib/gym/home.ts), so the newest set of the date is a home one: today's gym
+ * day stopped being today's, and "last session" named the push-ups instead of the session. home.test.ts
+ * counts the uses. Every query that takes it aliases gym_set as g. */
+const NOT_HOME = sql.unsafe(`(g.exercise_id not like 'hm-%')`);
+
 /* ONE DEFINITION OF AN EXERCISE'S HISTORY, for everything progression reads: the suggestion, the
  * stall and deload window, and the trend line drawn from the same rows.
  *
@@ -707,8 +713,8 @@ export async function getRotationState(
       ), '{}') as done_order,
       (select t.day from gym_session t
         where t.date = ${today}
-          and exists (select 1 from gym_set g where g.date = t.date and g.day = t.day and ${PERFORMED})
-        order by (select max(g.logged_at) from gym_set g where g.date = t.date and g.day = t.day and ${PERFORMED}) desc nulls last, t.day
+          and exists (select 1 from gym_set g where g.date = t.date and g.day = t.day and ${PERFORMED} and ${NOT_HOME})
+        order by (select max(g.logged_at) from gym_set g where g.date = t.date and g.day = t.day and ${PERFORMED} and ${NOT_HOME}) desc nulls last, t.day
         limit 1) as today_day,
       coalesce((
         select array_agg(x.date order by x.date) from (
@@ -762,8 +768,8 @@ export async function getLastSessionSummary(): Promise<LastSessionSummary | null
      suggestion and the trend line do and never a recalled one. */
   const rows = await sql`
     with head as (
-      select date, day from gym_set
-       where ${HISTORY}
+      select date, day from gym_set g
+       where ${HISTORY} and ${NOT_HOME}
        order by date desc, logged_at desc nulls last, id desc
        limit 1
     )
@@ -772,7 +778,7 @@ export async function getLastSessionSummary(): Promise<LastSessionSummary | null
            g.exercise_id, g.exercise_name, g.weight, g.reps
       from head h
       join gym_set g on g.date = h.date and g.day is not distinct from h.day
-     where ${HISTORY}
+     where ${HISTORY} and ${NOT_HOME}
      order by (g.logged_at is null) asc, g.logged_at asc, g.id asc
   `;
   const all = rows as unknown as { s_date: string; s_day: string | null; s_title: string | null; exercise_id: string; exercise_name: string | null; weight: number | null; reps: number | null }[];

@@ -375,7 +375,7 @@
         free?.click(); await sleep(300);
         /* The Free tab has its own picker, not the quick log, so only the fold is checked here. */
         const freeClean = !$('.done-day') && !!$('.free');
-        const plain = $$('.tab').find((t) => !t.classList.contains('done') && !/^(free|stations)$/i.test(text(t)));
+        const plain = $$('.tab').find((t) => !t.classList.contains('done') && !/^(free|home|stations)$/i.test(text(t)));
         plain?.click(); await settled(); await sleep(200);
         const plainClean = !$('.done-day') && $$('.ex').length > 0;
         done[0].click(); await settled(); await sleep(200);
@@ -1054,7 +1054,7 @@
       const g1 = since();
       const tabs = $$('.tab');
       const here = tabs.find((t) => t.classList.contains('on'));
-      const away = tabs.find((t) => !t.classList.contains('on') && !/free|stations/i.test(text(t)));
+      const away = tabs.find((t) => !t.classList.contains('on') && !/free|home|stations/i.test(text(t)));
       away.click();
       await waitFor(() => g1().some((c) => c.url.includes('/gym/api/session')));
       await sleep(300);
@@ -1096,7 +1096,7 @@
         state.sessionRows = rows;
         const tabs = $$('.tab');
         const here = tabs.find((t) => t.classList.contains('on'));
-        const away = tabs.find((t) => !t.classList.contains('on') && !/free|stations/i.test(text(t)));
+        const away = tabs.find((t) => !t.classList.contains('on') && !/free|home|stations/i.test(text(t)));
         /* Wait on the session READ itself: this lift is on more than one day, so its card being
            gone or back says nothing about whether the hydrate has run. */
         const g1 = since();
@@ -2128,6 +2128,57 @@
       };
     },
 
+    /* HOME (2026-12-20). Every routine shows its moves; a set goes out under the free day with an hm- id
+       and no weight; taking it back asks for that same set; and none of it reaches a gym-day tab. */
+    async homeLogsApartFromTheGymWeek() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      state.mode = 'ok';
+      const was = $('.tab.on');
+      $$('.tab').find((t) => /^home$/i.test(text(t)))?.click();
+      const root = await waitFor(() => $('.home-tab'));
+      if (!root) return { pass: false, detail: 'no Home tab' };
+      const noCards = $$('.ex').length === 0;
+      const routines = $$('.home-tab .st-choice .st-opt');
+      const movesPer = [];
+      for (const r of routines) { r.click(); await sleep(150); movesPer.push($$('.home-tab [data-move]').length); }
+      routines[0].click(); await sleep(150);
+      const card = $('.home-tab [data-move="hm-push-up"]');
+      const box = card.querySelector('input');
+      const from = state.calls.length;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, '9');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(100);
+      card.querySelector('.extra-row .btn').click();
+      await sleep(300);
+      const sent = state.calls.slice(from).filter((c) => /api\/set/.test(c.url)).map((c) => c.body);
+      const saved = /Saved: 9/.test(text(card));
+      const rests = /^Rest/.test(text($('.home-tab .st-phase') ?? document.createElement('i')));
+      card.querySelector('.extra-rm')?.click();
+      await sleep(400);
+      const undo = state.calls.slice(from).filter((c) => /api\/set/.test(c.url)).map((c) => c.body).find((b) => b?.removeOffPlan);
+      const gone = !/Saved:/.test(text(card));
+      /* A gym day whose date holds a home set and a real extra lift: the extra shows, the home set does not. */
+      const row = { set_idx: 1, done: true, swapped_from: null, off_plan: true, fill_for: null, day: 'free', logged_at: new Date().toISOString() };
+      state.sessionRows = [
+        { ...row, exercise_id: 'hm-push-up', exercise_name: 'Home fixture', weight: null, reps: 9 },
+        { ...row, exercise_id: 'probe-extra', exercise_name: 'Extra fixture', weight: 20, reps: 10 },
+      ];
+      let clean = false;
+      try {
+        $$('.tab').find((t) => t !== was && !/free|home|stations/i.test(text(t)))?.click();
+        await waitFor(() => (/Extra fixture/.test(document.body.innerText) ? true : null));
+        clean = /Extra fixture/.test(document.body.innerText) && !/Home fixture/.test(document.body.innerText) && !$('.home-tab');
+      } finally { state.sessionRows = null; }
+      was?.click(); await settled(); await sleep(200);
+      const b = sent[0] ?? {};
+      return {
+        pass: noCards && routines.length === 3 && movesPer.every((n) => n > 0) && sent.length === 1
+          && b.day === 'free' && b.exerciseId === 'hm-push-up' && b.reps === 9 && b.weight === null && b.offPlan === true
+          && saved && rests && !!undo && undo.exerciseId === 'hm-push-up' && undo.reps === 9 && gone && clean,
+        detail: { noCards, movesPer, sent, saved, rests, undo, gone, clean },
+      };
+    },
+
     /* LAST ON PURPOSE: it finishes a second day. Two 2026-12-04 fixes. "Session saved" belonged to the
        page, so another day of the same date showed it with no Finish button; it is per day now. And the
        ending shown is the one the server KEPT (a repeat finish keeps the first): the fake server answers
@@ -2136,7 +2187,7 @@
       if (!state.patched) return { pass: false, detail: 'fetch not patched' };
       state.mode = 'ok';
       const savedHere = /session saved/i.test(document.body.innerText);
-      const tab = $$('.tab').find((t) => !t.classList.contains('on') && !/free|stations/i.test(text(t)));
+      const tab = $$('.tab').find((t) => !t.classList.contains('on') && !/free|home|stations/i.test(text(t)));
       if (!tab) return { pass: false, detail: 'no other day tab' };
       tab.click();
       const btn = await waitFor(() => $$('button.ghost').find((b) => /ran out of time/i.test(text(b))));
@@ -2149,7 +2200,7 @@
       /* Every day tab, read once: only the two finished in this run (this one and the one
          finishPostsExactlyOnce finished) may say saved; the rest still offer their own Finish. */
       const states = {};
-      for (const t of $$('.tab').filter((x) => !/free|stations/i.test(text(x)))) {
+      for (const t of $$('.tab').filter((x) => !/free|home|stations/i.test(text(x)))) {
         t.click();
         await sleep(500);
         states[text(t)] = /session saved/i.test(document.body.innerText) ? 'saved' : $$('button.ghost').some((b) => /ran out of time/i.test(text(b))) ? 'finish' : 'neither';

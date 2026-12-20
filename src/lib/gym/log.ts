@@ -71,6 +71,12 @@ const ON_PLAN_PERFORMED = sql.unsafe(
 /* THE FINISH AND THE STATUS ARE DERIVED, since 2026-10-18 (src/lib/gym/session-end.mts). An open row
  * past the live window ends at its last set, so page_open_min can no longer read "still running" or
  * be stamped from now(), and `status` reads 'active' only while he could still be training. */
+/* ONE ROW PER GYM DAY, since 2026-12-20. Home and Free sets open a session row of their own ('free'), and
+ * every count below is per DATE, so a gym morning with a home evening listed the date twice with the same
+ * sets. The free row shows only on a date with no gym session; its sets still count as that date's extras. */
+const NOT_DOUBLED = sql.unsafe(
+  `not (g.day is not distinct from 'free' and exists (select 1 from gym_session o where o.date = g.date and o.day is distinct from 'free'))`,
+);
 const FINISHED_AT = sql.unsafe(effectiveFinishedAtSql('g'));
 const STATUS = sql.unsafe(effectiveStatusSql('g'));
 
@@ -95,6 +101,7 @@ export async function getGymLog(limit = 5, offset = 0): Promise<GymLogRow[]> {
       (select round(avg(d.pct_easy))::int from health_session_detail d
          where d.date = g.date and d.kind = 'strength') as pct_easy
     from gym_session g
+    where ${NOT_DOUBLED}
     order by g.date desc
     limit ${limit} offset ${offset}
   `;
@@ -114,7 +121,7 @@ export async function getGymLog(limit = 5, offset = 0): Promise<GymLogRow[]> {
 }
 
 export async function countGymLog(): Promise<number> {
-  const rows = await sql`select count(*)::int n from gym_session`;
+  const rows = await sql`select count(*)::int n from gym_session g where ${NOT_DOUBLED}`;
   return Number((rows[0] as { n: number }).n);
 }
 
@@ -203,6 +210,7 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
         (select count(*)::int from gym_set s
            where s.date = g.date and ${EXTRA_PERFORMED}) as extras_logged
       from gym_session g
+      where ${NOT_DOUBLED}
     ),
     watch as (
       select w.date, sum(coalesce(w.minutes, 0))::int as minutes

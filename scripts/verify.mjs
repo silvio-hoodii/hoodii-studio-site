@@ -100,6 +100,7 @@ const GATES = [
    * would show him a wrong line or send a set he did to the note box. */
   ['quick-log-tests', process.execPath, ['--experimental-strip-types', 'src/lib/gym/quick-log.test.ts']],
   /* DAYS DONE THIS ROUND, 2026-12-10: a day he trained must not open looking owed. */
+  ['home-tests', process.execPath, ['--experimental-strip-types', 'src/lib/gym/home.test.ts']],
   ['round-tests', process.execPath, ['--experimental-strip-types', 'src/lib/gym/round.test.ts']],
   /* THE DATE HELPERS BEHIND THE /health HEADLINE. Added 2026-08-28.
    *
