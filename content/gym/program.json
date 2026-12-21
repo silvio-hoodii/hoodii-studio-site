@@ -459,6 +459,7 @@
               "zone": "machines",
               "station": "leg-press",
               "progression": "weight",
+              "increment": 5,
               "rangeWidth": 2,
               "cue": "DRAFT, tell the note box what is wrong with it. Feet shoulder width in the middle of the platform. Lower until your knees are near your chest without your lower back lifting off the pad, then press without locking your knees hard.",
               "alts": [
@@ -467,6 +468,7 @@
                   "name": "Hack Squat (plate-loaded, kg a side)",
                   "zone": "machines",
                   "station": "hack-squat",
+                  "increment": 2.5,
                   "cue": "Back flat on the pad, feet shoulder width. As deep as your back stays on the pad, then press."
                 }
               ]

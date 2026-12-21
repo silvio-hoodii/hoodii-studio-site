@@ -239,14 +239,20 @@
      which would make a fixture read back the wrong number. */
   async function drain() {
     const prevMode = state.mode;
+    const prevUnlock = state.unlockOk;
     state.mode = 'ok';
     for (let i = 0; i < 3 && $('.save-blocked'); i++) {
-      const b = $$('button', $('.save-blocked')).find((x) => /try again/i.test(text(x)));
+      /* A locked banner has a password box and no "Try again" (2026-12-21): two cases left their notes behind
+         one, and every later case inherited that queue. */
+      const pw = $('.save-blocked input[type=password]');
+      if (pw) { state.unlockOk = true; type(pw, 'probe'); await sleep(60); }
+      const b = $$('button', $('.save-blocked')).find((x) => /try again|unlock/i.test(text(x)));
       if (!b) break;
       b.click();
       await waitFor(() => !$('.save-blocked'), 2000);
     }
     state.mode = prevMode;
+    state.unlockOk = prevUnlock;
   }
 
   /* Leave the tab and come back, which re-runs the session read. */
@@ -2177,8 +2183,8 @@
       await drain();
       const seen = {};
       const look = async (name) => {
-        await waitFor(() => $('.save-blocked'), 1500);
-        seen[name] = { banners: $$('.save-blocked').length, counts: /1 set waiting/.test(text($('.save-blocked')) ?? '') };
+        await waitFor(() => (/waiting to be saved/.test(text($('.save-blocked')) ?? '') ? true : null), 1500);
+        seen[name] = { banners: $$('.save-blocked').length, counts: /1 set waiting/.test(text($('.save-blocked')) ?? ''), queued: queuedKeys('') };
         await drain();
         seen[name].goneAfterRetry = !$('.save-blocked');
       };
@@ -2250,6 +2256,33 @@
       return { pass: waiting.length === 4 && new Set(waiting).size === 4 && sent.length === 4, detail: { waiting: waiting.length, sent } };
     },
 
+    /* A RETRY SENDS WHAT HE HAS NOW, ONCE (adversary, 2026-12-21). It walked a copy of the queue: a number
+       corrected while it ran was overwritten by the old one, and a second tap sent every added set again. */
+    async aRetrySendsTheNewestNumberOnce() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const box = $('.quick-box');
+      const [w] = firstInputs(weightedCard());
+      const was = w.value;
+      state.mode = 'offline';
+      type(box, 'ez curls 38x8x2'); await sleep(150);
+      $$('button', box.closest('.extra-box')).find((b) => /log it/i.test(text(b)))?.click(); await sleep(250);
+      type(w, '61'); blur(w); await sleep(250);
+      state.mode = 'ok';
+      const mark = since();
+      state.plan.push({ route: '/gym/api/set', delay: 700 });
+      const again = () => $$('.save-blocked button').find((b) => /try again/i.test(text(b)))?.click();
+      again(); await sleep(60); again();
+      type(w, '62'); blur(w);
+      await waitFor(() => (!$('.save-blocked') ? true : null), 5000); await sleep(500);
+      const sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
+      const extras = sent.filter((b) => b.offPlan).length;
+      const card = sent.filter((b) => !b.offPlan).map((b) => b.weight);
+      type(w, was); blur(w); await sleep(300);
+      return { pass: extras === 2 && card.at(-1) === 62 && !card.slice(card.indexOf(62)).includes(61), detail: { extras, card } };
+    },
+
     /* THE ASK BEFORE A SHORT FINISH BELONGS TO ITS DAY. It was one flag for the page. */
     async finishAskStaysOnItsDay() {
       await openTab(/^upper 2$/i);
@@ -2304,7 +2337,32 @@
       $$('button', box).find((b) => /add set/i.test(text(b)))?.click(); await sleep(400);
       const sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
       const onCard = $$('input', cardBySlot('bb-ohp') ?? cardBySlot(sent[0]?.exerciseId)).some((i) => i.value === '51');
-      return { pass: sent.length === 1 && !sent[0].offPlan && sent[0].setIdx >= 1 && onCard, detail: { sent, onCard } };
+      /* A second tap: the weight is still in the box and the reps are not, so there is no set to add. */
+      const mark2 = since();
+      $$('button', box).find((b) => /add set/i.test(text(b)))?.click(); await sleep(300);
+      const second = mark2().filter((c) => c.url.includes('/gym/api/set')).length;
+      return { pass: sent.length === 1 && !sent[0].offPlan && sent[0].setIdx >= 1 && onCard && second === 0, detail: { sent, onCard, second } };
+    },
+
+    /* ... BUT A LIFT ALREADY LOGGED AS AN EXTRA TODAY STAYS ONE (adversary, 2026-12-21): its rows hold the
+       card's first numbers, so the card would be refused while the box said "Set 1 on the card". */
+    async anExtraAlreadyLoggedAsOneStaysAnExtra() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^lower 3$/i);
+      state.sessionRows = [{ exercise_id: 'bb-overhead-press', exercise_name: 'BB Overhead Press', set_idx: 1, weight: 50, reps: 6, done: true, swapped_from: null, off_plan: true, fill_for: null, day: 'free', logged_at: new Date().toISOString() }];
+      try {
+        await openTab(/^upper 2$/i);
+        const box = await waitFor(() => $$('.extra-box').find((b) => /did something else/i.test(text($('.section-label', b)) ?? '') && $('.extra-item', b)), 3000);
+        if (!box) return { pass: false, detail: 'the extra did not list' };
+        const [wt, rp] = $$('.extra-num', box);
+        type($('.extra-name', box), 'BB Overhead Press'); type(wt, '52'); type(rp, '6'); await sleep(150);
+        const mark = since();
+        $$('button', box).find((b) => /add set/i.test(text(b)))?.click(); await sleep(400);
+        const sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
+        type($('.extra-name', box), ''); type(wt, ''); type(rp, '');
+        return { pass: sent.length === 1 && sent[0].offPlan === true, detail: { sent } };
+      } finally { state.sessionRows = null; await rehydrate(); }
     },
 
     /* AN EXTRA SET STILL WAITING STAYS ON THE SCREEN across a tab switch on a locked phone, which can read. */
@@ -2519,7 +2577,18 @@
         saved = !!(await waitFor(() => (/session saved/i.test(document.body.innerText) ? true : null), 2000));
         short = /cut short\./i.test(document.body.innerText);
       } finally { state.sessionRows = null; state.sessionFinished = null; }
-      return { pass: saved && short, detail: { day: text(day), saved, short } };
+      /* AND A SET DONE AFTER IT OPENS IT AGAIN (adversary, 2026-12-21), or he could never finish what he went
+         back to: on 11-22 he finished at 10:10 and logged three pulldown sets at 10:25. */
+      const tick = $$('.done-toggle', weightedCard()).find((d) => !d.classList.contains('on'));
+      const [w2, r2] = $$('input', tick.closest('.set-row'));
+      type(w2, '20'); type(r2, '8'); await sleep(50); tick.click(); await sleep(400);
+      const mark = since();
+      const cut = $$('button.ghost').find((b) => /ran out of time/i.test(text(b)));
+      const reopened = !!cut && !/session saved/i.test(document.body.innerText);
+      cut?.click(); await sleep(500);
+      const posted = mark().filter((c) => c.url.includes('/gym/api/finish')).length;
+      await dismissTimer();
+      return { pass: saved && short && reopened && posted === 1, detail: { day: text(day), saved, short, reopened, posted } };
     },
   };
 

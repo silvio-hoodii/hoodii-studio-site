@@ -1021,6 +1021,15 @@ check(
   (s) => s.weight != null && s.weight >= 125 && s.weight <= 160 && s.reps === 10,
   '125 to 160 x 10, never 180 x 6',
 );
+/* A weight done for every set months ago is not a target on a day he fell this far short of it (adversary,
+   2026-12-21): 90 x 4 is a max of 102, so 85 x 12 was more than his best set that day could give. */
+const FAR_SQUAT = logged0('2026-12-20', [[70, 8], [80, 6], [90, 4]]);
+check(
+  'far short with a heavier weight proven earlier: what today says he can do, not 85 x 12',
+  suggest(FAR_SQUAT, plan({ type: 'weighted', targetReps: 10, rangeWidth: 2, increment: 5, loadStep: 2.5, today: '2026-12-22', recent: [FAR_SQUAT], history: [FAR_SQUAT, logged0('2026-12-02', [[85, 12], [85, 12], [85, 12]])] })),
+  (s) => s.weight === 75 && s.reps === 10,
+  '75 x 10',
+);
 check(
   'at the lightest dumbbell a real miss has nothing lighter: hold it, never go up',
   suggest(logged0('2026-12-16', [[4, 5], [4, 5], [4, 5]]), plan({ type: 'weighted', targetReps: 10, rangeWidth: 2, ladder: [4, 6, 8], loadStep: 2.5, today: '2026-12-22', recent: [], history: [] })),

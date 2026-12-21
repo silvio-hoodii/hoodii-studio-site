@@ -582,10 +582,13 @@ export async function getSessionForHydrate(date: string) {
 
 /** THE DAYS OF THIS DATE THAT ARE ALREADY FINISHED, and how each ended, since 2026-12-21. The page kept that
  *  in memory only, so a reload after Finish offered Finish again over a session already saved. A day he went
- *  back to (a set logged after its ending) is open again: the same test `finishSession` uses. */
+ *  back to (a set logged after its ending) is open again: the same test `finishSession` uses. Only an ending
+ *  HE pressed: one written by the next session over a day he left open is stamped at its last set exactly
+ *  (`upsertSession`), and the page would claim a "Session saved" he never asked for. */
 export async function getEndedDays(date: string): Promise<{ day: string; status: string | null }[]> {
   const rows = await sql`
-    select s.day, s.status from gym_session s where s.date = ${date} and s.day is not null and ${ALREADY_ENDED}
+    select s.day, s.status from gym_session s
+     where s.date = ${date} and s.day is not null and ${ALREADY_ENDED} and s.finished_at is distinct from ${LAST_ACTIVITY}
   `;
   return rows as unknown as { day: string; status: string | null }[];
 }

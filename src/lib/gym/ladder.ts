@@ -221,6 +221,9 @@ export function variantType(alt: { id: string; reps?: string; timed?: boolean; b
  *  something. Replaces a hand-typed list in program-shared.ts that named `bench-press` and `bb-ohp`
  *  while the week's ids are `bb-bench-press` and `bb-overhead-press`, so the plates never showed on
  *  either. Sent to the page as data, which keeps the catalogue out of the phone's bundle. */
+/** The empty bar under a loaded barbell lift, or null: no ask goes below it (2026-12-21). */
+export const barUnder = (id: string): number | null => (IMPLEMENT_BY_ID.get(id) === 'barbell' && !FIXED_BAR.has(id) ? gear().bar : null);
+
 export function barbellIds(): string[] {
   return [...IMPLEMENT_BY_ID].filter(([id, impl]) => impl === 'barbell' && !FIXED_BAR.has(id)).map(([id]) => id);
 }

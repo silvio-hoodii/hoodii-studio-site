@@ -2,7 +2,7 @@ import { today } from '@/lib/day';
 import { NextResponse } from 'next/server';
 import { getExerciseHistories } from '@/lib/gym/db';
 import { suggest, type ExerciseType } from '@/lib/gym/progression';
-import { ladderFor, hasFixedReps, isAssisted, incrementFor, firstWeightFor, gear, GYM_SINCE, historyTravels } from '@/lib/gym/ladder';
+import { ladderFor, hasFixedReps, isAssisted, incrementFor, barUnder, firstWeightFor, gear, GYM_SINCE, historyTravels } from '@/lib/gym/ladder';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -96,6 +96,12 @@ export async function POST(req: Request) {
         /* All eight, for the "weight he has done for every set" lookup in progression.ts. */
         history: recent,
       });
+      /* NEVER UNDER THE EMPTY BAR (adversary, 2026-12-21): 10% off the bar asked for 15 kg on a 20 kg bar. */
+      const bar = barUnder(ex.id);
+      if (bar != null && suggestion.weight != null && suggestion.weight < bar) {
+        suggestion.weight = bar;
+        suggestion.reason = `The empty bar, ${bar}, is the lightest it goes.`;
+      }
       /* "First time" is false on a machine he has used for months in Calgary. Say what is true. */
       if (all.length && !recent.length && suggestion.weight == null) {
         suggestion.reason = `New gym, new machine: find a weight you can do ${suggestion.reps} clean reps with, then log it.`;

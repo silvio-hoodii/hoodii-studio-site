@@ -5,7 +5,7 @@ import SaveBlocked from '@/components/SaveBlocked';
 import ExerciseDiagram from '@/components/training/ExerciseDiagram';
 import StationsTab from './StationsTab';
 import HomeTab, { type HomeLast } from './HomeTab';
-import { ringIn, useWakeLock } from './clock-kit';
+import { ringIn, stopRing, useWakeLock } from './clock-kit';
 import { ALL_HOME_MOVES, isHomeId, type HomeMove } from '@/lib/gym/home';
 import { logId, logName, type Station, type StationExercise } from '@/lib/gym/stations';
 import { shortDate } from '@/lib/format';
@@ -539,6 +539,20 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     });
   }, [date]);
 
+  /* A SET DONE AFTER A FINISH OPENS THE DAY AGAIN (adversary, 2026-12-21). The server already reads it so (its
+     ending is older than its last set); the page kept "Session saved" and had no Finish left to press. A
+     corrected number on a set already in does not: that day is still over. */
+  const reopenDay = useCallback((key: string, body: unknown) => {
+    if (!/^(set|extra):/.test(key)) return;
+    const b = body as { date?: unknown; day?: unknown; done?: unknown; reps?: unknown; offPlan?: unknown };
+    if (b.date !== date || typeof b.day !== 'string' || !(b.done || b.offPlan || Number(b.reps) > 0)) return;
+    if (key.startsWith('set:') && performed(entryFromSig(confirmedRef.current.get(key) ?? EMPTY_SIG))) return;
+    const d = b.day;
+    finishLandedRef.current.delete(d);
+    delete endingRef.current[d];
+    setFinishedDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : cur));
+  }, [date]);
+
   /* One POST, and what its answer means for the queue. Called only through `write` below. */
   const sendNow = useCallback(async (key: string, url: string, body: unknown): Promise<boolean> => {
     const queue = (reason: string) => {
@@ -617,7 +631,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         return false;
       }
       if (!r.ok) return queue(r.status === 401 ? 'locked' : `failed ${r.status}`);
-      pendingRef.current.delete(key);
+      /* Only if the queue still holds what just landed: a newer number for this set stays owed. */
+      const owed = pendingRef.current.get(key);
+      if (!owed || owed.body === body) pendingRef.current.delete(key);
+      reopenDay(key, body);
       persistQueue();
       // Recorded here rather than at the call site, so a finish that goes out inside a queue flush
       // counts as landed and is never posted a second time. THIS page's finish only: a replayed
@@ -643,7 +660,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     } catch {
       return queue('offline');
     }
-  }, [persistQueue, revertSet, date, quickIndex]);
+  }, [persistQueue, revertSet, reopenDay, date, quickIndex]);
 
   /* The one place a write leaves this component.
    *
@@ -653,6 +670,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * decide what to render, and a promise nobody awaited is exactly how this got shipped. */
   const write = useCallback((key: string, url: string, body: unknown): Promise<boolean> => {
     latestRef.current.set(key, { key, url, body });
+    /* A NUMBER HE CORRECTS REPLACES THE ONE STILL WAITING at once, so a retry under way sends the new one. */
+    if (pendingRef.current.has(key)) pendingRef.current.set(key, { key, url, body });
+    reopenDay(key, body);
     if (key.startsWith('set:')) {
       const b = body as { exerciseId?: unknown; day?: unknown };
       if (typeof b.exerciseId === 'string' && typeof b.day === 'string') {
@@ -672,15 +692,26 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     inflightRef.current.set(key, link);
     void link.finally(() => { if (inflightRef.current.get(key) === link) inflightRef.current.delete(key); });
     return link;
-  }, [sendNow]);
+  }, [sendNow, reopenDay]);
 
   /* Send everything queued. Each attempt re-queues itself on failure, so a partial flush leaves the
-   * banner up with an honest count rather than silently dropping the rest. */
+   * banner up with an honest count rather than silently dropping the rest.
+   *
+   * ONE FLUSH AT A TIME, AND EACH ENTRY AS IT IS WHEN ITS TURN COMES (adversary, 2026-12-21). It walked a copy
+   * of the queue: "Try again" and then Finish ran two copies and every added set went in twice, and a number
+   * corrected during the flush was overwritten by the one it replaced. */
+  const flushRef = useRef<Promise<unknown> | null>(null);
   const retryPending = useCallback(async (): Promise<boolean> => {
+    while (flushRef.current) await flushRef.current;
+    let done = () => {};
+    flushRef.current = new Promise<void>((r) => { done = r; });
     let allOk = true;
-    for (const p of [...pendingRef.current.values()]) {
-      if (!(await write(p.key, p.url, p.body))) allOk = false;
-    }
+    try {
+      for (const key of [...pendingRef.current.keys()]) {
+        const p = pendingRef.current.get(key);
+        if (p && !(await write(p.key, p.url, p.body))) allOk = false;
+      }
+    } finally { flushRef.current = null; done(); }
     /* Nothing left owed and nothing failed: the banner goes. After a 409 the queue is already empty
        and "Try again" used to leave the conflict notice up with nothing to try. */
     if (allOk && pendingRef.current.size === 0) setSaveErr(null);
@@ -763,7 +794,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [remaining, setRemaining] = useState(0);
   const vibratedRef = useRef(false);
   /* The end of the rest rings and the screen stays on until then (clock-kit.ts), since 2026-12-21. */
-  const ringRef = useRef<(() => void) | null>(null);
   useWakeLock(!!timer && remaining > 0);
 
   /* THE TIMER SURVIVES THE PHONE THROWING THE PAGE AWAY, since 2026-10-11. His question: "make sure
@@ -775,16 +805,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     if (timerRef.current) clearInterval(timerRef.current);
     vibratedRef.current = false;
     const targetEnd = Date.now() + seconds * 1000;
-    ringRef.current?.();
-    ringRef.current = ringIn(seconds);
+    ringIn(seconds);
     setTimer({ label, targetEnd });
     setRemaining(seconds);
     try { localStorage.setItem(TIMER_KEY, JSON.stringify({ label, targetEnd })); } catch { /* private mode */ }
   }, []);
   const dismissTimer = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
-    ringRef.current?.();
-    ringRef.current = null;
+    stopRing();
     setTimer(null);
     try { localStorage.removeItem(TIMER_KEY); } catch { /* private mode */ }
   }, []);
@@ -812,7 +840,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     const onVis = () => {
       if (document.visibilityState !== 'visible') return;
       /* A sound the phone held back while it slept is over by now: not played late. */
-      if (Date.now() > timer.targetEnd + 2000) ringRef.current?.();
+      if (Date.now() > timer.targetEnd + 2000) stopRing();
       tick();
     };
     document.addEventListener('visibilitychange', onVis);
@@ -1212,18 +1240,23 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     setExtraTouched(false);
     /* A LIFT THAT IS ON A CARD TODAY GOES TO ITS CARD, since 2026-12-21, the quick log's own rule. Added here
        it took the card's set 1 as an extra, and the card's next set was refused. Only once the page knows
-       what the card holds; before that it is added as an extra, as it always was. */
-    const onCard = sessionRead === 'ready' ? blocks.flatMap((b) => b.exercises).find((e) => e.log && effOf(e).id === id) : undefined;
+       what the card holds, and not when this lift already has extra sets today: those hold the card's first
+       numbers, so the card would be refused. Then it is one more extra, as it always was. */
+    const onCard = sessionRead === 'ready' && !extraLog.some((x) => x.id === id) ? blocks.flatMap((b) => b.exercises).find((e) => e.log && effOf(e).id === id) : undefined;
     if (onCard) {
       const eff = effOf(onCard);
+      if (!eff.bodyweight && extraWeight.trim() === '') { setExtraWent('It needs a weight.'); return; }
       const arr = sets[id] ?? [];
       let idx = 0;
       while (performed(arr[idx])) idx++;
       const entry: SetEntry = { weight: extraWeight, reps: extraReps, done: true };
       updateSet(id, idx, entry);
-      void autosave(onCard.id, eff, idx, entry, undefined, true);
-      setExtraWent(`Set ${idx + 1} on the ${eff.name} card.`);
       setExtraReps('');
+      setExtraWent(null);
+      /* Said once it is in; a set still waiting, or refused, has the notice under the tabs. */
+      void autosave(onCard.id, eff, idx, entry, undefined, true)?.then((ok) => {
+        if (ok) setExtraWent(`Set ${idx + 1} on the ${eff.name} card.`);
+      });
       return;
     }
     setExtraWent(null);
@@ -1256,13 +1289,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    *  The server deletes the newest row with this lift and these numbers (deleteOffPlanSet), so the add of
    *  that same set still on its way is awaited first: a delete that overtook its insert would find
    *  nothing, and the set would come back on the next reload. */
-  /* A NAME AND A NUMBER (2026-12-20 audit: a name alone, reps -3, reps 1000 and 0 kg x 5 all went in).
-     Reps (or seconds, on a timed lift) 1 to 600 or a weight over 0, nothing negative, nothing over 1000 (the route refuses those). */
+  /* A NAME AND REPS (2026-12-20 audit: a name alone, reps -3, reps 1000 and 0 kg x 5 all went in). Reps, or
+     seconds on a timed lift, 1 to 600; the weight nothing or up to 1000 (the route refuses more). A weight
+     alone was enough until 2026-12-21: an add leaves the weight in the box, so a second tap logged a set
+     with no reps. None of his 81 extras was ever logged without them. */
   const numOk = (v: string, lo: number, hi: number) => v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi;
   const extraOk = !!extraName.trim()
     && (extraWeight.trim() === '' || numOk(extraWeight, 0, 1000))
-    && (extraReps.trim() === '' || numOk(extraReps, 1, 600))
-    && (numOk(extraReps, 1, 600) || numOk(extraWeight, 0.5, 1000));
+    && numOk(extraReps, 1, 600);
 
   const extraBusy = extraTouched && !!(extraName.trim() || extraWeight.trim() || extraReps.trim());
 

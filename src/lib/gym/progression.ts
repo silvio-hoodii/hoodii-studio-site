@@ -754,6 +754,15 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
     const lastRaw = lastIn.length ? Math.max(...lastIn) : null;
     const lastLoad = lastRaw != null ? floorLoad(lastRaw, increment, ladder) : null;
     const lastFloor = lastLoad != null && lastLoad > 0 && lastLoad <= lastRaw! ? lastLoad : null;
+    /* FAR SHORT ASKS WHAT THAT SESSION SAYS HE CAN DO, since 2026-12-21: his best set's estimated max at the
+       bottom of the range, never more than 90% of what he lifted. Not a weight proven weeks ago: after 90 x 4
+       the lookup offered 85 x 12, more than that set could give. A lift new at this gym has nothing proven at
+       all, and fell through to "hold, build": 170 x 6. Nothing lighter on the rack: the branches below. */
+    if (farShort) {
+      const e1 = Math.max(...workSets.map((s) => ww * (1 + (s.reps ?? 0) / 30)));
+      const est = floorLoad(Math.min(ww * 0.9, e1 / (1 + bottom / 30)), increment, ladder);
+      if (est > 0 && est < ww) return { weight: est, reps: bottom, reason: `Got ${wd} at ${ww}, under ${bottom}: ${est} x ${bottom}.` };
+    }
     if (proven && below >= 2 && lastFloor != null && proven.weight < lastFloor) {
       return { weight: lastFloor, reps: bottom, reason: `Got ${wd} at ${ww}, under ${bottom}: back to ${lastFloor} x ${bottom}, made in your last session.` };
     }
@@ -772,15 +781,6 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
           ? `Got ${wd} at ${ww}, under ${bottom}: ${proven.weight} x ${reps}, done for every set on ${shortDate(proven.date)}.`
           : `Last time was one set a weight: ${proven.weight} x ${reps}, done for ${needed} sets on ${shortDate(proven.date)}.`,
       };
-    }
-    /* NOTHING IN HIS HISTORY MADE THE RANGE, since 2026-12-21. The drop above needs a weight he has done for
-       every set; a lift new at this gym has none, so a far miss fell through to "hold, build" and asked for
-       170 x 6. The same ceiling as above gives the weight: his best set's estimated max at the bottom of
-       the range, never more than 90% of what he lifted. Nothing lighter on the rack: the hold below stands. */
-    if (farShort) {
-      const bestE1 = Math.max(...workSets.map((s) => ww * (1 + (s.reps ?? 0) / 30)));
-      const est = floorLoad(Math.min(ww * 0.9, bestE1 / (1 + bottom / 30)), increment, ladder);
-      if (est > 0 && est < ww) return { weight: est, reps: bottom, reason: `Got ${wd} at ${ww}, under ${bottom}: ${est} x ${bottom}.` };
     }
   }
 
