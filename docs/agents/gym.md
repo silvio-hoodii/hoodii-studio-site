@@ -370,6 +370,17 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
 - **No `<datalist>` picker anywhere on /gym** (his #108, search as he types). Check in `home.test.ts`.
 - **The set route refuses weight or reps outside 0 to 1000**, and the extra box needs a name and a
   number (reps 1 to 200 or a weight).
+- **A rung within 3% counts as earned** (2026-12-21, F7): `RUNG_TOLERANCE` 0.97 in `progression.ts`,
+  the same constant in `scripts/check-ladder.mjs`; `progression.test.ts` fails if they differ. One rep
+  is about 3.3% of Epley, so a finer test held him a week on noise (incline 28 x 10/10/10 now goes to 30).
+- **One lift with different rep ranges on different days is deliberate** (heavier day, lighter day:
+  BB OHP, seated DB press, goblet, step-up and others). Each day's ask stays inside its own range; do
+  not "unify" them.
+- **Upper 1's pec fly and lat pulldown have no rest fill, accepted**: both are main lifts, and nothing
+  in the catalogue is legal beside them without sharing a muscle (`gym-catalogue.mjs --fill`).
+- **The probe runs inside `verify.mjs`** (2026-12-21) after every build: fresh `next start` on a free
+  port, a throwaway headless Chrome with a temp profile, the probe and both reload pairs. So the
+  pre-push hook presses the buttons. `--no-probe` skips it and the closing line says so.
 - **Emptying both boxes of a ticked set unticks it**; the Finish count includes sets shown as
   "Logged as X" on the card; a card note draft survives opening another card's note.
 

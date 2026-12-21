@@ -241,11 +241,17 @@ export function workingWeight(sets: SetRecord[], bottom?: number): number | null
  *
  * Epley throughout, the same formula validate.mjs and check-ladder.mjs both use, so the three
  * cannot drift. */
+/* WITHIN 3% COUNTS AS EARNED (2026-12-21, engine audit F7). One rep is about 3.3% of an Epley
+   estimate, so a test finer than that holds him a week on noise: his incline 28 x 10/10/10 banks 37.3
+   against 38.0 for 30 x 8 (1.7% short), the lat pulldown 124.0 against 124.1. Gaps of 4% and more (OHP
+   50 to 55, machine chest press, high row, the pec deck) still hold a second session. Mirrored in
+   scripts/check-ladder.mjs; progression.test.ts fails if the two differ. */
+export const RUNG_TOLERANCE = 0.97;
 function rungIsEarned(ww: number, next: number, bottom: number, top: number): boolean {
   if (next <= ww) return true;
   const banked = ww * (1 + top / 30);
   const demanded = next * (1 + bottom / 30);
-  return banked >= demanded;
+  return banked >= demanded * RUNG_TOLERANCE;
 }
 
 /** Did the session BEFORE the last one also finish at the top of the range, at the same weight?

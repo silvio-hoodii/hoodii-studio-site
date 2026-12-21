@@ -123,6 +123,10 @@ const LOOKBACK_DAYS = 90;
 /** Above this many prescribed reps the Epley estimate is not trustworthy. See the note at its use. */
 const EPLEY_LIMIT = 15;
 const e1rm = (w, reps) => w * (1 + reps / 30);
+/** Within 3% counts as earned: the same number as RUNG_TOLERANCE in src/lib/gym/progression.ts
+ *  (2026-12-21, engine audit F7: one rep is about 3.3% of an Epley estimate). progression.test.ts
+ *  fails if the two differ. */
+const RUNG_TOLERANCE = 0.97;
 
 const client = new Client(url);
 await client.connect();
@@ -234,7 +238,7 @@ for (const [dayKey, day] of Object.entries(program.days)) {
       if (!cur) { unlogged.push(`${dayKey}/${ex.id}`); continue; }
       const next = nextWeight(ex.id, cur.w, increment);
       const banked = e1rm(cur.w, top);
-      const demanded = e1rm(next, bottom);
+      const demanded = e1rm(next, bottom) * RUNG_TOLERANCE;
       const row = { dayKey, id: ex.id, name: ex.name, w: cur.w, bottom, top, increment, next, step: next - cur.w, banked, demanded, margin: banked - demanded };
       checked.push(row);
       /* AT THE TOP OF THE RACK THERE IS NO NEXT RUNG, so there is nothing to reach and nothing to

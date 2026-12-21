@@ -30,7 +30,8 @@
  * ERR_MODULE_NOT_FOUND when node runs this file directly. tsconfig carries
  * `allowImportingTsExtensions` for exactly this, added when coverage.mts had to be runnable without a
  * build step. Typecheck and Next both accept it; node requires it. */
-import { suggest } from './progression.ts';
+import fs from 'node:fs';
+import { suggest, RUNG_TOLERANCE } from './progression.ts';
 import type { LastSession, PlanInput, Suggestion } from './progression.ts';
 
 let failed = 0;
@@ -958,6 +959,22 @@ check(
   (s) => s.weight != null && s.weight < 40,
   'lighter than 40',
 );
+/* F7, 2026-12-21: 28 x 10/10/10 in 8 to 10 is 1.7% short of 30 x 8 by Epley, inside one rep. */
+const INC_TOP = logged0('2026-12-18', [[28, 10], [28, 10], [28, 10]]);
+const INC_TOP_HIST: LastSession[] = [INC_TOP, logged0('2026-12-04', [[28, 10], [28, 9], [28, 9]])];
+check(
+  'incline 28 x 10/10/10 in 8 to 10: take 30 now, not "once more" (within 3% is earned)',
+  suggest(INC_TOP, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, ladder: [24, 26, 28, 30, 32], today: '2026-12-22', recent: INC_TOP_HIST, history: INC_TOP_HIST })),
+  (s) => s.weight === 30 && s.reps === 8,
+  '30 x 8',
+);
+{
+  const ladderSrc = fs.readFileSync(new URL('../../../scripts/check-ladder.mjs', import.meta.url), 'utf8');
+  const m = ladderSrc.match(/const RUNG_TOLERANCE = ([\d.]+);/);
+  ran++;
+  if (m != null && Number(m[1]) === RUNG_TOLERANCE) console.log('ok    check-ladder.mjs uses the engine\'s RUNG_TOLERANCE');
+  else { failed++; console.log(`FAIL  check-ladder.mjs RUNG_TOLERANCE is ${m?.[1] ?? 'missing'}, the engine's is ${RUNG_TOLERANCE}`); }
+}
 const COLLAPSE = logged0('2026-12-16', [[20, 9], [20, 9], [20, 3]]);
 /* The session before was worse (8/8/2), so a rep WAS gained: only the collapse rule drops it. */
 const COLLAPSE_HIST: LastSession[] = [COLLAPSE, logged0('2026-12-04', [[20, 8], [20, 8], [20, 2]]), session('2026-11-24', 3, 18, 12)];

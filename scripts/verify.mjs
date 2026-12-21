@@ -21,8 +21,9 @@
  * Deliberately NOT wired into `pnpm build`. This RUNS the build. Its job is to be the thing a person
  * or an agent types before pushing, in place of four commands whose exit codes have to be watched.
  *
- *   node scripts/verify.mjs           # the five gates
- *   node scripts/verify.mjs --no-build           # everything except `pnpm build`. CI only
+ *   node scripts/verify.mjs           # every gate, then the gym probe on a fresh local server
+ *   node scripts/verify.mjs --no-probe           # the same without the probe (say so when you use it)
+ *   node scripts/verify.mjs --no-build           # everything except `pnpm build` and the probe. CI only
  *
  * `--no-build` EXISTS FOR ONE CALLER AND IS THE WRONG THING TO TYPE BY HAND. Added 2026-09-04 with
  * `.github/workflows/verify.yml`.
@@ -270,6 +271,31 @@ if (failed) {
   process.exit(1);
 }
 
+/* THE PROBE RUNS HERE NOW, 2026-12-21. Until then `--probe <url>` was parsed and used only to hide
+ * the line saying the probe had not run: it ran nothing. The night audit of 2026-12-20 named "the
+ * probe is in no gate" as the lesson most likely to break next, because every button-level fix (swap,
+ * skip, refused set back in the box, offline queue, take it out) is asserted only by probe-gym.js and
+ * GymClient.tsx changes every few days.
+ *
+ * After a build, unless --no-probe: a fresh `next start` on a free port, a THROWAWAY headless Chrome
+ * with an empty temp profile on its own debugging port (never his Chrome on 9222, and killed after),
+ * then the probe and both reload pairs. The probe stubs every write (see run-probe-gym.mjs); the
+ * server reads his real data, which is what the cards are built from. `--probe <url>` still probes a
+ * server you started yourself. */
+const wantProbe = !noBuild && !argv.includes('--no-probe');
+if (wantProbe || probeAt) {
+  const pr = await runProbe(probeAt);
+  console.log(pr.ok ? `  probe ... ok (${pr.summary})` : `  probe ... FAILED`);
+  if (!pr.ok) {
+    console.log('-'.repeat(70));
+    for (const l of pr.out.split(/\r?\n/).filter(Boolean).slice(-25)) console.log(`  ${l}`);
+    console.log('-'.repeat(70));
+    console.log(`RED. the probe failed (${pr.summary}). Do not push.`);
+    process.exit(1);
+  }
+  results.push({ name: 'probe', code: 0 });
+}
+
 console.log(`GREEN. ${results.map((r) => r.name).join(', ')} all exited 0.`);
 /* A green run with the build skipped must not read as a green build. Said before the probe note,
    because it is the larger omission of the two. */
@@ -280,9 +306,78 @@ if (noBuild) {
   console.log('accept the data, both of which live in `pnpm build`. Vercel runs that on every push.');
   console.log('');
 }
-if (!probeAt) {
+if (!wantProbe && !probeAt) {
   console.log('The probe did not run. Green here means the code is consistent with itself, which is');
-  console.log('what every gate that missed a real bug also meant. For anything he will read or cook');
-  console.log('from: pnpm start, then node scripts/verify.mjs --probe http://localhost:3007');
+  console.log('what every gate that missed a real bug also meant. Run node scripts/verify.mjs without');
+  console.log('--no-build or --no-probe to press the buttons too.');
 }
 process.exit(0);
+
+async function freePort() {
+  const net = await import('node:net');
+  return new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.unref();
+    s.on('error', reject);
+    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+  });
+}
+
+async function waitFor(url, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try { const r = await fetch(url); if (r.ok) return true; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return false;
+}
+
+function killTree(child) {
+  if (!child || child.exitCode != null) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else child.kill('SIGKILL');
+}
+
+async function runProbe(givenUrl) {
+  const { spawn } = await import('node:child_process');
+  const { existsSync, mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  let server = null, chrome = null, profile = null;
+  try {
+    let url = givenUrl;
+    if (!url) {
+      const port = await freePort();
+      url = `http://localhost:${port}`;
+      server = spawn('pnpm', ['exec', 'next', 'start', '--port', String(port)], { shell: process.platform === 'win32', stdio: 'ignore' });
+      if (!(await waitFor(`${url}/gym`, 60000))) return { ok: false, summary: 'the local server never answered /gym', out: '' };
+    }
+    const chromePath = [
+      process.env.CHROME_PATH,
+      'C:/Program Files/Google/Chrome/Application/chrome.exe',
+      'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+      '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    ].find((p) => p && existsSync(p));
+    if (!chromePath) return { ok: false, summary: 'no Chrome found (set CHROME_PATH, or pass --no-probe and say so)', out: '' };
+    const cdp = await freePort();
+    profile = mkdtempSync(join(tmpdir(), 'verify-probe-'));
+    chrome = spawn(chromePath, ['--headless=new', `--remote-debugging-port=${cdp}`, `--user-data-dir=${profile}`,
+      '--no-first-run', '--no-default-browser-check', '--window-size=390,844', 'about:blank'], { stdio: 'ignore' });
+    if (!(await waitFor(`http://127.0.0.1:${cdp}/json/version`, 20000))) return { ok: false, summary: 'the throwaway Chrome never answered', out: '' };
+    let out = '';
+    const summary = [];
+    for (const only of [null, 'swapSurvivesReload', 'queueSurvivesReload']) {
+      const r = spawnSync(process.execPath, ['scripts/run-probe-gym.mjs', url, ...(only ? [only] : [])],
+        { encoding: 'utf8', env: { ...process.env, CDP_PORT: String(cdp) }, timeout: 300000 });
+      out += `${r.stdout || ''}${r.stderr || ''}`;
+      const ran = (r.stdout || '').match(/(\d+) ran, (\d+) failed/);
+      summary.push(only ? `${only} ${r.status === 0 ? 'pass' : 'FAIL'}` : ran ? `${ran[1]} ran, ${ran[2]} failed` : 'no summary');
+      if (r.status !== 0) return { ok: false, summary: summary.join(', '), out };
+    }
+    return { ok: true, summary: summary.join(', '), out };
+  } finally {
+    killTree(chrome);
+    killTree(server);
+    if (profile) { try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold a file */ } }
+  }
+}
