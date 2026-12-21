@@ -38,7 +38,7 @@ export default function SaveBlocked({
   sticky = false,
   kept = 'screen',
 }: {
-  /** 'locked' (401), 'offline' (never reached the server), or `failed ${status}`. */
+  /** 'locked' (401), 'offline' (never reached the server), 'slow' (no answer in time), or `failed ${status}`. */
   err: string;
   /** What is waiting, singular: "set", "review", "section". */
   noun: string;
@@ -109,6 +109,8 @@ export default function SaveBlocked({
         <p>
           {err === 'offline'
             ? 'The request never reached the server.'
+            : err === 'slow'
+            ? 'The server did not answer.'
             : err === 'refused'
               ? 'A weight or rep number was under 0 or over 1000, so the set was not saved.'
               : conflict

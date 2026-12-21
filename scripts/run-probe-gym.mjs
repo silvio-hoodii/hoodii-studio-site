@@ -157,7 +157,7 @@ try {
   await send('Page.navigate', { url: `${BASE}/gym/api/plan` });
   await waitForLoad();
   const foreign = await evaluate(
-    `(() => { try { return Object.keys(localStorage).filter((k) => k.startsWith('gym:queue:')); } catch { return []; } })()`,
+    `(() => { try { return Object.keys(localStorage).filter((k) => /^gym:(out|queue):/.test(k)); } catch { return []; } })()`,
   ).catch(() => []);
   if (Array.isArray(foreign) && foreign.length) {
     console.error(`REFUSING TO RUN: ${BASE} already holds unsent gym writes in this browser (${foreign.join(', ')}).`);

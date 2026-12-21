@@ -35,6 +35,14 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
+# DOES PRODUCTION HAVE THE COLUMNS THIS CODE READS. Added 2026-12-21 with client_key: the migration and the
+# deploy are two acts, and pushed in the wrong order every read and save on /gym would fail.
+echo "pre-push: checking that the live database has the columns this code uses"
+node scripts/guard-schema.mjs
+if [ $? -ne 0 ]; then
+  exit 1
+fi
+
 echo "pre-push: running the full gate chain before this reaches main and deploys"
 node scripts/verify.mjs
 status=$?

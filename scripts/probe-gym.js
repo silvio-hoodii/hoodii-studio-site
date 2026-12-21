@@ -147,7 +147,9 @@
     /* The plan read (last numbers and suggestions) fails with a 500 while this is true. */
     planFail: false,
     /* ONE-SHOT ANSWERS for the fake server, consumed in order by the first write whose URL contains
-       `route`: { route, status?, delay? }. A delay lets one response land after a later one. */
+       `route`: { route, status?, delay?, net?, hang? }. A delay lets one response land after a later one;
+       `net` fails it like a lost connection once the delay is over; `hang` never answers, until the page
+       gives up on it (its abort signal). */
     plan: [],
   });
 
@@ -187,6 +189,15 @@
       const i = state.plan.findIndex((p) => url.includes(p.route));
       const once = i >= 0 ? state.plan.splice(i, 1)[0] : null;
       if (once?.delay) await sleep(once.delay);
+      if (once?.hang) {
+        call.status = 'hang';
+        await new Promise((_, rej) => init.signal?.addEventListener('abort', () => rej(init.signal.reason)));
+      }
+      if (once?.net) {
+        call.status = 'network';
+        call.respondedAt = performance.now();
+        throw new TypeError('probe: simulated network failure');
+      }
       if (state.mode === 'offline' && !once?.status) {
         call.status = 'network';
         call.respondedAt = performance.now();
@@ -319,24 +330,30 @@
     if (!t) return null;
     /* A beat before `settled`: read in the same breath as the tap, it still answers for the tab he left. */
     if (!t.classList.contains('on')) { t.click(); await sleep(60); await settled(); }
+    /* A day's cards, a folded one opened by the observer included: the first case of a fresh page came too early. */
+    if (/^(upper|lower)/i.test(text(t))) await waitFor(() => $('.ex[data-slot]'), 4000);
     await sleep(150);
     return t;
   }
-  /* Set writes waiting on this device, read from the queue the page mirrors to localStorage. */
-  function queuedKeys(prefix) {
+  /* What this device keeps until the server confirms it: one storage entry per write since 2026-12-21
+     (src/app/gym/outbox.ts), one list per date before that. */
+  const OURS = /^gym:(out|queue):/;
+  function queuedWrites(prefix) {
     const out = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith('gym:queue:')) for (const p of JSON.parse(localStorage.getItem(k) || '[]')) if (p.key.startsWith(prefix)) out.push(p.key);
+      if (!k || !OURS.test(k)) continue;
+      for (const p of [JSON.parse(localStorage.getItem(k) || '[]')].flat()) if (p.key.startsWith(prefix)) out.push(p);
     }
     return out;
   }
+  const queuedKeys = (prefix) => queuedWrites(prefix).map((p) => p.key);
 
   function clearQueueKeys() {
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
-        if (k && k.startsWith('gym:queue:')) localStorage.removeItem(k);
+        if (k && OURS.test(k)) localStorage.removeItem(k);
       }
     } catch { /* nothing to clear */ }
   }
@@ -1270,7 +1287,7 @@
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
-          if (k && k.startsWith('gym:queue:')) stored = { key: k, value: localStorage.getItem(k) };
+          if (k && OURS.test(k)) stored = { key: k, value: localStorage.getItem(k) };
         }
       } catch {}
       const ok = !!stored && /"weight":77/.test(stored.value || '');
@@ -1289,7 +1306,7 @@
         && c.body?.exerciseId === eff && c.body?.weight === weight), 6000);
       let left = 0;
       try {
-        for (let i = 0; i < localStorage.length; i++) if ((localStorage.key(i) || '').startsWith('gym:queue:')) left++;
+        for (let i = 0; i < localStorage.length; i++) if (OURS.test(localStorage.key(i) || '')) left++;
       } catch {}
       clearQueueKeys();
       sessionStorage.removeItem('__probeQueue');
@@ -2498,6 +2515,188 @@
       const sent = mark().map((c) => [c.url.replace(/^.*api/, ''), c.body?.weight]);
       type(w, was); blur(w); await sleep(300);
       return { pass: said && gone && sent.length === 1 && sent[0][1] === 71, detail: { said, gone, sent } };
+    },
+
+    /* ---- the outbox, 2026-12-21: each of these lost something he wrote, reproduced by an adversary ---- */
+
+    /* A LATE FAILURE NEVER PUTS OLD WORDS BACK. The first send hung, he added words and saved again, the first
+       failed and was queued, the second landed, and the retry sent the OLD text over the new note. The same with
+       a set: weight, reps, tick are three sends on one key, and "60, no reps" went over "60 x 8". */
+    async aLateFailureNeverPutsOldWordsBack() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const save = () => $$('.note-actions .btn').find((b) => /save note/i.test(text(b)))?.click();
+      const mark = since();
+      state.plan.push({ route: '/gym/api/note', delay: 500, net: true });
+      type($('.note-box'), 'probe old'); await sleep(50); save(); await sleep(80);
+      type($('.note-box'), 'probe old and new'); await sleep(50); save(); await sleep(900);
+      window.dispatchEvent(new Event('online')); await sleep(500);
+      const notes = mark().filter((c) => c.url.includes('/gym/api/note')).map((c) => c.body.body);
+      const c = weightedCard();
+      const [w, r] = firstInputs(c);
+      const was = [w.value, r.value];
+      const mark2 = since();
+      state.plan.push({ route: '/gym/api/set', delay: 500, net: true });
+      type(w, '64'); blur(w); await sleep(60); type(r, '7'); blur(r); await sleep(900);
+      window.dispatchEvent(new Event('online')); await sleep(500);
+      const sets = mark2().filter((x) => x.url.includes('/gym/api/set')).map((x) => [x.body.weight, x.body.reps]);
+      type(w, was[0]); blur(w); type(r, was[1]); blur(r); await sleep(300);
+      type($('.note-box'), '');
+      const last = sets.at(-1) ?? [];
+      return { pass: notes.at(-1) === 'probe old and new' && last[0] === 64 && last[1] === 7 && !$('.save-blocked'), detail: { notes, sets } };
+    },
+
+    /* KEPT FROM THE TAP, not from the failure: a send that hangs on a dead connection was nowhere, so closing
+       the page lost it. Gone from the device once it lands. */
+    async everyWriteIsKeptFromTheTap() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const box = $$('.extra-box').find((b) => /did something else/i.test(text($('.section-label', b)) ?? ''));
+      const [wt, rp] = $$('.extra-num', box);
+      const [w] = firstInputs(weightedCard());
+      const was = w.value;
+      state.plan.push({ route: '/gym/api/set', delay: 700 }, { route: '/gym/api/set', delay: 700 }, { route: '/gym/api/note', delay: 700 });
+      type(w, '66'); blur(w);
+      type($('.extra-name', box), 'Probe Kept'); type(wt, '15'); type(rp, '5'); await sleep(60);
+      $$('button', box).find((b) => /add set/i.test(text(b)))?.click();
+      type($('.note-box'), 'probe kept'); await sleep(50);
+      $$('.note-actions .btn').find((b) => /save note/i.test(text(b)))?.click(); await sleep(100);
+      const during = ['set:', 'extra:', 'note:'].map((p) => queuedKeys(p).length);
+      const quiet = !$('.save-blocked');
+      await sleep(1100);
+      const after = queuedKeys('').length;
+      type(w, was); blur(w); type($('.extra-name', box), ''); type(wt, ''); type(rp, ''); await sleep(250);
+      return { pass: during.every((n) => n === 1) && quiet && after === 0, detail: { during, quiet, after } };
+    },
+
+    /* NO ANSWER IS SAID TOO. A request on a dead connection hung for minutes with the set drawn as logged. */
+    async anAnswerThatNeverComesIsSaid() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const [w] = firstInputs(weightedCard());
+      const was = w.value;
+      const real = AbortSignal.timeout; let asked = null;
+      AbortSignal.timeout = (ms) => { asked = ms; return real.call(AbortSignal, 400); };
+      let said = '';
+      try {
+        state.plan.push({ route: '/gym/api/set', hang: true });
+        type(w, '67'); blur(w);
+        await waitFor(() => $('.save-blocked'), 1500);
+        said = text($('.save-blocked')) ?? '';
+      } finally { AbortSignal.timeout = real; }
+      const mark = since();
+      await drain();
+      const again = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body.weight);
+      type(w, was); blur(w); await sleep(250);
+      return { pass: /did not answer/i.test(said) && /1 set waiting/.test(said) && asked >= 8000 && asked <= 30000 && again.includes(67), detail: { said, asked, again } };
+    },
+
+    /* TWO TABS OF THE PAGE SHARE THE DEVICE. One rewrote the whole stored queue and erased what the other had
+       waiting. And what is kept is the truth for both: a number corrected in the other tab is the one sent, a
+       set the other tab landed is not sent again. */
+    async anotherTabsWaitingSetsAreLeftAlone() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const theirs = { key: 'set:2031-01-01:probe:0', url: '/gym/api/set', body: { date: '2031-01-01', weight: 1 } };
+      localStorage.setItem('gym:queue:2031-01-01', JSON.stringify([theirs]));
+      localStorage.setItem('gym:out:' + theirs.key, JSON.stringify(theirs));
+      const [w] = firstInputs(weightedCard());
+      const was = w.value;
+      const fail = async (v) => { state.mode = 'offline'; type(w, v); blur(w); await waitFor(() => $('.save-blocked'), 1500); await sleep(100); state.mode = 'ok'; };
+      const mine = () => Object.keys(localStorage).find((k) => k.startsWith('gym:out:set:') && k !== 'gym:out:' + theirs.key);
+      let kept = false; let newer = []; let landedThere = [];
+      try {
+        await fail('68');
+        const k = mine();
+        if (k) {
+          const p = JSON.parse(localStorage.getItem(k)); p.body.weight = 69;
+          localStorage.setItem(k, JSON.stringify(p));
+          const mark = since();
+          window.dispatchEvent(new Event('online')); await waitFor(() => !$('.save-blocked'), 2000); await sleep(100);
+          newer = mark().map((c) => c.body?.weight);
+          await fail('70');
+          localStorage.removeItem(mine());
+          const mark2 = since();
+          window.dispatchEvent(new Event('online')); await waitFor(() => !$('.save-blocked'), 2000); await sleep(100);
+          landedThere = mark2().map((c) => c.body?.weight);
+        } else await drain();
+        kept = !!localStorage.getItem('gym:queue:2031-01-01') && !!localStorage.getItem('gym:out:' + theirs.key);
+      } finally {
+        localStorage.removeItem('gym:queue:2031-01-01'); localStorage.removeItem('gym:out:' + theirs.key);
+      }
+      type(w, was); blur(w); await sleep(300); await drain();
+      return { pass: kept && newer.length === 1 && newer[0] === 69 && landedThere.length === 0, detail: { kept, newer, landedThere } };
+    },
+
+    /* A BOX THAT DID NOT LOAD IS NOT AN EMPTY SET. After a failed read the boxes are empty and open, and a number
+       typed in one replaced the set saved there. It goes out as "only if nothing is there" now. */
+    async aBoxThatDidNotLoadNeverOverwrites() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      state.sessionFail = true;
+      let sent = []; let failed = false; let under = null;
+      try {
+        await openTab(/^lower 3$/i); await openTab(/^upper 2$/i);
+        failed = !!$('.read-failed');
+        const row = $$('.ex[data-slot]').flatMap((c) => $$('.set-row', c)).reverse()
+          .find((x) => { const [a, b] = $$('input', x); return a && b && !a.disabled && a.value === '' && b.value === ''; });
+        const [, r] = $$('input', row);
+        const mark = since();
+        type(r, '9'); blur(r); await sleep(300);
+        sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
+        type(r, ''); blur(r); await sleep(200);
+        /* The refusal can come back under his finger: the box takes the saved 60 x 8 and he goes on to type the
+           reps of the set he meant. That is still not permission to change the saved one. */
+        const row2 = $$('.ex[data-slot]').flatMap((c) => $$('.set-row', c))
+          .find((x) => { const [a, b] = $$('input', x); return a && b && x !== row && !a.disabled && a.value === '' && b.value === ''; });
+        const [w2, r2] = $$('input', row2);
+        state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 60, reps: 8 } } });
+        type(w2, '70'); blur(w2); await sleep(300);
+        const back = [w2.value, r2.value].join('x');
+        const mark2 = since();
+        state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 60, reps: 8 } } });
+        type(r2, '5'); blur(r2); await sleep(300);
+        const b = mark2().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body)[0];
+        under = { back, ifEmpty: b?.ifEmpty, shows: [w2.value, r2.value].join('x') };
+      } finally { state.sessionFail = false; type($('.quick-box'), ''); await rehydrate(); }
+      return { pass: failed && sent.length === 1 && sent[0].ifEmpty === true && under?.back === '60x8' && under.ifEmpty === true && under.shows === '60x8', detail: { failed, sent, under } };
+    },
+
+    /* WORDS ADDED WHILE A CARD'S NOTE IS BEING SENT STAY. The box closed on landing and took them with it, and
+       a kind he had chosen on the next card was cleared. */
+    async wordsAddedWhileACardNoteIsSentStay() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const toggles = $$('.exnote-toggle');
+      const cardA = toggles[0].closest('.ex').dataset.slot; const cardB = toggles[1].closest('.ex').dataset.slot;
+      const toggle = (slot) => $('.exnote-toggle', cardBySlot(slot)).click();
+      const send = () => $$('.exnote-actions button').find((b) => /^send$/i.test(text(b))).click();
+      if ($('.exnote-open')) { $$('.exnote-actions button').find((b) => /cancel/i.test(text(b)))?.click(); await sleep(100); }
+      toggle(cardA); await sleep(150);
+      state.plan.push({ route: '/gym/api/note', delay: 400 });
+      type($('.exnote-box'), 'probe sent'); await sleep(50); send(); await sleep(80);
+      type($('.exnote-box'), 'probe sent plus more'); await sleep(700);
+      const stayed = $('.exnote-box')?.value === 'probe sent plus more';
+      /* Sent again and he moves to another card while it is on its way: that card keeps its kind and words. */
+      state.plan.push({ route: '/gym/api/note', delay: 400 });
+      if (!$('.exnote-box')) { toggle(cardA); await sleep(150); type($('.exnote-box'), 'probe sent plus more'); await sleep(50); }
+      send(); await sleep(60);
+      toggle(cardB); await sleep(150);
+      const kind = () => $$('.exnote-kinds button, .exnote-open [aria-pressed]', cardBySlot(cardB));
+      const chip = kind()[0]; chip?.click(); await sleep(50);
+      type($('.exnote-box'), 'probe other card'); await sleep(700);
+      const other = $('.exnote-box')?.value === 'probe other card' && kind().some((b) => b.getAttribute('aria-pressed') === 'true' || b.classList.contains('on'));
+      type($('.exnote-box'), ''); $$('.exnote-actions button').find((b) => /cancel/i.test(text(b)))?.click(); await sleep(150);
+      toggle(cardA); await sleep(150);
+      const cleared = $('.exnote-box')?.value === '';
+      $$('.exnote-actions button').find((b) => /cancel/i.test(text(b)))?.click(); await sleep(100);
+      return { pass: stayed && other && cleared, detail: { stayed, other, cleared, kinds: kind().length } };
     },
 
     /* A FAILED PLAN READ IS SAID, with a way to try again. It was swallowed: no weight on any card, no reason. */

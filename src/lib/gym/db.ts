@@ -235,6 +235,8 @@ export async function upsertSet(s: SetInput) {
             and coalesce(gym_set.off_plan, false) = coalesce(excluded.off_plan, false))
            or (gym_set.reps is null and gym_set.weight is null))
       and (${!!s.ifEmpty} = false or (gym_set.reps is null and gym_set.weight is null)
+           /* a weight with no reps and no tick is not a set he did: his own first keystroke, its answer lost */
+           or (coalesce(gym_set.reps, 0) = 0 and gym_set.done is not true)
            /* the same numbers again: a retried write whose first attempt landed, not an overwrite */
            or (gym_set.weight is not distinct from excluded.weight and gym_set.reps is not distinct from excluded.reps))
     returning set_idx
@@ -945,6 +947,8 @@ export async function addNote(opts: {
       exercise_id = excluded.exercise_id,
       kind        = coalesce(excluded.kind, gym_note.kind),
       handled     = gym_note.handled and gym_note.body = excluded.body
+      /* ONLY EVER THE SAME WORDS OR MORE. An older send of the same draft that arrives late changes nothing. */
+      where starts_with(excluded.body, gym_note.body)
   `;
 }
 

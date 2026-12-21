@@ -6,6 +6,7 @@ import ExerciseDiagram from '@/components/training/ExerciseDiagram';
 import StationsTab from './StationsTab';
 import HomeTab, { type HomeLast } from './HomeTab';
 import { ringIn, stopRing, useWakeLock } from './clock-kit';
+import { goneElsewhere, keep, keptAll, letGo, newerElsewhere, type PendingWrite } from './outbox';
 import { ALL_HOME_MOVES, isHomeId, type HomeMove } from '@/lib/gym/home';
 import { logId, logName, type Station, type StationExercise } from '@/lib/gym/stations';
 import { shortDate } from '@/lib/format';
@@ -102,23 +103,12 @@ async function postJson(url: string, body: unknown) {
   return r.json();
 }
 
-/* A write that failed and is still owed to the server. Keyed so that typing 40, then 45, then 47
- * into the same box queues ONE entry holding 47, not three that would replay in order. */
-interface PendingWrite {
-  key: string;
-  url: string;
-  body: unknown;
-}
-
-/* THE RETRY QUEUE LIVES IN localStorage TOO, since 2026-09-27, one key per session date.
- *
- * It was a ref, so a phone that discarded the tab (which a phone does to a backgrounded tab, and the
- * reason the queue exists at all) took every unsent set with it, while the banner said "Nothing you
- * entered was lost". Every change to the queue is mirrored here, and the page replays whatever it
- * finds on mount. Each body carries its own date, so a queue left from yesterday lands under
- * yesterday. */
-const QUEUE_PREFIX = 'gym:queue:';
-const bodyDate = (body: unknown): string => String((body as { date?: unknown })?.date ?? 'undated');
+/* HOW LONG A SEND MAY TAKE, since 2026-12-21. There was no limit: on a dead connection the request hung for
+ * minutes with the set drawn as logged and nothing said. Stopping one is safe: it is kept on the device
+ * (outbox.ts) and every write can be sent again without a second row. */
+const SEND_MS = 15_000;
+/* These fail for every write, not for one: the rest of a flush waits instead of failing one by one. */
+const NO_WAY_THROUGH = ['offline', 'slow', 'locked'];
 
 /* What the server holds for one set, as a comparable string. Numbers, not the typed text, so "42"
  * and "42.0" are the same set. */
@@ -414,10 +404,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const markFinished = (d: string) => setFinishedDays((cur) => (cur.includes(d) ? cur : [...cur, d]));
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  /* Everything owed to the server, and what went wrong last. The queue is a ref because autosave
-   * fires from an onBlur and must not depend on having re-rendered since the last one; the count
-   * is state because the banner shows it. */
+  /* Everything owed to the server: each write from the tap until its answer (outbox.ts keeps the same on the
+   * device). A ref because autosave fires from an onBlur and must not depend on having re-rendered since the
+   * last one. `failedRef` is the part whose last try failed: what the banner counts and a retry sends. */
   const pendingRef = useRef<Map<string, PendingWrite>>(new Map());
+  const failedRef = useRef<Set<string>>(new Set());
   /* The quick log's tie-break for the tab on screen, for the 409 put-back in `sendNow` (which is
      memoised and must not read a stale tab). Kept current by an effect next to `quickPrefer`. */
   const quickPreferRef = useRef<(id: string) => number>(() => 0);
@@ -432,6 +423,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
      when the box differs from the newer of the two, so an empty box tapped and left posts nothing. */
   const confirmedRef = useRef<Map<string, string>>(new Map());
   const requestedRef = useRef<Map<string, string>>(new Map());
+  /* Refused with a set already there, and not read or saved since: see `ifEmpty` in autosave. */
+  const refusedRef = useRef<Set<string>>(new Set());
   /* Why the last write failed, so the line under the finish button can say the true thing. */
   const lastFailRef = useRef<string | null>(null);
   const [queueKept, setQueueKept] = useState(true);
@@ -526,7 +519,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [finishing, setFinishing] = useState(false);
   /* `extra:` too, since 2026-12-21: the Free, Home and Stations sets and the extras queue under it, and the
      banner said "not saved" with no count over them. */
-  const countSets = () => [...pendingRef.current.keys()].filter((k) => k.startsWith('set:') || k.startsWith('extra:')).length;
+  const countSets = () => [...failedRef.current].filter((k) => k.startsWith('set:') || k.startsWith('extra:')).length;
   /* EVERY ADDED SET HAS ITS OWN KEY, since 2026-12-21. It was the lift and the millisecond, and two lines of
      one lift in one quick log share both: with no signal, line two replaced line one in the queue and those
      sets were lost. The counter makes that impossible; the time keeps it unique across a reload, and the tail
@@ -534,40 +527,42 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const appendSeq = useRef(0);
   const appendKey = (id: string) => `extra:${date}:${id}:${Date.now()}:${appendSeq.current++}:${Math.random().toString(36).slice(2, 8)}`;
 
-  /* Mirrors the queue into localStorage, one key per date. Returns nothing; `queueKept` records
-     whether the mirror worked, because the banner's sentence depends on it. */
-  const persistQueue = useCallback(() => {
-    try {
-      const byDate = new Map<string, PendingWrite[]>();
-      for (const p of pendingRef.current.values()) {
-        const d = bodyDate(p.body);
-        byDate.set(d, [...(byDate.get(d) ?? []), p]);
-      }
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith(QUEUE_PREFIX) && !byDate.has(k.slice(QUEUE_PREFIX.length))) localStorage.removeItem(k);
-      }
-      for (const [d, list] of byDate) localStorage.setItem(QUEUE_PREFIX + d, JSON.stringify(list));
-      setQueueKept(true);
-    } catch {
-      setQueueKept(false);
-    }
+  /* OWED, on the page and on the device, before anything is sent. `queueKept` records whether the device took
+     it, because the banner's sentence depends on it. */
+  const owe = useCallback((p: PendingWrite) => {
+    pendingRef.current.set(p.key, p);
+    setQueueKept(keep(p));
+  }, []);
+  /* No longer owed. With the body that was answered, only if that is still the newest: a number typed while the
+     older one was on its way stays owed. */
+  const settle = useCallback((key: string, answered?: unknown) => {
+    const cur = pendingRef.current.get(key);
+    if (answered !== undefined && cur && cur.body !== answered) return;
+    pendingRef.current.delete(key);
+    failedRef.current.delete(key);
+    letGo(key, answered);
+    setPendingSets(countSets());
   }, []);
 
-  /* A set the server refused (409) goes back to what the server last confirmed for it, so the box
-     never shows a number that is not saved. Only for this page's own date. */
-  const revertSet = useCallback((key: string) => {
-    requestedRef.current.delete(key);
+  /* Puts a saved value in a card's box. Only for this page's own date. */
+  const showSet = useCallback((key: string, sig: string) => {
     const [, d, effId, idxStr] = key.split(':');
     if (d !== date || !effId || idxStr == null) return;
     const idx = Number(idxStr);
-    const back = entryFromSig(confirmedRef.current.get(key) ?? EMPTY_SIG);
     setSets((prev) => {
       const arr = prev[effId] ? [...prev[effId]!] : [];
-      arr[idx] = back;
+      arr[idx] = entryFromSig(sig);
       return { ...prev, [effId]: arr };
     });
   }, [date]);
+  /* A set the server refused (409) goes back to what the server last confirmed for it, so the box
+     never shows a number that is not saved. */
+  const revertSet = useCallback((key: string) => {
+    requestedRef.current.delete(key);
+    showSet(key, confirmedRef.current.get(key) ?? EMPTY_SIG);
+  }, [showSet]);
+  /* A note that landed, whichever send carried it: `noteLanded` below, kept current by an effect. */
+  const noteLandedRef = useRef<(key: string, sent: string) => void>(() => {});
 
   /* A SET DONE AFTER A FINISH OPENS THE DAY AGAIN (adversary, 2026-12-21). The server already reads it so (its
      ending is older than its last set); the page kept "Session saved" and had no Finish left to press. A
@@ -586,17 +581,22 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
 
   /* One POST, and what its answer means for the queue. Called only through `write` below. */
   const sendNow = useCallback(async (key: string, url: string, body: unknown): Promise<boolean> => {
-    const queue = (reason: string) => {
-      pendingRef.current.set(key, { key, url, body });
-      persistQueue();
+    /* It is owed already, and maybe with newer numbers by now, so nothing is put back here. Not owed any more:
+       he took it out while it was on its way. */
+    const failed = (reason: string) => {
+      if (!pendingRef.current.has(key)) return false;
+      failedRef.current.add(key);
       lastFailRef.current = reason;
       setPendingSets(countSets());
       setSaveErr(reason);
       return false;
     };
+    /* Refused, but he has changed it since: the newer one is right behind and gets its own answer. */
+    const superseded = () => (pendingRef.current.get(key)?.body ?? body) !== body;
     try {
       const r = await fetch(url, {
         method: 'POST',
+        signal: AbortSignal.timeout(SEND_MS),
         headers: { 'Content-Type': 'application/json' },
         /* An added set and a note say which tap they are, so the server keeps one row however often it is
            sent. Here and not in the callers: a write queued by an older version of the page has a key too. */
@@ -609,9 +609,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
          day: nothing to retry, and the line under the button says so. Every other failure keeps the
          old behaviour: queue and retry. */
       if (r.status === 409) {
-        pendingRef.current.delete(key);
-        persistQueue();
-        setPendingSets(countSets());
+        if (superseded()) { lastFailRef.current = 'conflict'; return false; }
+        settle(key, body);
         if (key.startsWith('finish:')) {
           lastFailRef.current = 'nothing';
           const d409 = String((body as { day?: unknown }).day ?? '');
@@ -631,6 +630,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
              (the revert puts the server's row in the box, so the typed number would exist nowhere), but
              not a fill set (it would come back as a card set) and only for this page's date. */
           const held = (await r.json().catch(() => null) as { held?: { weight: number | null; reps: number | null } | null } | null)?.held;
+          refusedRef.current.add(key);
           if (held) confirmedRef.current.set(key, sigOf(held.weight, held.reps, held.weight != null || held.reps != null));
           revertSet(key);
           const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; fillFor?: string | null };
@@ -655,23 +655,19 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       /* 400 IS NOT RETRIED EITHER (2026-12-20): the route refuses a number no set can have, and the
          same body would be refused on every replay. Dropped, the box goes back to the server's value. */
       if (r.status === 400) {
-        pendingRef.current.delete(key);
-        persistQueue();
-        setPendingSets(countSets());
+        if (superseded()) { lastFailRef.current = 'conflict'; return false; }
+        settle(key, body);
         if (key.startsWith('set:')) revertSet(key);
         if (addedRef.current.delete(key)) setExtraLog((prev) => prev.filter((x) => x.key !== key));
         lastFailRef.current = 'conflict';
         setSaveErr('refused');
         return false;
       }
-      if (!r.ok) return queue(r.status === 401 ? 'locked' : `failed ${r.status}`);
-      /* Only if the queue still holds what just landed: a newer number for this set stays owed. */
-      const owed = pendingRef.current.get(key);
-      if (!owed || owed.body === body) pendingRef.current.delete(key);
+      if (!r.ok) return failed(r.status === 401 ? 'locked' : `failed ${r.status}`);
+      settle(key, body);
       reopenDay(key, body, Date.now());
       const added = addedRef.current.get(key);
       if (added) added.landed = Date.now();
-      persistQueue();
       // Recorded here rather than at the call site, so a finish that goes out inside a queue flush
       // counts as landed and is never posted a second time. THIS page's finish only: a replayed
       // finish for another date must not stop today's from being sent.
@@ -689,24 +685,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const b = body as { weight?: unknown; reps?: unknown; done?: unknown };
         const sig = sigOf(b.weight, b.reps, b.done);
         confirmedRef.current.set(key, sig);
+        refusedRef.current.delete(key);
         if (requestedRef.current.get(key) === sig) requestedRef.current.delete(key);
       }
-      /* A NOTE LEAVES ITS BOX WHEN IT LANDS, by a tap on Save, a Finish or a retry (2026-12-21: after a retry
-         it stayed, so he could not tell it was in). Only the words that were sent; what he typed since stays. */
-      const end = drafts.current[''];
-      if (end && end.key === key) {
-        const sent = String((body as { body?: unknown }).body ?? '');
-        setNote((cur) => (cur.trim() === sent ? '' : cur));
-        if (!end.landed) setNotesSaved((n) => n + 1);
-        end.landed = true;
-      }
-      setPendingSets(countSets());
-      if (pendingRef.current.size === 0) setSaveErr(null);
+      if (key.startsWith('note:')) noteLandedRef.current(key, String((body as { body?: unknown }).body ?? ''));
+      if (failedRef.current.size === 0) setSaveErr(null);
       return true;
-    } catch {
-      return queue('offline');
+    } catch (e) {
+      return failed(e instanceof DOMException && e.name === 'TimeoutError' ? 'slow' : 'offline');
     }
-  }, [persistQueue, revertSet, reopenDay, date, quickIndex]);
+  }, [settle, revertSet, reopenDay, date, quickIndex]);
 
   /* The one place a write leaves this component.
    *
@@ -714,10 +702,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * the finish, which is why a locked phone logged a whole session into nothing and then said
    * "Session saved." Returning a boolean rather than throwing is deliberate: every caller has to
    * decide what to render, and a promise nobody awaited is exactly how this got shipped. */
-  const write = useCallback((key: string, url: string, body: unknown): Promise<boolean> => {
-    latestRef.current.set(key, { key, url, body });
-    /* A NUMBER HE CORRECTS REPLACES THE ONE STILL WAITING at once, so a retry under way sends the new one. */
-    if (pendingRef.current.has(key)) pendingRef.current.set(key, { key, url, body });
+  const write = useCallback((key: string, url: string, body: unknown, after?: Promise<unknown>): Promise<boolean> => {
+    const p = { key, url, body };
+    latestRef.current.set(key, p);
+    /* KEPT FIRST, SENT SECOND (outbox.ts). A number he corrects replaces the one waiting at once. */
+    owe(p);
     reopenDay(key, body, Infinity);
     if (key.startsWith('set:')) {
       const b = body as { exerciseId?: unknown; day?: unknown };
@@ -729,6 +718,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     const prev = inflightRef.current.get(key);
     const link = (async (): Promise<boolean> => {
       const before = prev ? await prev : null;
+      if (after) await after;
       const next = latestRef.current.get(key);
       // An earlier link already sent the newest body for this key: report how that went.
       if (!next) return before ?? true;
@@ -738,10 +728,33 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     inflightRef.current.set(key, link);
     void link.finally(() => { if (inflightRef.current.get(key) === link) inflightRef.current.delete(key); });
     return link;
-  }, [sendNow, reopenDay]);
+  }, [sendNow, reopenDay, owe]);
 
-  /* Send everything queued. Each attempt re-queues itself on failure, so a partial flush leaves the
-   * banner up with an honest count rather than silently dropping the rest.
+  /* What to send for a write that waited. Another tab of this page may have corrected it (send that) or landed it
+     (send nothing: an old number would go over a newer one). A set or a finish only: an added set and a note are
+     one row per key, so sending those once too often costs nothing and not sending one could. */
+  const freshest = useCallback((key: string): PendingWrite | null => {
+    const own = pendingRef.current.get(key);
+    if (!own) return null;
+    if (/^(set|finish):/.test(key) && goneElsewhere(key)) {
+      requestedRef.current.delete(key);
+      settle(key);
+      return null;
+    }
+    const newer = newerElsewhere(own);
+    if (!newer) return own;
+    pendingRef.current.set(key, newer);
+    if (key.startsWith('set:')) {
+      const b = newer.body as { weight?: unknown; reps?: unknown; done?: unknown };
+      const sig = sigOf(b.weight, b.reps, b.done);
+      requestedRef.current.set(key, sig);
+      showSet(key, sig);
+    }
+    return newer;
+  }, [settle, showSet]);
+
+  /* Send everything owed. What fails stays owed, so a partial flush leaves the banner up with an honest count
+   * rather than silently dropping the rest.
    *
    * ONE FLUSH AT A TIME, AND EACH ENTRY AS IT IS WHEN ITS TURN COMES (adversary, 2026-12-21). It walked a copy
    * of the queue: "Try again" and then Finish ran two copies and every added set went in twice, and a number
@@ -753,16 +766,31 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     flushRef.current = new Promise<void>((r) => { done = r; });
     let allOk = true;
     try {
-      for (const key of [...pendingRef.current.keys()].filter(which)) {
-        const p = pendingRef.current.get(key);
-        if (p && !(await write(p.key, p.url, p.body))) allOk = false;
+      const keys = [...pendingRef.current.keys()].filter(which);
+      /* A finish last: the sets it closes go before it. */
+      keys.sort((a, b) => Number(a.startsWith('finish:')) - Number(b.startsWith('finish:')));
+      for (const key of keys) {
+        /* On its way already: waited for, never sent beside itself. */
+        const flying = inflightRef.current.get(key);
+        if (flying) { if (!(await flying)) allOk = false; continue; }
+        const p = freshest(key);
+        if (!p || await write(p.key, p.url, p.body)) continue;
+        allOk = false;
+        if (!NO_WAY_THROUGH.includes(lastFailRef.current ?? '')) continue;
+        /* No signal, no answer or locked: the rest would only fail the same way, fifteen seconds each. They are
+           counted as waiting. One that got no answer goes to the back, so it cannot hold up the others forever. */
+        for (const k of keys) if (pendingRef.current.has(k) && !inflightRef.current.has(k)) failedRef.current.add(k);
+        const slow = pendingRef.current.get(key);
+        if (slow && lastFailRef.current === 'slow') { pendingRef.current.delete(key); pendingRef.current.set(key, slow); }
+        setPendingSets(countSets());
+        break;
       }
     } finally { flushRef.current = null; done(); }
-    /* Nothing left owed and nothing failed: the banner goes. After a 409 the queue is already empty
-       and "Try again" used to leave the conflict notice up with nothing to try. */
-    if (allOk && pendingRef.current.size === 0) setSaveErr(null);
+    /* Nothing failed and nothing is waiting: the banner goes. After a 409 nothing is owed any more and "Try
+       again" used to leave the conflict notice up with nothing to try. */
+    if (allOk && failedRef.current.size === 0) setSaveErr(null);
     return allOk;
-  }, [write]);
+  }, [write, freshest]);
 
   /* WHAT WAITS FOR SIGNAL GOES OUT WHEN THERE IS SIGNAL, since 2026-12-21: when the phone says it is back
      online, when he comes back to the page, and once a minute while something waits. It waited for a tap on
@@ -772,11 +800,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     if (!saveErr || saveErr === 'locked') return;
     let busy = false;
     const again = () => {
-      if (busy || document.visibilityState !== 'visible' || lastFailRef.current === 'locked') return;
+      if (busy || finishingRef.current || document.visibilityState !== 'visible' || lastFailRef.current === 'locked') return;
       /* Nothing waiting: the notice is about a refused set, and it stays until he has read it. */
-      if (![...pendingRef.current.keys()].some((k) => !k.startsWith('finish:'))) return;
+      const waiting = (k: string) => failedRef.current.has(k) && !k.startsWith('finish:');
+      if (![...failedRef.current].some(waiting)) return;
       busy = true;
-      void retryPending((k) => !k.startsWith('finish:')).finally(() => { busy = false; });
+      void retryPending(waiting).finally(() => { busy = false; });
     };
     window.addEventListener('online', again);
     document.addEventListener('visibilitychange', again);
@@ -808,36 +837,27 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     };
   }, [program, activeDay, swaps]);
 
-  /* REPLAY WHAT A DISCARDED TAB LEFT OWED, once, on mount. Every entry carries its own date. Loaded
-     into the queue and sent through the same `write`, so a replayed set is chained, confirmed and
+  /* REPLAY WHAT A DISCARDED TAB LEFT OWED, once, on mount. Every entry carries its own date, so one left from
+     yesterday lands under yesterday. Sent through the same `write`, so a replayed set is chained, confirmed and
      reverted like any other. */
   useEffect(() => {
-    let found = false;
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k || !k.startsWith(QUEUE_PREFIX)) continue;
-        const list = JSON.parse(localStorage.getItem(k) || '[]') as PendingWrite[];
-        for (const p of Array.isArray(list) ? list : []) {
-          if (!p || typeof p.key !== 'string' || typeof p.url !== 'string') continue;
-          pendingRef.current.set(p.key, p);
-          if (p.key.startsWith('set:')) {
-            const b = p.body as { weight?: unknown; reps?: unknown; done?: unknown };
-            requestedRef.current.set(p.key, sigOf(b.weight, b.reps, b.done));
-          }
-          const x = p.body as { date?: unknown; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; removeKey?: string };
-          if (p.key.startsWith('extra:') && x.date === date && x.exerciseId) {
-            addedRef.current.set(p.key, { landed: null, entry: {
-              id: x.exerciseId, name: x.exerciseName ?? x.exerciseId,
-              weight: x.weight != null ? String(x.weight) : '', reps: x.reps != null ? String(x.reps) : '', key: p.key,
-            } });
-          }
-          if (x.removeKey) takenRef.current.add(x.removeKey);
-          found = true;
-        }
+    const kept = keptAll();
+    for (const p of kept) {
+      pendingRef.current.set(p.key, p);
+      if (p.key.startsWith('set:')) {
+        const b = p.body as { weight?: unknown; reps?: unknown; done?: unknown };
+        requestedRef.current.set(p.key, sigOf(b.weight, b.reps, b.done));
       }
-    } catch { /* private mode, a full disk: nothing to replay */ }
-    if (!found) return;
+      const x = p.body as { date?: unknown; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; removeKey?: string };
+      if (p.key.startsWith('extra:') && x.date === date && x.exerciseId) {
+        addedRef.current.set(p.key, { landed: null, entry: {
+          id: x.exerciseId, name: x.exerciseName ?? x.exerciseId,
+          weight: x.weight != null ? String(x.weight) : '', reps: x.reps != null ? String(x.reps) : '', key: p.key,
+        } });
+      }
+      if (x.removeKey) takenRef.current.add(x.removeKey);
+    }
+    if (!kept.length) return;
     const ownFinishes = [...pendingRef.current.values()].filter((p) => p.key.startsWith('finish:') && (p.body as { date?: unknown })?.date === date);
     void (async () => {
       await retryPending();
@@ -1301,7 +1321,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       fillFor: fillFor ?? null,
       /* The phone's time of logging, so a write that waits in the queue keeps it (route clamps it). */
       loggedAt: new Date().toISOString(),
-      ...(ifEmpty ? { ifEmpty: true } : {}),
+      /* A BOX THAT DID NOT LOAD IS NOT AN EMPTY SET (adversary, 2026-12-21): after a failed read the boxes are
+         open and empty, and a number typed in one replaced the set saved there. Only if nothing is there, until
+         a read or a save has said what is; refused, his numbers come back in the quick log box. A refusal shows
+         the saved set in the box, maybe under his finger, so it is no permission to change it either. */
+      ...(ifEmpty || (sessionRead !== 'ready' && (!confirmedRef.current.has(key) || refusedRef.current.has(key))) ? { ifEmpty: true } : {}),
     });
   }
 
@@ -1409,15 +1433,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   /** The server half of taking a set back, shared by the extras list and the Home tab. */
   async function takeBack(e: ExtraEntry) {
     /* BY ITS KEY, since 2026-12-21: this set and no other, however often the request is repeated. An add still
-       waiting for signal is dropped from the queue instead of being sent first; its delete still goes, in
-       case the add did land and only its answer was lost. */
+       waiting for signal is not owed any more; its delete goes anyway, in case the add did land and only its
+       answer was lost, and never ahead of an add on its way. */
     if (e.key) {
       const key = e.key;
       takenRef.current.add(key);
       addedRef.current.delete(key);
-      await inflightRef.current.get(key);
-      if (pendingRef.current.delete(key)) { persistQueue(); setPendingSets(countSets()); }
-      void write(`rmextra:${date}:${key}`, '/gym/api/set', { date, exerciseId: e.id, removeOffPlan: true, removeKey: key });
+      settle(key);
+      void write(`rmextra:${date}:${key}`, '/gym/api/set', { date, exerciseId: e.id, removeOffPlan: true, removeKey: key }, inflightRef.current.get(key));
       return;
     }
     const adds = [...inflightRef.current.entries()].filter(([k]) => k.startsWith(`extra:${date}:${e.id}:`)).map(([, p]) => p);
@@ -1609,8 +1632,33 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     return '';
   }
 
-  /** Sends the note. The box empties only when it lands (`sendNow`), so a queued note stays on screen AND in
-   *  the retry queue; both go out under the draft's key, so it is one note (`draftKey`). */
+  /** A NOTE LEAVES ITS BOX WHEN IT LANDS, whichever send carried it: a tap, a Finish or a retry. Only the words
+   *  that were sent: what he added since stays in the box, on this card or on one he has left (2026-12-21: the
+   *  box closed on landing and took them with it), and another card's note is not touched. */
+  function noteLanded(key: string, sent: string) {
+    const hit = Object.entries(drafts.current).find(([, d]) => d.key === key);
+    if (!hit) return; // a quick-log line, or a note from before a reload: no box holds it
+    const [box, d] = hit;
+    const first = !d.landed;
+    d.landed = true;
+    if (box === '') {
+      setNote((cur) => (cur.trim() === sent ? '' : cur));
+      if (first) setNotesSaved((n) => n + 1);
+      return;
+    }
+    const slot = box.split(':')[1] ?? '';
+    if (first) setExNoteSent((prev) => ({ ...prev, [slot]: (prev[slot] ?? 0) + 1 }));
+    if (exNoteDrafts.current[slot]?.trim() === sent) delete exNoteDrafts.current[slot];
+    if (exNoteOpen === slot && exNoteBody.trim() === sent) {
+      setExNoteBody('');
+      setExNoteKind(null);
+      setExNoteOpen(null);
+    }
+  }
+  useEffect(() => { noteLandedRef.current = noteLanded; });
+
+  /** Sends the note. The box empties only when it lands (`noteLanded`), so one still waiting stays on screen too;
+   *  every send of it goes out under the draft's key, so it is one note (`draftKey`). */
   async function saveNote() {
     const body = note.trim();
     if (!body) return;
@@ -1635,24 +1683,18 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   async function saveExerciseNote(openId: string, exerciseId: string) {
     const body = exNoteBody.trim();
     if (!body) return;
-    const ok = await write(draftKey(`${activeDay}:${openId}:${exerciseId}`, body), '/gym/api/note', {
+    /* Its kind too is what it was at the tap: he may be choosing one on the next card when this lands. */
+    const kind = exNoteKind;
+    await write(draftKey(`${activeDay}:${openId}:${exerciseId}`, body), '/gym/api/note', {
       date, day: activeDay, dayTitle: day.title, body,
-      exerciseId, kind: exNoteKind,
+      exerciseId, kind,
     });
     /* "Skipped it" SKIPS IT, since 2026-12-05. On 12-04 he wrote that the pull-up station was
        missing and ticked the card's three sets anyway, so 0 kg pull-ups he never did went into the
        log. A note of kind "skipped" on a card with nothing logged folds the card, as the skip link
        does (undo on the folded card). Whether the note landed or only queued (offline, locked): the
        skip lives on this device and does not wait for the server. */
-    if (exNoteKind === 'skipped' && !slotHasSets(openId)) setSkip(openId, true);
-    if (ok) {
-      /* He may be in another card's note by now: that one keeps its words and stays open. */
-      setExNoteBody((cur) => (cur.trim() === body ? '' : cur));
-      delete exNoteDrafts.current[openId];
-      setExNoteKind(null);
-      setExNoteOpen((cur) => (cur === openId ? null : cur));
-      setExNoteSent((prev) => ({ ...prev, [openId]: (prev[openId] ?? 0) + 1 }));
-    }
+    if (kind === 'skipped' && !slotHasSets(openId)) setSkip(openId, true);
   }
 
   /* A DRAFT SURVIVES OPENING ANOTHER CARD'S NOTE (2026-12-20 audit: the text typed on card 1 was gone
@@ -2000,19 +2042,19 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
        retryPending below and land first, and the server keeps the first ending. Not yet sent, so it is
        simply replaced by this one. */
     const owed = `finish:${date}:${forDay}`;
-    if (pendingRef.current.delete(owed)) persistQueue();
+    settle(owed);
     /* A NOTE TYPED AND NOT SAVED GOES WITH THE FINISH, since 2026-10-11. He wrote his last note of
        the session, tapped Finish a thumb's width below Save note, and the note never left the phone:
        "I thought by finishing it would save since the buttons are so close". Finishing is the end of
-       the session, so everything typed into it is sent. `saveNote` queues it like any write and keeps
-       the text on screen if it did not land. */
-    if (note.trim()) await saveNote();
-    /* SETS STILL ON THE WIRE GO FIRST, since 2026-12-04. Only a write that already failed sits in
-       pendingRef; one still in flight was not waited for, so a tick and a Finish inside one round
-       trip could reach the server in the wrong order (a first set's Finish answered "nothing
-       logged", or the session ended before its last set). Their failures land in pendingRef. */
+       the session, so everything typed into it is sent. It goes like any write and the text stays on
+       screen until it lands. Waited for below with the sets, inside the same 8 s (2026-12-21: it was
+       waited for on its own, with no limit). */
+    if (note.trim()) void saveNote();
+    /* SETS STILL ON THE WIRE GO FIRST, since 2026-12-04: a tick and a Finish inside one round trip could
+       reach the server in the wrong order (a first set's Finish answered "nothing logged", or the
+       session ended before its last set). */
     /* Bounded: a set stuck on a dead connection must not hold Finish forever. After 8 s it goes on,
-       and whatever has not landed is in pendingRef or still owed, which the next step reports. */
+       and whatever has not landed is still owed, which the next step reports. */
     const settled = await Promise.race([
       Promise.allSettled([...inflightRef.current.values()]).then(() => true),
       new Promise<boolean>((r) => setTimeout(() => r(false), 8000)),
@@ -2046,8 +2088,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   function notFinishedText(reason: string): string {
     if (reason === 'locked') return 'Not finished: this device is locked. Unlock it in the notice at the top and it will finish on its own.';
     if (reason === 'offline') return 'Not finished: no connection. Tap Try again at the top when you have signal.';
+    if (reason === 'slow') return 'Not finished: the server did not answer. Tap Try again at the top.';
     if (reason === 'nothing') return 'Not finished: no set is logged for this session yet.';
-    if (reason === 'saving') return 'Not finished: a set is still saving. Tap Finish again in a moment.';
+    if (reason === 'saving') return 'Not finished: something is still saving. Tap Finish again in a moment.';
     if (reason === 'conflict') return 'Not finished: a set was refused. See the notice at the top.';
     return `Not finished: the server refused it (${reason}). Tap Try again at the top.`;
   }
