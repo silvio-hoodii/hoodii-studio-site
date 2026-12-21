@@ -57,6 +57,11 @@ export interface PlanInput {
   /** The smallest jump the barbell plates make in the gym's unit (2.5 kg at Pizarro, 5 lb in Calgary).
    *  Rounding and the default increment use it. Default 5, which is what every test was written in. */
   loadStep?: number;
+  /** The day he started at this gym (equipment.json `since`): a weight logged on or after it exists. */
+  gymSince?: string;
+  /** The newest date he did this lift by any row, note-filled included. The gap is counted from it
+   *  when it is newer than `last` (a noted session at his typed weight is not in the history). */
+  lastSeen?: string;
   /** The gym's unit, for the sentences on the card. 'lb' when absent (every test was written in it). */
   unit?: string;
   /** The rep count is a CEILING SET BY A PERSON and the engine may not move it, in either
@@ -283,6 +288,7 @@ function provenTarget(
   assisted: boolean,
   increment: number = LOAD_STEP,
   ladder?: number[] | null,
+  gymSince?: string,
 ): { weight: number; reps: number; date: string } | null {
   let best: { weight: number; reps: number; date: string } | null = null;
   for (const sess of history ?? []) {
@@ -299,7 +305,9 @@ function provenTarget(
          (his 12-04 Upper 2). Rounded DOWN to the rack or the step: lighter than a weight he did for
          every set is still done. Same rounded weight on two dates: the newer stands, so his 70 of
          11-24 at this gym is named over the 70.3 of September. Not for a counterweight lift. */
-      const load = assisted ? w : floorLoad(w, increment, ladder);
+      /* A weight he typed at THIS gym exists (he lifted it): 93 on the pulldown stack is not 92.5
+         (2026-12-20 audit). Only older history, typed in lb elsewhere, is rounded. */
+      const load = assisted || (gymSince && sess.date >= gymSince) ? w : floorLoad(w, increment, ladder);
       /* A rack whose lightest rung is above the old weight has nothing at or below it, and the rung
          lookup returns the lightest one: heavier than he did, called "done" (2026-12-05 adversary). */
       if (!(load > 0) || (!assisted && load > w)) continue;
@@ -395,7 +403,8 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
 
   // Long logging gap: probe one step above the old baseline instead of assuming continuity.
   if (plan.today && last?.date) {
-    const gap = Math.round((Date.parse(plan.today) - Date.parse(last.date)) / 86400000);
+    const from = plan.lastSeen && plan.lastSeen > last.date ? plan.lastSeen : last.date;
+    const gap = Math.round((Date.parse(plan.today) - Date.parse(from)) / 86400000);
     if (gap > GAP_DAYS) {
       /* AN EASY RETURN, NOT A PROBE, since 2026-11-18. His ruling that day, five weeks off and a new
        * gym: "Easy return, 2 weeks". A hold or a bodyweight lift aims at his old best, no more. A
@@ -433,7 +442,11 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
         return {
           weight: start,
           reps: bottom,
-          reason: `Back after ${gap} days: start at ${start}, ${under(start, hold)} under ${ref(hold)}, where you last made ${bottom}+. Adjust live.`,
+          /* "where you last made 8+" only when he did (2026-12-20 audit: the step-up never reached the
+             range and the card still said so). */
+          reason: inRange.length
+            ? `Back after ${gap} days: start at ${start}, ${under(start, hold)} under ${ref(hold)}, where you last made ${bottom}+. Adjust live.`
+            : `Back after ${gap} days: start at ${start}, ${under(start, hold)} under ${ref(hold)}, where you were. Adjust live.`,
         };
       }
       /* NO UPWARD PROBE AT ALL, since 2026-10-04. After a gap he starts where he was. His ruling,
@@ -687,9 +700,28 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
   const below = repsAtWork.filter((r) => r < bottom).length;
   const overshot = workSets.length === 1 && sets.some((s) => s.weight != null
     && (assisted ? s.weight < ww : s.weight > ww) && (s.reps ?? 0) < bottom);
-  if (below >= 2 || overshot) {
+  /* ONE REP SHORT AND CLIMBING IS NOT A FAILED WEIGHT, since 2026-12-20 (audit of every ask since 11-18).
+   * Four times this branch dropped him 10% or more after a near miss and four times he ignored it and
+   * did more: hammer 20 x 9/9/9 was told 18 x 10, the plate incline 40 x 8/7/7 was told 35. It now
+   * drops only when the typical set is two or more short, or when the session before at this weight
+   * was no worse (no rep gained). Otherwise the weight holds and the card asks one more rep. */
+  const missSorted = [...repsAtWork].sort((a, b) => a - b);
+  const typical = missSorted[Math.floor((missSorted.length - 1) / 2)] ?? 0;
+  const prevAtWw = (plan.recent ?? []).find((s) => s.date < (last?.date ?? '') && (s.sets ?? []).some((x) => x.weight === ww && (x.reps ?? 0) > 0));
+  const repsAt = (s: LastSession) => (s.sets ?? []).filter((x) => x.weight === ww).map((x) => x.reps ?? 0).sort((a, b) => b - a);
+  const gained = (() => {
+    if (!prevAtWw) return true;
+    const a = repsAt(last as LastSession), b = repsAt(prevAtWw);
+    const k = Math.min(a.length, b.length);
+    const sum = (xs: number[]) => xs.slice(0, k).reduce((t, x) => t + x, 0);
+    return k > 0 && sum(a) > sum(b);
+  })();
+  /* A set that collapsed (3 or more under the bottom) is a real miss whatever the median says: 9/9/3 on
+     a 10 floor drops (2026-12-20 adversary). */
+  const realMiss = bottom - typical >= 2 || !gained || (missSorted[0] ?? bottom) <= bottom - 3;
+  if ((below >= 2 && realMiss) || overshot) {
     const needed = Math.max(2, Math.min(3, sets.length));
-    const proven = provenTarget(plan.history ?? plan.recent ?? [last as LastSession], ww, bottom, top, needed, assisted, increment, ladder);
+    const proven = provenTarget(plan.history ?? plan.recent ?? [last as LastSession], ww, bottom, top, needed, assisted, increment, ladder, plan.gymSince);
     /* NOT BELOW WHAT HE MADE LAST SESSION (2026-12-03): his RDL 80x8, 90x5, 90x6 fell back to the 61.2
        of September. The floor is the heaviest weight at which EVERY set he did reached the bottom of
        the range: 80x8 then 90s counts 80; 80x8, 80x5, 80x4 does not (he failed at 80 the same day). */

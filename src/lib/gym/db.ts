@@ -429,6 +429,10 @@ export async function getExerciseHistories(
   exerciseIds: string[],
   beforeDate: string,
   n: number,
+  /** Filled with the newest date he did each lift by ANY row, note-filled ones included, for the gap
+   *  check (2026-12-20 audit): a noted session at his typed weight is left out of the history above, and
+   *  the card then said "back after 25 days" nine days after he did it. */
+  seen?: Map<string, string>,
 ): Promise<Map<string, SessionSets[]>> {
   const out = new Map<string, SessionSets[]>();
   const uniq = [...new Set(exerciseIds)];
@@ -440,6 +444,13 @@ export async function getExerciseHistories(
     out.set(id, []);
     for (const m of ids) { reqs.push(id); members.push(m); }
   }
+  const seenRead = seen ? sql`
+    select f.req, max(g.date)::text as d
+      from gym_set g
+      join unnest(${reqs}::text[], ${members}::text[]) as f(req, member) on g.exercise_id = f.member
+     where g.date < ${beforeDate} and ${PERFORMED} and g.reps is not null and g.reps > 0
+       and not (g.id = any(${EXCLUDED_SET_IDS}::bigint[]))
+     group by f.req` : null;
   const rows = (await sql`
     with fam as (
       select * from unnest(${reqs}::text[], ${members}::text[]) as f(req, member)
@@ -505,6 +516,9 @@ export async function getExerciseHistories(
     let cur = list[list.length - 1];
     if (!cur || cur.date !== r.date) { cur = { date: r.date, sets: [] }; list.push(cur); }
     cur.sets.push({ weight: r.weight, reps: r.reps });
+  }
+  if (seen && seenRead) {
+    for (const r of (await seenRead) as unknown as { req: string; d: string }[]) seen.set(r.req, String(r.d).slice(0, 10));
   }
   return out;
 }

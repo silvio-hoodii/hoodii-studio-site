@@ -609,11 +609,10 @@
       20,
       10,
       5,
-      2.5,
-      1.25
+      2.5
     ],
     "confidence": "carried",
-    "note": "Olympic bars on a holder in the Maps photo; plates marked 20 and 10 on the trees. A 20 kg bar and plates of 20, 10, 5, 2.5 and 1.25 are assumed (no 15 or 25 seen). Smallest jump with a pair of the smallest plates: 2.5 kg. If there are no 1.25s, the smallest jump is 5 and this list should lose them."
+    "note": "Olympic bars on a holder in the Maps photo; plates marked 20 and 10 on the trees. A 20 kg bar and plates of 20, 10, 5 and 2.5 are assumed (no 15 or 25 seen). 1.25 REMOVED 2026-12-20 (audit): never seen, and every barbell total he logged at Pizarro from 11-19 to 12-16 is a multiple of 5, while cards asked 62.5 and 47.5, which need them. Smallest jump: 5 kg. Put 1.25 back only when he says the gym has them."
   },
   "absent": {},
   "unexplored": {

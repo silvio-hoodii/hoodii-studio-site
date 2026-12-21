@@ -158,12 +158,12 @@ check(
 /* HIS ROW, 2026-12-04: 80 x 7/7/7 in 8 to 10. The fallback read September's 70.3 (155 lb typed at
    the old gym) and the card asked for a 70.3 kg barbell. 70 x 10/10/8 on 11-24 is the same rung here. */
 const rowHistory = [
-  session('2026-12-04', 3, 80, 7),
+  session('2026-12-04', 3, 80, 6),
   logged0('2026-11-24', [[70, 10], [70, 10], [70, 8]]),
   logged0('2026-09-19', [[70.3, 9], [70.3, 8], [70.3, 8]]),
 ];
 check(
-  'row 80 x 7/7/7: back to 70 from 11-24, never the converted 70.3',
+  'row 80 x 6/6/6: back to 70 from 11-24, never the converted 70.3',
   suggest(rowHistory[0]!, plan({ type: 'weighted', targetReps: 8, increment: 5, today: '2026-12-05', recent: rowHistory, history: rowHistory })),
   (s) => s.weight === 70 && /Nov 24/.test(s.reason),
   '70 x 8, done for every set on Nov 24',
@@ -172,12 +172,12 @@ check(
 /* HIS HAMMER CURL, same day: 20 x 8/9/9 in 10 to 14. 18.1 (40 lb, September) was offered over the 18 kg
    dumbbell he did 12/12/12 with on 11-24. */
 const curlHistory = [
-  logged0('2026-12-04', [[20, 8], [20, 9], [20, 9]]),
+  logged0('2026-12-04', [[20, 7], [20, 8], [20, 8]]),
   session('2026-11-24', 3, 18, 12),
   session('2026-09-01', 3, 18.1, 12),
 ];
 check(
-  'hammer curl 20 x 8/9/9: the 18 kg dumbbell, not 18.1',
+  'hammer curl 20 x 7/8/8: the 18 kg dumbbell, not 18.1',
   suggest(curlHistory[0]!, plan({ type: 'weighted', targetReps: 10, rangeWidth: 4, ladder: [14, 16, 18, 20, 22], today: '2026-12-05', recent: curlHistory, history: curlHistory })),
   (s) => s.weight === 18 && /Nov 24/.test(s.reason),
   '18 x 10, done for every set on Nov 24',
@@ -768,7 +768,7 @@ check(
 );
 check(
   'assisted pull-up shortfall goes to MORE assistance he has done, never less',
-  suggest(logged('2026-10-01', [[40, 6], [40, 5], [40, 5]]), {
+  suggest(logged('2026-10-01', [[40, 4], [40, 4], [40, 4]]), {
     targetReps: 6, rangeWidth: 4, increment: 10, assistance: true, today: '2026-10-06',
     history: [logged('2026-10-01', [[40, 6], [40, 5], [40, 5]]), logged('2026-09-20', [[30, 6], [30, 6]]), logged('2026-09-10', [[50, 7], [50, 6], [50, 6]])],
   }),
@@ -882,7 +882,8 @@ check(
 );
 /* The overshoot side: a session with NO set at the bottom of the range still falls back, but by about
    10% at most, never to a weight from months ago. His OHP 12-03: 70x5 x3 against 6 to 8. */
-const OHP_1203 = logged0('2026-12-03', [[70, 5], [70, 5], [70, 5]]);
+/* 4/4/4 since 2026-12-20 (his note said 70x5x3, one short, which now holds 70). */
+const OHP_1203 = logged0('2026-12-03', [[70, 4], [70, 4], [70, 4]]);
 const OHP_HIST: LastSession[] = [OHP_1203, logged0('2026-11-27', [[50, 5], [50, 5], [50, 5]]), logged0('2026-08-04', [[47.6, 6], [47.6, 6], [47.6, 6]])];
 check(
   'OHP 70x5 x3, range 6-8: within about 10% of 70, not the 47.6 of August',
@@ -932,6 +933,55 @@ check(
   'under 100',
 );
 
+/* ---- ONE REP SHORT AND CLIMBING HOLDS THE WEIGHT (2026-12-20 audit of every ask since 11-18) ---- */
+const HAMMER_1216 = logged0('2026-12-16', [[20, 9], [20, 9], [20, 9]]);
+const HAMMER_HIST: LastSession[] = [HAMMER_1216, logged0('2026-12-04', [[20, 8], [20, 9], [20, 9]]), session('2026-11-24', 3, 18, 12)];
+check(
+  'hammer 20 x 9/9/9 in 10 to 14, up from 8/9/9: hold 20, ask 10 (he ignored the old 18 x 10)',
+  suggest(HAMMER_1216, plan({ type: 'weighted', targetReps: 10, rangeWidth: 4, ladder: [14, 16, 18, 20, 22], today: '2026-12-21', recent: HAMMER_HIST, history: HAMMER_HIST })),
+  (s) => s.weight === 20 && s.reps === 10,
+  '20 x 10',
+);
+const INCL_1216 = logged0('2026-12-16', [[40, 8], [40, 7], [40, 7]]);
+const INCL_HIST: LastSession[] = [INCL_1216, logged0('2026-12-11', [[40, 6], [40, 5]]), session('2026-12-03', 3, 35, 9)];
+check(
+  'incline 40 x 8/7/7 in 8 to 10, up from 6/5: hold 40, ask 8',
+  suggest(INCL_1216, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2.5, today: '2026-12-21', recent: INCL_HIST, history: INCL_HIST })),
+  (s) => s.weight === 40 && s.reps === 8,
+  '40 x 8',
+);
+const FLAT_1216 = logged0('2026-12-16', [[40, 7], [40, 7], [40, 7]]);
+const FLAT_HIST: LastSession[] = [FLAT_1216, logged0('2026-12-11', [[40, 7], [40, 7], [40, 7]]), session('2026-12-03', 3, 35, 9)];
+check(
+  'one short twice at the same weight with no rep gained: the drop still comes',
+  suggest(FLAT_1216, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2.5, today: '2026-12-21', recent: FLAT_HIST, history: FLAT_HIST })),
+  (s) => s.weight != null && s.weight < 40,
+  'lighter than 40',
+);
+const COLLAPSE = logged0('2026-12-16', [[20, 9], [20, 9], [20, 3]]);
+/* The session before was worse (8/8/2), so a rep WAS gained: only the collapse rule drops it. */
+const COLLAPSE_HIST: LastSession[] = [COLLAPSE, logged0('2026-12-04', [[20, 8], [20, 8], [20, 2]]), session('2026-11-24', 3, 18, 12)];
+check(
+  'a set that collapsed (9/9/3 on a 10 floor) drops even though the median is one short',
+  suggest(COLLAPSE, plan({ type: 'weighted', targetReps: 10, rangeWidth: 4, ladder: [14, 16, 18, 20, 22], today: '2026-12-21', recent: COLLAPSE_HIST, history: COLLAPSE_HIST })),
+  (s) => s.weight != null && s.weight < 20,
+  'lighter than 20',
+);
+const PULL_1216 = logged0('2026-12-16', [[100, 5], [100, 5], [100, 4]]);
+check(
+  'a weight he typed at this gym is not rounded: 93 stays 93',
+  suggest(PULL_1216, plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2.5, today: '2026-12-21', gymSince: '2026-11-18', history: [PULL_1216, session('2026-12-07', 3, 93, 8)] })),
+  (s) => s.weight === 93,
+  '93',
+);
+check(
+  'the gap counts from a note-filled session too (lastSeen)',
+  suggest(session('2026-11-20', 3, 16, 8), plan({ type: 'weighted', targetReps: 8, rangeWidth: 2, increment: 2, today: '2026-12-21', lastSeen: '2026-12-12' })),
+  (s) => !/Back after/.test(s.reason),
+  'no "Back after"',
+);
+
 console.log('-'.repeat(70));
 console.log(`${ran} cases, ${failed} failed`);
 process.exit(failed ? 1 : 0);
+

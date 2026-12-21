@@ -23,7 +23,7 @@
 import equipment from '../../../content/gym/equipment.json';
 import movements from '../../../content/gym/movements.json';
 import program from '../../../content/gym/program.json';
-import type { Gear } from './program-shared';
+import { loadStep, type Gear } from './program-shared';
 
 /* THE GYM'S UNIT, BAR AND PLATES, since 2026-11-18, when he moved to Smart Fit Pizarro (kg). Read once
  * off equipment.json and handed to the page as data. Every weight in gym_set is in this unit: the lb
@@ -191,6 +191,9 @@ export function incrementFor(id: string): number | undefined {
   const st = stationOf(id);
   if (st != null && COUNTERWEIGHT_STATIONS[st] != null) return COUNTERWEIGHT_STATIONS[st]!;
   if (IMPLEMENT_BY_ID.get(id) === 'cable') return 2.5;
+  /* A loaded barbell steps by a pair of the smallest plate (5 kg once 1.25 left the list, 2026-12-20):
+     the cards asked 62.5 and 47.5, which no plate pair on his floor makes. Fixed bars have no plates. */
+  if (IMPLEMENT_BY_ID.get(id) === 'barbell' && !FIXED_BAR.has(id)) return loadStep(gear());
   return undefined;
 }
 

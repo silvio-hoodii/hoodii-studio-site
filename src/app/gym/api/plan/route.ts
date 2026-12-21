@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server';
 import { getExerciseHistories } from '@/lib/gym/db';
 import { suggest, type ExerciseType } from '@/lib/gym/progression';
 import { ladderFor, hasFixedReps, isAssisted, incrementFor, firstWeightFor, gear, GYM_SINCE, historyTravels } from '@/lib/gym/ladder';
-import { loadStep } from '@/lib/gym/program-shared';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,7 +55,8 @@ export async function POST(req: Request) {
        Eight sessions, not three. Three is all the stall detector needs, but the client draws a trend
        from the same rows and three points is not a trend. `suggest` still looks at the window it
        always did, so nothing about the progression logic changes with the number here. */
-    const histories = await getExerciseHistories(exercises.map((ex) => ex.id), date, 8);
+    const seen = new Map<string, string>();
+    const histories = await getExerciseHistories(exercises.map((ex) => ex.id), date, 8, seen);
 
     const out = exercises.map((ex) => {
       /* A machine at the old gym is not this machine: its sets are history, not a starting weight.
@@ -80,8 +80,14 @@ export async function POST(req: Request) {
            `movements.json` already knows which lifts are dumbbells. So the seam that keeps
            failing is removed rather than widened: nothing about the ladder crosses the wire. */
         ladder: ladderFor(ex.id),
-        loadStep: loadStep(gear()),
+        /* The engine's default step for anything without its own (machines logged a side, stacks):
+           ONE smallest plate, 2.5 kg, which is what this was before 1.25 left the plate list. A barbell
+           gets its pair-of-plates step from `incrementFor` above. */
+        loadStep: Math.min(...gear().plates),
         unit: gear().unit,
+        gymSince: GYM_SINCE,
+        /* Only a date at this gym when the lift's history stops at the gym's door (machines). */
+        lastSeen: historyTravels(ex.id) || (seen.get(ex.id) ?? '') >= GYM_SINCE ? seen.get(ex.id) : undefined,
         fixedReps: hasFixedReps(ex.id),
         firstWeight: firstWeightFor(ex.id),
         repSuffix: ex.repSuffix,
