@@ -2408,6 +2408,98 @@
       return { pass: kept && gone, detail: found };
     },
 
+    /* ONE TAP IS ONE ROW, HOWEVER OFTEN IT IS SENT (2026-12-21). A lost answer (here a 500 after the server may
+       have saved it) sends the same set again: both carry the tap's key, and the server keeps one row per key.
+       When the read then holds that key, the list shows the set once. "Take it out" names the key too. */
+    async oneTapIsOneRow() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i);
+      const boxNow = () => $$('.extra-box').find((b) => /did something else/i.test(text($('.section-label', b)) ?? ''));
+      const [wt, rp] = $$('.extra-num', boxNow());
+      type($('.extra-name', boxNow()), 'Probe One Tap'); type(wt, '22'); type(rp, '12'); await sleep(100);
+      const mark = since();
+      state.plan.push({ route: '/gym/api/set', status: 500 });
+      $$('button', boxNow()).find((b) => /add set/i.test(text(b)))?.click();
+      await waitFor(() => $('.save-blocked'), 2000);
+      await drain();
+      const sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
+      const key = sent[0]?.clientKey;
+      const sameKey = sent.length === 2 && !!key && sent[1].clientKey === key;
+      const timed = sent.every((b) => Math.abs(Date.parse(b.loggedAt) - Date.now()) < 60000);
+      const saved = [{ exercise_id: sent[0]?.exerciseId, exercise_name: 'Probe One Tap', set_idx: 1, weight: 22, reps: 12, done: true, swapped_from: null, off_plan: true, fill_for: null, day: 'up2', logged_at: new Date().toISOString(), client_key: key }];
+      let listed = 0; let removed = []; let elsewhere = false;
+      try {
+        const rowsNow = () => $$('.extra-item', boxNow()).filter((e) => /Probe One Tap/.test(text(e)));
+        state.sessionRows = saved;
+        await rehydrate(); await sleep(150);
+        listed = rowsNow().length;
+        /* Taken out on another device: it is in, and a read made after that does not hold it, so it goes. */
+        state.sessionRows = [];
+        await rehydrate(); await sleep(150);
+        elsewhere = rowsNow().length === 0;
+        state.sessionRows = saved;
+        await rehydrate(); await sleep(150);
+        const mark2 = since();
+        $$('.extra-rm', rowsNow()[0]).find((b) => /edit/i.test(text(b)))?.click(); await sleep(100);
+        $$('.extra-rm', rowsNow()[0]).find((b) => /take it out/i.test(text(b)))?.click(); await sleep(300);
+        removed = mark2().filter((c) => c.body?.removeOffPlan).map((c) => c.body.removeKey);
+        /* The read still holds it (its delete may be on the way): it does not come back. */
+        await rehydrate(); await sleep(150);
+        listed = listed === 1 && rowsNow().length === 0 ? 1 : -1;
+      } finally { state.sessionRows = null; }
+      const box = boxNow();
+      type($('.extra-name', box), ''); $$('.extra-num', box).forEach((i) => type(i, ''));
+      return { pass: sameKey && timed && listed === 1 && elsewhere && removed.length === 1 && removed[0] === key, detail: { sameKey, timed, listed, elsewhere, removed: removed.length, posts: sent.length } };
+    },
+
+    /* ONE DRAFT IS ONE NOTE (2026-12-21). Refused, it stays in the box and in the queue; saving it again used to
+       put it in twice. The same words, or more after them, keep the key; other words are another note. */
+    async oneDraftIsOneNote() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i);
+      const save = async () => { $$('.note-actions .btn').find((b) => /save note/i.test(text(b)))?.click(); await sleep(250); };
+      const mark = since();
+      const notes = () => mark().filter((c) => c.url.includes('/gym/api/note'));
+      state.mode = 'offline';
+      type($('.note-box'), 'probe draft'); await sleep(50); await save(); await save();
+      type($('.note-box'), 'probe draft and more'); await sleep(50); await save();
+      type($('.note-box'), 'something else'); await sleep(50); await save();
+      state.mode = 'ok';
+      const keys = notes().map((c) => c.body.clientKey);
+      const waiting = queuedKeys('note:').length;
+      const mark2 = since();
+      await drain();
+      const landed = mark2().filter((c) => c.url.includes('/gym/api/note')).map((c) => c.body.body);
+      const emptied = $('.note-box').value === '';
+      type($('.note-box'), '');
+      return {
+        pass: keys.length === 4 && !!keys[0] && keys[0] === keys[1] && keys[1] === keys[2] && keys[3] !== keys[0]
+          && waiting === 2 && landed.length === 2 && landed.includes('probe draft and more') && landed.includes('something else') && emptied,
+        detail: { keys, waiting, landed, emptied },
+      };
+    },
+
+    /* WHAT WAITS GOES OUT WHEN THE SIGNAL IS BACK, with no tap (2026-12-21). Never a Finish: he may have gone on. */
+    async whatWaitsGoesOutWhenTheSignalIsBack() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const [w] = firstInputs(weightedCard());
+      const was = w.value;
+      state.mode = 'offline';
+      type(w, '71'); blur(w);
+      const said = !!(await waitFor(() => $('.save-blocked'), 2000));
+      state.mode = 'ok';
+      const mark = since();
+      window.dispatchEvent(new Event('online'));
+      const gone = !!(await waitFor(() => (!$('.save-blocked') ? true : null), 3000));
+      const sent = mark().map((c) => [c.url.replace(/^.*api/, ''), c.body?.weight]);
+      type(w, was); blur(w); await sleep(300);
+      return { pass: said && gone && sent.length === 1 && sent[0][1] === 71, detail: { said, gone, sent } };
+    },
+
     /* A FAILED PLAN READ IS SAID, with a way to try again. It was swallowed: no weight on any card, no reason. */
     async aFailedPlanReadIsSaidAndRetried() {
       await openTab(/^upper 2$/i);
@@ -2516,7 +2608,7 @@
       return {
         pass: noCards && routines.length === 3 && movesPer.every((n) => n > 0) && sent.length === 1
           && b.day === 'free' && b.exerciseId === 'hm-push-up' && b.reps === 9 && b.weight === null && b.offPlan === true
-          && saved && rests && !!undo && undo.exerciseId === 'hm-push-up' && undo.reps === 9 && gone && clean,
+          && saved && rests && !!undo && undo.exerciseId === 'hm-push-up' && !!b.clientKey && undo.removeKey === b.clientKey && gone && clean,
         detail: { noCards, movesPer, sent, saved, rests, undo, gone, clean },
       };
     },
@@ -2576,19 +2668,25 @@
         day.click(); await sleep(60); await settled();
         saved = !!(await waitFor(() => (/session saved/i.test(document.body.innerText) ? true : null), 2000));
         short = /cut short\./i.test(document.body.innerText);
-      } finally { state.sessionRows = null; state.sessionFinished = null; }
+      } catch { /* judged below */ }
       /* AND A SET DONE AFTER IT OPENS IT AGAIN (adversary, 2026-12-21), or he could never finish what he went
-         back to: on 11-22 he finished at 10:10 and logged three pulldown sets at 10:25. */
+         back to: on 11-22 he finished at 10:10 and logged three pulldown sets at 10:25. With no signal, so the
+         set waits and the server still says finished: a look at another tab must not close the day again. */
+      state.mode = 'offline';
       const tick = $$('.done-toggle', weightedCard()).find((d) => !d.classList.contains('on'));
       const [w2, r2] = $$('input', tick.closest('.set-row'));
       type(w2, '20'); type(r2, '8'); await sleep(50); tick.click(); await sleep(400);
+      other.click(); await sleep(60); await settled(); day.click(); await sleep(60); await settled(); await sleep(200);
+      const stays = !/session saved/i.test(document.body.innerText);
+      state.mode = 'ok'; state.sessionRows = null; state.sessionFinished = null;
+      await drain();
       const mark = since();
       const cut = $$('button.ghost').find((b) => /ran out of time/i.test(text(b)));
       const reopened = !!cut && !/session saved/i.test(document.body.innerText);
       cut?.click(); await sleep(500);
       const posted = mark().filter((c) => c.url.includes('/gym/api/finish')).length;
       await dismissTimer();
-      return { pass: saved && short && reopened && posted === 1, detail: { day: text(day), saved, short, reopened, posted } };
+      return { pass: saved && short && stays && reopened && posted === 1, detail: { day: text(day), saved, short, stays, reopened, posted } };
     },
   };
 

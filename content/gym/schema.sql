@@ -61,6 +61,13 @@ alter table gym_set add column if not exists off_plan boolean not null default f
 alter table gym_set add column if not exists weight_lb real;
 alter table gym_set add column if not exists suggested_weight_lb real;
 alter table gym_set add column if not exists unit text not null default 'kg';
+/* WHICH TAP MADE THIS ROW, since 2026-12-21. An added set (extras, Free, Home, Stations) has no index the
+ * client could name, so its insert could not be repeated safely: when the answer was lost on a bad signal the
+ * phone sent it again and the set was there twice, and a repeated "take it out" took a second, identical set.
+ * The phone's queue key is unique per tap, so the same tap sent twice is one row. Null for card sets, which
+ * have their own key (date, exercise, index), and for every row before that day: nulls never collide. */
+alter table gym_set add column if not exists client_key text;
+create unique index if not exists gym_set_client_key on gym_set (client_key);
 create index if not exists gym_set_ex_date on gym_set (exercise_id, date);
 create index if not exists gym_set_date    on gym_set (date);
 
@@ -165,6 +172,9 @@ alter table gym_note drop constraint if exists gym_note_kind_known;
 alter table gym_note add  constraint gym_note_kind_known
   check (kind is null or kind in ('did', 'skipped', 'question'));
 
+/* The same for a note: one draft is one row, however many times it is sent. See gym_set.client_key. */
+alter table gym_note add column if not exists client_key text;
+create unique index if not exists gym_note_client_key on gym_note (client_key);
 create index if not exists gym_note_date on gym_note (date desc);
 /* Partial, because the only query that wants it asks "what happened to THIS exercise" and every
    note without an exercise is noise to that question. 26 of 37 rows are null here today. */

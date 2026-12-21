@@ -88,6 +88,14 @@ interface SetEntry {
   done: boolean;
 }
 
+/** One set in the extras list, whichever tab added it. `key` is the tap that made it (gym_set.client_key),
+ *  absent on rows from before 2026-12-21 and on a filled rest. */
+interface ExtraEntry {
+  id: string; name: string; weight: string; reps: string;
+  fillFor?: string | null;
+  key?: string | null;
+}
+
 async function postJson(url: string, body: unknown) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -380,7 +388,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [typedDay, setTypedDay] = useState<Record<string, string>>({});
   /* Names of the lifts in today's rows, for the catch-all line below the quick log. */
   const [rowNames, setRowNames] = useState<Record<string, string>>({});
-  const [extraLog, setExtraLog] = useState<{ id: string; name: string; weight: string; reps: string; fillFor?: string | null }[]>([]);
+  const [extraLog, setExtraLog] = useState<ExtraEntry[]>([]);
+  /* WHAT THIS PAGE ADDED AND TOOK OUT, by key, since 2026-12-21. A session read replaces the list with the
+     server's, and a set still on its way (or waiting for signal) is not in that answer. `landed` is when the
+     server confirmed it: a read asked after that is the whole truth, so a set taken out on another device goes. */
+  const addedRef = useRef(new Map<string, { entry: ExtraEntry; landed: number | null }>());
+  /* The same for a finished day a new set opened again: day to when that set landed, Infinity while it waits. */
+  const reopenedRef = useRef(new Map<string, number>());
+  const takenRef = useRef(new Set<string>());
   /* The free day's cards: picked and not yet logged (cards with a set come back from `extraLog`),
      what is typed in each card's one entry row, and his last session of each for the ghost. */
   const [freeAdded, setFreeAdded] = useState<{ id: string; name: string }[]>([]);
@@ -435,6 +450,20 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * The key carries the time as well as the counter, because the counter restarts on a reload while
    * a queued note from before the reload is replayed under its old key. */
   const noteSeq = useRef(0);
+  const noteKey = () => `note:${date}:${Date.now()}:${noteSeq.current++}`;
+  /* ONE DRAFT, ONE KEY, since 2026-12-21. A note that did not land stays in its box AND in the queue, so a
+     second Save (or Finish, which saves it too) put it in twice. The same words, or those words with more
+     after them, go out under the draft's first key and the server keeps one row. Anything else is another
+     note. '' is the box at the end; a card's box goes by its slot. */
+  const drafts = useRef<Record<string, { key: string; sent: string; landed: boolean }>>({});
+  function draftKey(box: string, body: string): string {
+    const d = drafts.current[box];
+    /* The same words again AFTER they landed were typed again: the box empties when a note lands. */
+    if (d && body.startsWith(d.sent) && !(d.landed && body === d.sent)) { d.sent = body; return d.key; }
+    const key = noteKey();
+    drafts.current[box] = { key, sent: body, landed: false };
+    return key;
+  }
 
   /* ---- the per-exercise capture, added 2026-08-31 ------------------------------------------------
    *
@@ -500,9 +529,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const countSets = () => [...pendingRef.current.keys()].filter((k) => k.startsWith('set:') || k.startsWith('extra:')).length;
   /* EVERY ADDED SET HAS ITS OWN KEY, since 2026-12-21. It was the lift and the millisecond, and two lines of
      one lift in one quick log share both: with no signal, line two replaced line one in the queue and those
-     sets were lost. The counter makes that impossible; the time keeps it unique across a reload. */
+     sets were lost. The counter makes that impossible; the time keeps it unique across a reload, and the tail
+     across two devices, because the server keeps one row per key. */
   const appendSeq = useRef(0);
-  const appendKey = (id: string) => `extra:${date}:${id}:${Date.now()}:${appendSeq.current++}`;
+  const appendKey = (id: string) => `extra:${date}:${id}:${Date.now()}:${appendSeq.current++}:${Math.random().toString(36).slice(2, 8)}`;
 
   /* Mirrors the queue into localStorage, one key per date. Returns nothing; `queueKept` records
      whether the mirror worked, because the banner's sentence depends on it. */
@@ -542,12 +572,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   /* A SET DONE AFTER A FINISH OPENS THE DAY AGAIN (adversary, 2026-12-21). The server already reads it so (its
      ending is older than its last set); the page kept "Session saved" and had no Finish left to press. A
      corrected number on a set already in does not: that day is still over. */
-  const reopenDay = useCallback((key: string, body: unknown) => {
+  const reopenDay = useCallback((key: string, body: unknown, at: number) => {
     if (!/^(set|extra):/.test(key)) return;
     const b = body as { date?: unknown; day?: unknown; done?: unknown; reps?: unknown; offPlan?: unknown };
     if (b.date !== date || typeof b.day !== 'string' || !(b.done || b.offPlan || Number(b.reps) > 0)) return;
     if (key.startsWith('set:') && performed(entryFromSig(confirmedRef.current.get(key) ?? EMPTY_SIG))) return;
     const d = b.day;
+    reopenedRef.current.set(d, at);
     finishLandedRef.current.delete(d);
     delete endingRef.current[d];
     setFinishedDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : cur));
@@ -567,7 +598,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       const r = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        /* An added set and a note say which tap they are, so the server keeps one row however often it is
+           sent. Here and not in the callers: a write queued by an older version of the page has a key too. */
+        body: JSON.stringify(/^(extra|note):/.test(key) ? { ...(body as object), clientKey: key } : body),
       });
       /* 409 IS NOT RETRIED. For a set, the server refused to overwrite a row of the other kind (a
          fill, an off-plan set, or a prescribed set), and retrying it forever with the banner up is a
@@ -626,6 +659,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         persistQueue();
         setPendingSets(countSets());
         if (key.startsWith('set:')) revertSet(key);
+        if (addedRef.current.delete(key)) setExtraLog((prev) => prev.filter((x) => x.key !== key));
         lastFailRef.current = 'conflict';
         setSaveErr('refused');
         return false;
@@ -634,7 +668,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       /* Only if the queue still holds what just landed: a newer number for this set stays owed. */
       const owed = pendingRef.current.get(key);
       if (!owed || owed.body === body) pendingRef.current.delete(key);
-      reopenDay(key, body);
+      reopenDay(key, body, Date.now());
+      const added = addedRef.current.get(key);
+      if (added) added.landed = Date.now();
       persistQueue();
       // Recorded here rather than at the call site, so a finish that goes out inside a queue flush
       // counts as landed and is never posted a second time. THIS page's finish only: a replayed
@@ -642,6 +678,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       if (key.startsWith('finish:') && (body as { date?: unknown }).date === date) {
         const fd = String((body as { day?: unknown }).day ?? '');
         finishLandedRef.current.add(fd);
+        reopenedRef.current.delete(fd);
         /* THE ENDING SHOWN IS THE ONE THE SERVER KEPT (2026-12-04 adversary): a repeat finish keeps the
            first ending, so the pressed one can differ. Falls back to what was sent. */
         const kept = (await r.json().catch(() => null) as { status?: unknown } | null)?.status;
@@ -653,6 +690,15 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const sig = sigOf(b.weight, b.reps, b.done);
         confirmedRef.current.set(key, sig);
         if (requestedRef.current.get(key) === sig) requestedRef.current.delete(key);
+      }
+      /* A NOTE LEAVES ITS BOX WHEN IT LANDS, by a tap on Save, a Finish or a retry (2026-12-21: after a retry
+         it stayed, so he could not tell it was in). Only the words that were sent; what he typed since stays. */
+      const end = drafts.current[''];
+      if (end && end.key === key) {
+        const sent = String((body as { body?: unknown }).body ?? '');
+        setNote((cur) => (cur.trim() === sent ? '' : cur));
+        if (!end.landed) setNotesSaved((n) => n + 1);
+        end.landed = true;
       }
       setPendingSets(countSets());
       if (pendingRef.current.size === 0) setSaveErr(null);
@@ -672,7 +718,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     latestRef.current.set(key, { key, url, body });
     /* A NUMBER HE CORRECTS REPLACES THE ONE STILL WAITING at once, so a retry under way sends the new one. */
     if (pendingRef.current.has(key)) pendingRef.current.set(key, { key, url, body });
-    reopenDay(key, body);
+    reopenDay(key, body, Infinity);
     if (key.startsWith('set:')) {
       const b = body as { exerciseId?: unknown; day?: unknown };
       if (typeof b.exerciseId === 'string' && typeof b.day === 'string') {
@@ -701,13 +747,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * of the queue: "Try again" and then Finish ran two copies and every added set went in twice, and a number
    * corrected during the flush was overwritten by the one it replaced. */
   const flushRef = useRef<Promise<unknown> | null>(null);
-  const retryPending = useCallback(async (): Promise<boolean> => {
+  const retryPending = useCallback(async (which: (key: string) => boolean = () => true): Promise<boolean> => {
     while (flushRef.current) await flushRef.current;
     let done = () => {};
     flushRef.current = new Promise<void>((r) => { done = r; });
     let allOk = true;
     try {
-      for (const key of [...pendingRef.current.keys()]) {
+      for (const key of [...pendingRef.current.keys()].filter(which)) {
         const p = pendingRef.current.get(key);
         if (p && !(await write(p.key, p.url, p.body))) allOk = false;
       }
@@ -717,6 +763,30 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     if (allOk && pendingRef.current.size === 0) setSaveErr(null);
     return allOk;
   }, [write]);
+
+  /* WHAT WAITS FOR SIGNAL GOES OUT WHEN THERE IS SIGNAL, since 2026-12-21: when the phone says it is back
+     online, when he comes back to the page, and once a minute while something waits. It waited for a tap on
+     "Try again" or a reload. Safe to repeat now that every write names itself. Not while the device is locked
+     (it needs the password, not another try), and never a Finish: he may have gone on training since. */
+  useEffect(() => {
+    if (!saveErr || saveErr === 'locked') return;
+    let busy = false;
+    const again = () => {
+      if (busy || document.visibilityState !== 'visible' || lastFailRef.current === 'locked') return;
+      /* Nothing waiting: the notice is about a refused set, and it stays until he has read it. */
+      if (![...pendingRef.current.keys()].some((k) => !k.startsWith('finish:'))) return;
+      busy = true;
+      void retryPending((k) => !k.startsWith('finish:')).finally(() => { busy = false; });
+    };
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    const every = setInterval(again, 60_000);
+    return () => {
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+      clearInterval(every);
+    };
+  }, [saveErr, retryPending]);
 
   /* A LIFT PICKED THROUGH "Other lift" IS ONE OF THE SLOT'S ALTERNATIVES while it is on the card
      (2026-12-08). Every rule here that knows a slot's family reads `ex.alts`: "Logged as", the skip
@@ -755,6 +825,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             const b = p.body as { weight?: unknown; reps?: unknown; done?: unknown };
             requestedRef.current.set(p.key, sigOf(b.weight, b.reps, b.done));
           }
+          const x = p.body as { date?: unknown; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; removeKey?: string };
+          if (p.key.startsWith('extra:') && x.date === date && x.exerciseId) {
+            addedRef.current.set(p.key, { landed: null, entry: {
+              id: x.exerciseId, name: x.exerciseName ?? x.exerciseId,
+              weight: x.weight != null ? String(x.weight) : '', reps: x.reps != null ? String(x.reps) : '', key: p.key,
+            } });
+          }
+          if (x.removeKey) takenRef.current.add(x.removeKey);
           found = true;
         }
       }
@@ -923,6 +1001,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       });
     };
 
+    const asked = Date.now();
     postJson('/gym/api/session', { date })
       .then((data) => {
         if (cancelled) return;
@@ -930,6 +1009,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         setSessionRead('ready');
         /* Added to what this page finished, never taken away: a finish still on its way is not in the answer. */
         for (const f of (Array.isArray(data.finished) ? data.finished : []) as { day: string; status: string | null }[]) {
+          if ((reopenedRef.current.get(f.day) ?? 0) > asked) continue;
           endingRef.current[f.day] ??= f.status === 'cutshort' ? 'cutshort' : 'finished';
           markFinished(f.day);
         }
@@ -937,7 +1017,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           exercise_id: string; exercise_name: string | null; set_idx: number;
           weight: number | null; reps: number | null;
           done: boolean; swapped_from: string | null; off_plan: boolean | null;
-          fill_for: string | null; day?: string | null; logged_at?: string | null;
+          fill_for: string | null; day?: string | null; logged_at?: string | null; client_key?: string | null;
         }[];
         /* Ids logged today only under ANOTHER day's tab (2026-12-04 adversary). Their rows share this
            date's key space, so they load into `sets`, but "Logged as" on this tab must not offer them:
@@ -988,28 +1068,29 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
            
            Set rather than merged: this IS the record for that date, and appending to whatever
            survived a soft navigation would double the list. */
-        const listed = rows
-          .filter((r) => r.off_plan && (!r.fill_for || orphanFillIds.has(r.exercise_id)))
+        const listed: ExtraEntry[] = rows
+          .filter((r) => r.off_plan && (!r.fill_for || orphanFillIds.has(r.exercise_id)) && !(r.client_key && takenRef.current.has(r.client_key)))
           .map((r) => ({
             id: r.exercise_id,
             name: r.exercise_name ?? r.exercise_id,
             weight: r.weight != null ? String(r.weight) : '',
             reps: r.reps != null ? String(r.reps) : '',
             fillFor: r.fill_for ?? null,
+            key: r.client_key ?? null,
           }));
-        /* PLUS WHAT IS STILL WAITING, since 2026-12-21, the same rule as the card sets below. A locked phone
-           can read and not write, so a tab switch replaced the list with the server's and an extra set still
-           in the queue left the screen while the banner counted it. A waiting take-out stays out. */
+        /* PLUS WHAT THIS PAGE ADDED AND THE ANSWER DOES NOT HOLD, since 2026-12-21, the same rule as the card
+           sets below. A locked phone can read and not write, so a tab switch replaced the list with the
+           server's and an extra set still waiting left the screen while the banner counted it. */
+        const have = new Set(listed.map((x) => x.key));
+        for (const [k, x] of addedRef.current) if (!have.has(k) && (x.landed ?? Infinity) > asked) listed.push(x.entry);
+        /* A waiting take-out of an older row, which has no key, stays out by its numbers. */
         for (const p of pendingRef.current.values()) {
-          const b = p.body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; fillFor?: string | null };
-          if (b.date !== date || !b.exerciseId) continue;
-          const weight = b.weight != null ? String(b.weight) : '';
-          const reps = b.reps != null ? String(b.reps) : '';
-          if (p.key.startsWith('extra:')) listed.push({ id: b.exerciseId, name: b.exerciseName ?? b.exerciseId, weight, reps, fillFor: null });
-          else if (p.key.startsWith('rmextra:')) {
-            const at = listed.findLastIndex((x) => x.id === b.exerciseId && x.weight === weight && x.reps === reps && x.fillFor === (b.fillFor ?? null));
-            if (at >= 0) listed.splice(at, 1);
-          }
+          if (!p.key.startsWith('rmextra:')) continue;
+          const b = p.body as { date?: string; exerciseId?: string; weight?: number | null; reps?: number | null; fillFor?: string | null; removeKey?: string | null };
+          if (b.date !== date || b.removeKey) continue;
+          const at = listed.findLastIndex((x) => !x.key && x.id === b.exerciseId && x.weight === (b.weight != null ? String(b.weight) : '')
+            && x.reps === (b.reps != null ? String(b.reps) : '') && (x.fillFor ?? null) === (b.fillFor ?? null));
+          if (at >= 0) listed.splice(at, 1);
         }
         setExtraLog(listed);
         /* The list was just replaced: an armed "take it out" would point at another row. */
@@ -1272,16 +1353,26 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
      * The dedupe key keeps a timestamp for the same reason: two genuine sets of the same movement in
      * one evening are two writes, and a key of `extra:date:id` would collapse them in the offline
      * queue exactly the way the index used to collapse them in the table. */
-    void write(appendKey(id), '/gym/api/set', {
-      date, day: activeDay, dayTitle: day.title,
+    appendSet({ id, name, weight: extraWeight, reps: extraReps }, activeDay, day.title);
+    setExtraReps('');
+  }
+
+  /** ONE ADDED SET: listed on the page and sent, from the extras box, the quick log, Free, Home and Stations.
+   *  One function since 2026-12-21, so no caller can send a set the list does not show or leave out its time. */
+  function appendSet(e: { id: string; name: string; weight: string; reps: string }, dayKey: string, dayTitle: string) {
+    const key = appendKey(e.id);
+    const entry: ExtraEntry = { ...e, key };
+    addedRef.current.set(key, { entry, landed: null });
+    setExtraLog((prev) => [...prev, entry]);
+    void write(key, '/gym/api/set', {
+      date, day: dayKey, dayTitle,
       /* `offPlan: true` is what routes this to the append and stamps `off_plan`, which the store's
          overwrite guard compares. Without it a card write could take this row. */
-      exerciseId: id, exerciseName: name, offPlan: true,
-      weight: extraWeight === '' ? null : Number(extraWeight),
-      reps: extraReps === '' ? null : Number(extraReps),
+      exerciseId: e.id, exerciseName: e.name, offPlan: true,
+      weight: e.weight === '' ? null : Number(e.weight),
+      reps: e.reps === '' ? null : Number(e.reps),
+      loggedAt: new Date().toISOString(),
     });
-    setExtraLog((prev) => [...prev, { id, name, weight: extraWeight, reps: extraReps }]);
-    setExtraReps('');
   }
 
   /** TAKES BACK ONE EXTRA SET (his #106, 2026-12-11: "how do i edit one that I added already that 36 24
@@ -1316,7 +1407,19 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   }
 
   /** The server half of taking a set back, shared by the extras list and the Home tab. */
-  async function takeBack(e: { id: string; weight: string; reps: string; fillFor?: string | null }) {
+  async function takeBack(e: ExtraEntry) {
+    /* BY ITS KEY, since 2026-12-21: this set and no other, however often the request is repeated. An add still
+       waiting for signal is dropped from the queue instead of being sent first; its delete still goes, in
+       case the add did land and only its answer was lost. */
+    if (e.key) {
+      const key = e.key;
+      takenRef.current.add(key);
+      addedRef.current.delete(key);
+      await inflightRef.current.get(key);
+      if (pendingRef.current.delete(key)) { persistQueue(); setPendingSets(countSets()); }
+      void write(`rmextra:${date}:${key}`, '/gym/api/set', { date, exerciseId: e.id, removeOffPlan: true, removeKey: key });
+      return;
+    }
     const adds = [...inflightRef.current.entries()].filter(([k]) => k.startsWith(`extra:${date}:${e.id}:`)).map(([, p]) => p);
     await Promise.allSettled(adds);
     /* An add still queued from offline goes first; if it cannot, this remove queues behind it (the
@@ -1426,37 +1529,19 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     /* Said out loud, never a silent return (2026-12-20 adversary): he would believe it was logged. */
     if ((weight !== '' && !numOk(weight, 0, 1000)) || (reps !== '' && !numOk(reps, 1, 600))
       || (!numOk(reps, 1, 600) && !numOk(weight, 0.5, 1000))) { setSaveErr('refused'); return; }
-    void write(appendKey(card.id), '/gym/api/set', {
-      date, day: FREE_DAY, dayTitle: 'Free',
-      exerciseId: card.id, exerciseName: card.name, offPlan: true,
-      weight: weight === '' ? null : Number(weight),
-      reps: reps === '' ? null : Number(reps),
-    });
-    setExtraLog((prev) => [...prev, { id: card.id, name: card.name, weight, reps }]);
+    appendSet({ id: card.id, name: card.name, weight, reps }, FREE_DAY, 'Free');
     setFreeIn((prev) => ({ ...prev, [card.id]: { weight: '', reps: '' } }));
   }
 
   /** One set from a station. Reps only, with the gear in the name: see the top of lib/gym/stations.ts
    *  for why no weight is written. */
   function logStation(ex: StationExercise, station: Station, reps: string) {
-    const id = logId(ex);
-    const name = logName(ex, station);
-    void write(appendKey(id), '/gym/api/set', {
-      date, day: FREE_DAY, dayTitle: 'Stations',
-      exerciseId: id, exerciseName: name, offPlan: true,
-      weight: null, reps: Number(reps),
-    });
-    setExtraLog((prev) => [...prev, { id, name, weight: '', reps }]);
+    appendSet({ id: logId(ex), name: logName(ex, station), weight: '', reps }, FREE_DAY, 'Stations');
   }
 
   /** One home set: reps, seconds or trips in the reps column, no weight (src/lib/gym/home.ts). */
   function logHome(m: HomeMove, reps: string) {
-    void write(appendKey(m.id), '/gym/api/set', {
-      date, day: FREE_DAY, dayTitle: 'Home',
-      exerciseId: m.id, exerciseName: m.name, offPlan: true,
-      weight: null, reps: Number(reps),
-    });
-    setExtraLog((prev) => [...prev, { id: m.id, name: m.name, weight: '', reps }]);
+    appendSet({ id: m.id, name: m.name, weight: '', reps }, FREE_DAY, 'Home');
   }
   async function undoHome(m: HomeMove) {
     const i = extraLog.findLastIndex((e) => e.id === m.id);
@@ -1524,19 +1609,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     return '';
   }
 
-  /** Sends the note, and clears the box only if it actually landed. A queued note stays on screen
-   *  AND in the retry queue, so the flush after unlocking can double-post it; that is the trade
-   *  taken deliberately, because a duplicate note is a nuisance and a lost one is not recoverable. */
+  /** Sends the note. The box empties only when it lands (`sendNow`), so a queued note stays on screen AND in
+   *  the retry queue; both go out under the draft's key, so it is one note (`draftKey`). */
   async function saveNote() {
     const body = note.trim();
     if (!body) return;
-    const ok = await write(`note:${date}:${Date.now()}:${noteSeq.current++}`, '/gym/api/note', {
+    await write(draftKey('', body), '/gym/api/note', {
       date, day: activeDay, dayTitle: day.title, body,
     });
-    if (ok) {
-      setNote('');
-      setNotesSaved((n) => n + 1);
-    }
   }
 
   /** A note written FROM an exercise card, carrying that exercise's id and, if he tapped one, a kind.
@@ -1555,7 +1635,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   async function saveExerciseNote(openId: string, exerciseId: string) {
     const body = exNoteBody.trim();
     if (!body) return;
-    const ok = await write(`note:${date}:${Date.now()}:${noteSeq.current++}`, '/gym/api/note', {
+    const ok = await write(draftKey(`${activeDay}:${openId}:${exerciseId}`, body), '/gym/api/note', {
       date, day: activeDay, dayTitle: day.title, body,
       exerciseId, kind: exNoteKind,
     });
@@ -1566,10 +1646,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
        skip lives on this device and does not wait for the server. */
     if (exNoteKind === 'skipped' && !slotHasSets(openId)) setSkip(openId, true);
     if (ok) {
-      setExNoteBody('');
+      /* He may be in another card's note by now: that one keeps its words and stays open. */
+      setExNoteBody((cur) => (cur.trim() === body ? '' : cur));
       delete exNoteDrafts.current[openId];
       setExNoteKind(null);
-      setExNoteOpen(null);
+      setExNoteOpen((cur) => (cur === openId ? null : cur));
       setExNoteSent((prev) => ({ ...prev, [openId]: (prev[openId] ?? 0) + 1 }));
     }
   }
@@ -1745,16 +1826,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         nextIdx.set(target.eff.id, idx);
         return;
       }
-      ln.sets.forEach((s) => {
-        void write(appendKey(id), '/gym/api/set', {
-          date, day: activeDay, dayTitle: day.title,
-          exerciseId: id, exerciseName: ln.match!.name, offPlan: true,
-          weight: s.weight, reps: s.reps,
-        });
-      });
-      setExtraLog((prev) => [...prev, ...ln.sets.map((s) => ({
-        id, name: ln.match!.name, weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps),
-      }))]);
+      for (const s of ln.sets) {
+        appendSet({ id, name: ln.match.name, weight: s.weight == null ? '' : String(s.weight), reps: s.reps == null ? '' : String(s.reps) }, activeDay, day.title);
+      }
     });
     if (toNote.length) {
       /* HIS WORDS, NOT THE PARSER'S (2026-12-04). `raw` is the normalised text (lowercased, "kg" gone,
@@ -1774,7 +1848,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const line = src ?? raw;
         if (!body.includes(line)) body.push(line);
       }
-      void write(`note:${date}:${Date.now()}:${noteSeq.current++}`, '/gym/api/note', {
+      void write(noteKey(), '/gym/api/note', {
         date, day: activeDay, dayTitle: day.title, body: body.join('\n'),
       });
     }

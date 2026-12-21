@@ -306,32 +306,48 @@ export class SetConflict extends Error {
  * point here is that they never collide at all because the index is derived from what is already
  * there.
  *
- * NOT idempotent, and that is the deliberate trade. The retry queue can double-post, so a dropped
- * connection may append the same set twice. A duplicate set he can see and delete is recoverable; a
- * set silently overwritten by the next one is not, and that asymmetry is the whole reason this
- * function exists. Same call the note box already makes, in its own words: "a duplicate note is a
- * nuisance and a lost one is not recoverable."
+ * IDEMPOTENT SINCE 2026-12-21, by the key of the tap that made it (`client_key`, content/gym/schema.sql).
+ * Until then a send whose answer was lost on a bad signal was sent again and the set was there twice. The
+ * same key twice is now one row and the second send is answered "ok".
+ *
+ * TRIED AGAIN ON AN INDEX RACE. A quick log sends a lift's sets at once, and two inserts running together
+ * read the same max: one of them fails on (date, exercise_id, set_idx). It was a 500 and a "not saved"
+ * banner over a set that only had to be asked again. At least one insert lands per round, so the bound is
+ * the most sets one line can carry with room over.
  */
 export async function appendOffPlanSet(s: {
   date: string; day: string | null; dayTitle: string | null;
   exerciseId: string; exerciseName: string | null;
   weight: number | null; reps: number | null;
-}): Promise<number> {
+  /** The phone's queue key, one per tap. Null from a caller that has none: a plain append. */
+  clientKey?: string | null;
+  /** When he logged it, on the phone's clock; the arrival time when absent. */
+  loggedAt?: string;
+}): Promise<void> {
   /* THE SESSION ROW, which this function never wrote. With the session row now created only by a
      performed set (upsertSet above), a session of nothing but off-plan work would have had none, and
      Finish would have been refused with "nothing logged". An off-plan set with reps is a set he did. */
   if (s.date && (num(s.reps) ?? 0) > 0) {
     await upsertSession({ date: s.date, day: s.day, dayTitle: s.dayTitle, setsPrescribed: await prescribedSetsFor(s.day) });
   }
-  const rows = await sql`
-    insert into gym_set (date, day, exercise_id, exercise_name, set_idx, weight, reps, done, logged_at, off_plan)
-    select ${s.date}, ${s.day}, ${s.exerciseId}, ${s.exerciseName},
-           coalesce(max(g.set_idx), 0) + 1, ${s.weight}, ${s.reps}, true, now(), true
-      from gym_set g
-     where g.date = ${s.date} and g.exercise_id = ${s.exerciseId}
-    returning set_idx
-  `;
-  return (rows[0] as { set_idx: number }).set_idx;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await sql`
+        insert into gym_set (date, day, exercise_id, exercise_name, set_idx, weight, reps, done, logged_at, off_plan, client_key)
+        select ${s.date}, ${s.day}, ${s.exerciseId}, ${s.exerciseName},
+               coalesce(max(g.set_idx), 0) + 1, ${s.weight}, ${s.reps}, true,
+               ${s.loggedAt ?? new Date().toISOString()}::timestamptz, true, ${s.clientKey ?? null}
+          from gym_set g
+         where g.date = ${s.date} and g.exercise_id = ${s.exerciseId}
+        on conflict (client_key) do nothing
+      `;
+      return;
+    } catch (e) {
+      /* 23505 here is the index only: a repeated key is the `do nothing` above. */
+      if ((e as { code?: unknown }).code !== '23505' || attempt >= 12) throw e;
+      await new Promise((r) => setTimeout(r, 15 * attempt + Math.random() * 40));
+    }
+  }
 }
 
 /** TAKES BACK ONE EXTRA SET, since 2026-12-18. His note #106 on 12-11: "That add exercise at the end
@@ -343,7 +359,15 @@ export async function appendOffPlanSet(s: {
  *  unless he asked twice: the client sends one request per tap, keyed by the tap. */
 export async function deleteOffPlanSet(s: {
   date: string; exerciseId: string; weight: number | null; reps: number | null; fillFor: string | null;
+  /** The row's own key, for a set added since 2026-12-21. */
+  clientKey?: string | null;
 }): Promise<number> {
+  /* BY ITS KEY WHEN IT HAS ONE, since 2026-12-21: exactly that row, so a delete sent twice (the first answer
+     lost) finds nothing the second time. By lift and numbers it took a second set that read the same. */
+  if (s.clientKey) {
+    const gone = await sql`delete from gym_set where client_key = ${s.clientKey} and off_plan returning id`;
+    return gone.length;
+  }
   /* `::real`, THE COLUMN'S OWN TYPE. Compared as numeric, a stored real 22.3 is 22.2999992 and matched
      nothing, so the set came back on reload (adversary, 2026-12-18; seen on Neon: real vs numeric false,
      real vs real true). `fill_for` as the list row carries it: an orphan fill (its lead on another tab)
@@ -575,7 +599,7 @@ export async function finishSession(opts: { date: string; day?: string | null; s
 export async function getSessionForHydrate(date: string) {
   return sql`
     select exercise_id, exercise_name, set_idx, weight, reps, done,
-           swapped_from, coalesce(off_plan, false) as off_plan, fill_for, day, logged_at
+           swapped_from, coalesce(off_plan, false) as off_plan, fill_for, day, logged_at, client_key
     from gym_set where date = ${date} order by exercise_id, set_idx
   `;
 }
@@ -906,11 +930,21 @@ export async function addNote(opts: {
   body: string;
   exerciseId?: string | null;
   kind?: unknown;
+  /** The draft's key: the same draft sent again (a lost answer, a second Save) is the same row. */
+  clientKey?: string | null;
 }) {
+  /* A DRAFT SENT AGAIN WITH MORE IN IT REPLACES ITSELF (2026-12-21); the page gives a new key to anything that
+     does not start with what was sent before, so nothing he wrote is ever replaced by something else. The
+     time stays the first one. A note already acted on stays acted on, unless its words changed. */
   await sql`
-    insert into gym_note (date, day, day_title, body, exercise_id, kind)
+    insert into gym_note (date, day, day_title, body, exercise_id, kind, client_key)
     values (${opts.date}, ${opts.day ?? null}, ${opts.dayTitle ?? null}, ${opts.body},
-            ${opts.exerciseId ?? null}, ${asNoteKind(opts.kind)})
+            ${opts.exerciseId ?? null}, ${asNoteKind(opts.kind)}, ${opts.clientKey ?? null})
+    on conflict (client_key) do update set
+      body        = excluded.body,
+      exercise_id = excluded.exercise_id,
+      kind        = coalesce(excluded.kind, gym_note.kind),
+      handled     = gym_note.handled and gym_note.body = excluded.body
   `;
 }
 

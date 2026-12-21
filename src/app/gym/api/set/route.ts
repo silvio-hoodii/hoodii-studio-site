@@ -1,9 +1,20 @@
 import { NextResponse } from 'next/server';
-import { revalidatePath } from 'next/cache';
 import { appendOffPlanSet, deleteOffPlanSet, upsertSet, SetConflict } from '@/lib/gym/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+/* WHEN HE LOGGED IT, from the phone (2026-12-04). A set that waited in the offline queue was stamped when it
+   finally arrived, later than a swap he tapped after doing it, and the card followed the stale set. Taken only
+   inside the last six hours and not in the future (five minutes of clock slack); anything else is the arrival
+   time. Added sets too since 2026-12-21: one that waited past a Finish read as work done after it. */
+function loggedAtOf(v: unknown): string | undefined {
+  const t = typeof v === 'string' ? Date.parse(v) : NaN;
+  const now = Date.now();
+  return Number.isFinite(t) && t >= now - 6 * 3600e3 && t <= now + 5 * 60e3 ? new Date(t).toISOString() : undefined;
+}
+/** One tap's key. A name he typed is part of it, so it is long at worst, never unbounded. */
+const keyOf = (v: unknown): string | null => (typeof v === 'string' && v && v.length <= 500 ? v : null);
 
 /** Autosave for one set. Fired on every field change from the client, same as gym.html's postSet:
  *  the client queues on failure and retries, this route just has to be idempotent (it is, via the
@@ -42,8 +53,7 @@ export async function POST(req: Request) {
       }
       const n = (v: unknown) => (v == null || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
       const removed = await deleteOffPlanSet({ date: String(b.date), exerciseId: String(b.exerciseId), weight: n(b.weight), reps: n(b.reps),
-        fillFor: typeof b.fillFor === 'string' && b.fillFor ? b.fillFor : null });
-      revalidatePath('/');
+        fillFor: typeof b.fillFor === 'string' && b.fillFor ? b.fillFor : null, clientKey: keyOf(b.removeKey) });
       return NextResponse.json({ ok: true, removed });
     }
 
@@ -59,10 +69,11 @@ export async function POST(req: Request) {
         exerciseName: b.exerciseName ?? null,
         weight: b.weight ?? null,
         reps: b.reps ?? null,
+        clientKey: keyOf(b.clientKey),
+        loggedAt: loggedAtOf(b.loggedAt),
       });
       /* NO `setIdx` IN THE ANSWER, 2026-09-27. It was returned so the client could render the index it
        * wrote, and the client never read it: the off-plan list shows names and numbers, not indices. */
-      revalidatePath('/');
       return NextResponse.json({ ok: true });
     }
 
@@ -84,15 +95,7 @@ export async function POST(req: Request) {
       suggR: b.suggR,
       estimated: b.estimated ?? null,
       ifEmpty: b.ifEmpty === true,
-      /* WHEN HE LOGGED IT, from the phone (2026-12-04). A set that waited in the offline queue was
-         stamped when it finally arrived, later than a swap he tapped after doing it, and the card
-         followed the stale set. Taken only inside the last six hours and not in the future (five
-         minutes of clock slack); anything else is the arrival time, as before. */
-      loggedAt: (() => {
-        const t = typeof b.loggedAt === 'string' ? Date.parse(b.loggedAt) : NaN;
-        const now = Date.now();
-        return Number.isFinite(t) && t >= now - 6 * 3600e3 && t <= now + 5 * 60e3 ? new Date(t).toISOString() : undefined;
-      })(),
+      loggedAt: loggedAtOf(b.loggedAt),
       /* A SET DONE IN ANOTHER LIFT'S REST, on a partner he chose at the rack.
        *
        * It goes through this UPSERT and not through `appendOffPlanSet` above, and the difference is
@@ -108,9 +111,6 @@ export async function POST(req: Request) {
        * already prescribes, so a fill set and a prescribed set can never share a key space. */
       fillFor: typeof b.fillFor === 'string' && b.fillFor ? b.fillFor : null,
     });
-    /* The index shows this session's state (next up, the streak, the day strip); it regenerates on
-       the write that changed it rather than on the hour. */
-    revalidatePath('/');
     return NextResponse.json({ ok: true });
   } catch (e) {
     /* A refused overwrite is the client's to stop retrying, so it gets its own status. See

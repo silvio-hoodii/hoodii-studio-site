@@ -43,6 +43,8 @@ if (missing.length) {
    column, and put it here rather than in a handoff: this is the only place that runs. */
 const EXPECTED_COLUMNS = [
   ['gym_set', 'off_plan'],
+  ['gym_set', 'client_key'],
+  ['gym_note', 'client_key'],
   ['gym_note', 'exercise_id'],
   ['gym_note', 'kind'],
   ['gym_session', 'sets_prescribed'],
@@ -73,4 +75,14 @@ if (conRes.rows.length === 0) {
   process.exit(1);
 }
 console.log('constraint verified: gym_note_kind_known');
+/* Without the unique index a repeated send is a second row again, and the insert names it as its target. */
+const idxRes = await client.query(
+  `select indexname from pg_indexes where schemaname = 'public' and indexname in ('gym_set_client_key', 'gym_note_client_key')`,
+);
+if (idxRes.rows.length !== 2) {
+  console.error('MISSING UNIQUE INDEX after apply: gym_set_client_key / gym_note_client_key');
+  await client.end();
+  process.exit(1);
+}
+console.log('unique indexes verified: client_key on gym_set and gym_note');
 await client.end();

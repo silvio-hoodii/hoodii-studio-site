@@ -48,6 +48,7 @@ export async function POST(req: Request) {
       body,
       exerciseId,
       kind: asNoteKind(b?.kind),
+      clientKey: typeof b?.clientKey === 'string' && b.clientKey && b.clientKey.length <= 500 ? b.clientKey : null,
     });
     return NextResponse.json({ ok: true });
   } catch (e) {
