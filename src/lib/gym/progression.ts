@@ -417,6 +417,17 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
        * weighted lift starts about 10% under where he was (below), and the normal progression takes
        * it back up from the first session he logs, which is the two weeks. */
       if (type === 'timed') {
+        /* A LOADED HOLD COMES BACK LIKE A WEIGHTED LIFT, since 2026-12-21: a little lighter, for the
+           seconds on the card. It returned no weight at all, so his farmer carry read "x 40s" and the box
+           asked for a weight he had logged a month earlier. */
+        const held = workingWeight(sets);
+        if (held != null && held > 0) {
+          const start = easyReturn(held, increment, ladder);
+          if (start > 0 && start < held) {
+            return { weight: start, reps: bottom, reason: `Back after ${gap} days: start at ${start} for ${bottom} s, ${under(start, held)} under ${ref(held)}, where you were. Adjust live.` };
+          }
+          return { weight: held, reps: bottom, reason: `Back after ${gap} days: ${ref(held)} for ${bottom} s, where you were. Adjust live.` };
+        }
         const best = Math.max(...sets.map((s) => s.reps ?? 0));
         return { weight: null, reps: best, reason: `Back after ${gap} days: aim for your last best, ${best} s.` };
       }
@@ -725,7 +736,12 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
   /* A set that collapsed (3 or more under the bottom) is a real miss whatever the median says: 9/9/3 on
      a 10 floor drops (2026-12-20 adversary). */
   const realMiss = bottom - typical >= 2 || !gained || (missSorted[0] ?? bottom) <= bottom - 3;
-  if ((below >= 2 && realMiss) || overshot) {
+  /* FAR SHORT: the typical set four or more under the range and no set of the session in it, at any weight
+     (2026-12-21). Holding asks one more rep, which from there is four sessions away. His leg press, 170 x
+     5/5/5 on a 10 floor; and a ramp of 140 x 8, 160 x 6, 180 x 5, which `below` missed because each weight
+     had one set. Nearer misses keep their hold: the row 6/6/5 on 8, and 185 x 3 on 6. */
+  const farShort = !assisted && bottom - typical >= 4 && sets.every((s) => (s.reps ?? 0) < bottom);
+  if ((below >= 2 && realMiss) || overshot || farShort) {
     const needed = Math.max(2, Math.min(3, sets.length));
     const proven = provenTarget(plan.history ?? plan.recent ?? [last as LastSession], ww, bottom, top, needed, assisted, increment, ladder, plan.gymSince);
     /* NOT BELOW WHAT HE MADE LAST SESSION (2026-12-03): his RDL 80x8, 90x5, 90x6 fell back to the 61.2
@@ -756,6 +772,15 @@ export function suggest(last: LastSession | null, plan: PlanInput = {}): Suggest
           ? `Got ${wd} at ${ww}, under ${bottom}: ${proven.weight} x ${reps}, done for every set on ${shortDate(proven.date)}.`
           : `Last time was one set a weight: ${proven.weight} x ${reps}, done for ${needed} sets on ${shortDate(proven.date)}.`,
       };
+    }
+    /* NOTHING IN HIS HISTORY MADE THE RANGE, since 2026-12-21. The drop above needs a weight he has done for
+       every set; a lift new at this gym has none, so a far miss fell through to "hold, build" and asked for
+       170 x 6. The same ceiling as above gives the weight: his best set's estimated max at the bottom of
+       the range, never more than 90% of what he lifted. Nothing lighter on the rack: the hold below stands. */
+    if (farShort) {
+      const bestE1 = Math.max(...workSets.map((s) => ww * (1 + (s.reps ?? 0) / 30)));
+      const est = floorLoad(Math.min(ww * 0.9, bestE1 / (1 + bottom / 30)), increment, ladder);
+      if (est > 0 && est < ww) return { weight: est, reps: bottom, reason: `Got ${wd} at ${ww}, under ${bottom}: ${est} x ${bottom}.` };
     }
   }
 

@@ -998,6 +998,50 @@ check(
   'no "Back after"',
 );
 
+/* ---- 2026-12-21 audit: a real miss with no history to fall back on, and a loaded hold after a gap ---- */
+/* HIS LEG PRESS, 12-10: 170 x 5/5/5 on a 10 to 12 range. No session here ever made 10 for every set, so
+   nothing was "proven" and the card held 170 and asked for 6. */
+const LEGP_1210 = logged0('2026-12-10', [[170, 5], [170, 5], [170, 5]]);
+const LEGP_HIST: LastSession[] = [LEGP_1210, logged0('2026-11-23', [[140, 8], [160, 6], [180, 5]]), logged0('2026-11-19', [[120, 8], [120, 6], [120, 6]])];
+check(
+  'leg press 170 x 5/5/5 in 10 to 12 with nothing proven: a weight he can do for 10, not 170 x 6',
+  suggest(LEGP_1210, plan({ type: 'weighted', targetReps: 10, rangeWidth: 2, increment: 5, loadStep: 2.5, today: '2026-12-22', recent: LEGP_HIST, history: LEGP_HIST })),
+  (s) => s.weight != null && s.weight >= 135 && s.weight <= 150 && s.reps === 10,
+  '135 to 150 x 10 (170 x 5 is a max of about 198, which is 148 for 10)',
+);
+check(
+  'one rep short with nothing proven still holds the weight (the overshoot side)',
+  suggest(logged0('2026-12-16', [[55, 5], [55, 5]]), plan({ type: 'weighted', targetReps: 6, rangeWidth: 2, increment: 2.5, loadStep: 2.5, today: '2026-12-22', recent: [], history: [logged0('2026-12-16', [[55, 5], [55, 5]])] })),
+  (s) => s.weight === 55 && s.reps === 6,
+  '55 x 6',
+);
+check(
+  'a ramp whose every set missed the range by two or more drops too (140x8 160x6 180x5 in 10 to 12)',
+  suggest(LEGP_HIST[1]!, plan({ type: 'weighted', targetReps: 10, rangeWidth: 2, increment: 5, loadStep: 2.5, today: '2026-11-27', recent: LEGP_HIST.slice(1), history: LEGP_HIST.slice(1) })),
+  (s) => s.weight != null && s.weight >= 125 && s.weight <= 160 && s.reps === 10,
+  '125 to 160 x 10, never 180 x 6',
+);
+check(
+  'at the lightest dumbbell a real miss has nothing lighter: hold it, never go up',
+  suggest(logged0('2026-12-16', [[4, 5], [4, 5], [4, 5]]), plan({ type: 'weighted', targetReps: 10, rangeWidth: 2, ladder: [4, 6, 8], loadStep: 2.5, today: '2026-12-22', recent: [], history: [] })),
+  (s) => s.weight === 4,
+  '4',
+);
+/* HIS FARMER CARRY: 20 kg x 40 s three times on 11-23, 29 days before. The card read "x 40s" with no
+   weight, and the weight box asked for a number he had already given it. */
+check(
+  'farmer carry after a gap names its weight: about 10% under 20, 40 s',
+  suggest(session('2026-11-23', 3, 20, 40), plan({ type: 'timed', targetReps: 40, ladder: [14, 16, 18, 20, 22, 24], loadStep: 2.5, today: '2026-12-22' })),
+  (s) => s.weight === 18 && s.reps === 40 && /18/.test(s.reason),
+  '18 kg x 40 s',
+);
+check(
+  'an unloaded hold after a gap still aims at its best seconds, with no weight',
+  suggest(session('2026-11-19', 2, null, 25), plan({ type: 'timed', targetReps: 20, rangeWidth: 15, today: '2026-12-22' })),
+  (s) => s.weight === null && s.reps === 25,
+  'no weight, 25 s',
+);
+
 console.log('-'.repeat(70));
 console.log(`${ran} cases, ${failed} failed`);
 process.exit(failed ? 1 : 0);

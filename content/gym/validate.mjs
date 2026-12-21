@@ -1286,6 +1286,11 @@ for (const [dayKey, day] of Object.entries(program.days)) {
       // long as it has been here, which is what ENGINEERING.md means by a rule that does not execute.
       // Guessing the answer is not available either: farmer-carry is timed AND loaded, so the author
       // has to say. Making it unrepresentable is the fix; being vigilant about it is not.
+      /* SECONDS MEAN TIMED, since 2026-12-21. The suitcase carry read "40s" with no `timed`, so its card
+         labelled the box "reps", the log printed 20x40 and the engine added reps to seconds. */
+      if (/^\s*\d+\s*s\b/i.test(String(ex.reps ?? '')) && ex.timed !== true) {
+        fail(where, `"${ex.id}" is prescribed in seconds but is not marked timed: "reps" is ${JSON.stringify(ex.reps)}. Add "timed": true, or its card counts seconds as reps.`);
+      }
       if (ex.timed && typeof ex.bodyweight !== 'boolean') {
         fail(where, `timed exercise "${ex.id}" must declare bodyweight: true or false. Without it the weight box is enabled and asks for a weight.`);
       }

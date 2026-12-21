@@ -142,6 +142,10 @@
        server's sets and after it could not get them. */
     sessionDelay: 0,
     sessionFail: false,
+    /* Which days of the date the server says are already finished (answered with the fixture rows). */
+    sessionFinished: null,
+    /* The plan read (last numbers and suggestions) fails with a 500 while this is true. */
+    planFail: false,
     /* ONE-SHOT ANSWERS for the fake server, consumed in order by the first write whose URL contains
        `route`: { route, status?, delay? }. A delay lets one response land after a later one. */
     plan: [],
@@ -165,11 +169,14 @@
         }
         if (state.sessionRows) {
           state.calls.push({ url, body: '(session read, answered from fixture)', at: state.calls.length, mode: state.mode });
-          return new Response(JSON.stringify({ ok: true, sets: state.sessionRows }), {
+          return new Response(JSON.stringify({ ok: true, sets: state.sessionRows, finished: state.sessionFinished ?? [] }), {
             status: 200, headers: { 'content-type': 'application/json' },
           });
         }
         return real(input, init);
+      }
+      if (post && state.planFail && url.includes('/gym/api/plan')) {
+        return new Response('{"ok":false}', { status: 500, headers: { 'content-type': 'application/json' } });
       }
       const isWrite = post && WRITE_ROUTES.some((r) => url.includes(r));
       if (!isWrite) return real(input, init);
@@ -300,6 +307,25 @@
     if (bar && !bar.classList.contains('off')) { $('button', bar)?.click(); await sleep(150); }
   }
 
+  /* A tab by its name, opened and settled. */
+  async function openTab(re) {
+    const t = $$('.tab').find((x) => re.test(text(x)));
+    if (!t) return null;
+    /* A beat before `settled`: read in the same breath as the tap, it still answers for the tab he left. */
+    if (!t.classList.contains('on')) { t.click(); await sleep(60); await settled(); }
+    await sleep(150);
+    return t;
+  }
+  /* Set writes waiting on this device, read from the queue the page mirrors to localStorage. */
+  function queuedKeys(prefix) {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('gym:queue:')) for (const p of JSON.parse(localStorage.getItem(k) || '[]')) if (p.key.startsWith(prefix)) out.push(p.key);
+    }
+    return out;
+  }
+
   function clearQueueKeys() {
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -360,6 +386,33 @@
         pass: bad.length === 0 && (warm ? warm.open : true) && !!cool?.open,
         detail: { seen, invisible: bad },
       };
+    },
+
+    /* A FOLDED DAY HAS NO SET BOXES, only the note box, and its refused note is said too (2026-12-21). Runs
+       before the next case: the harness opens every folded day it meets after that. */
+    async aRefusedNoteOnAFoldedDayIsSaid() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      const done = $$('.tab.done').find((x) => !x.classList.contains('on'));
+      if (!done) return { pass: true, detail: 'no other done day in this round; nothing is folded' };
+      const home = text($('.tab.on'));
+      state.holdFold = true;
+      let folded = false; let banners = 0;
+      try {
+        done.click();
+        folded = !!(await waitFor(() => $('.done-open'), 5000));
+        type($('.note-box'), 'probe: folded note'); await sleep(50);
+        state.mode = 'offline';
+        $$('.note-actions .btn').find((b) => /save note/i.test(text(b)))?.click();
+        await waitFor(() => $('.save-blocked'), 1500);
+        banners = $$('.save-blocked').length;
+      } finally {
+        state.mode = 'ok';
+        await drain();
+        type($('.note-box'), '');
+        $$('.tab').find((x) => text(x) === home)?.click(); await sleep(60); await settled();
+        state.holdFold = false;
+      }
+      return { pass: folded && banners === 1, detail: { tab: text(done), folded, banners } };
     },
 
     /* A DAY DONE THIS ROUND FOLDS, AND NOTHING ELSE DOES (2026-12-10). A ticked tab shows "Done" and no
@@ -2114,6 +2167,237 @@
       };
     },
 
+    /* ---- 2026-12-21 audit ---- */
+
+    /* A SAVE THAT FAILS SAYS SO ON EVERY TAB. The banner was drawn inside the gym-day block, so on Free,
+       Home, Stations and a folded done day a refused set showed as logged and nothing was said. One
+       banner, and it counts the waiting set. The folded day has its own case, early in the run. */
+    async aFailedSaveIsSaidOnEveryTab() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      const seen = {};
+      const look = async (name) => {
+        await waitFor(() => $('.save-blocked'), 1500);
+        seen[name] = { banners: $$('.save-blocked').length, counts: /1 set waiting/.test(text($('.save-blocked')) ?? '') };
+        await drain();
+        seen[name].goneAfterRetry = !$('.save-blocked');
+      };
+      try {
+        await openTab(/^free$/i);
+        type($('.free .extra-name'), 'db fly'); await sleep(150);
+        $('.free .other-opt')?.click(); await sleep(100);
+        $$('.free .btn').find((b) => text(b) === 'Add')?.click();
+        const free = await waitFor(() => $('.free-card'), 3000);
+        const [fw, fr] = $$('.extra-num', free);
+        type(fw, '10'); type(fr, '11'); await sleep(50);
+        state.mode = 'offline';
+        $$('.btn', free).find((b) => /^set \d/i.test(text(b)))?.click();
+        await look('free');
+
+        await openTab(/^home$/i);
+        const move = await waitFor(() => $('.home-tab [data-move="hm-push-up"]'), 3000);
+        type($('input', move), '8'); await sleep(50);
+        state.mode = 'offline';
+        $('.extra-row .btn', move)?.click();
+        await look('home');
+
+        await openTab(/^stations$/i);
+        const go = await waitFor(() => $('.st-go'), 3000);
+        go?.click(); await sleep(200);
+        for (let i = 0; i < 8 && !$('.st-log'); i++) { $$('.st-actions .ghost').find((b) => /^skip$/i.test(text(b)))?.click(); await sleep(150); }
+        const log = $('.st-log');
+        if (log) {
+          type($('input', log), '12'); await sleep(50);
+          state.mode = 'offline';
+          $('.btn', log)?.click();
+        }
+        await look('stations');
+        $$('.st-actions .ghost').find((b) => /end session|close/i.test(text(b)))?.click();
+
+      } finally {
+        state.mode = 'ok';
+        await openTab(/^upper 2$/i); await drain();
+      }
+      const ok3 = ['free', 'home', 'stations'].every((k) => seen[k]?.banners === 1 && seen[k].counts && seen[k].goneAfterRetry);
+      return { pass: ok3, detail: seen };
+    },
+
+    /* TWO LINES OF ONE LIFT IN ONE SUBMIT ARE FOUR SETS, offline too. Their queue keys were made of the
+       millisecond and the position in the line, so with no signal line two replaced line one. */
+    async twoLinesOfOneLiftAllWaitOffline() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i);
+      const box = $('.quick-box');
+      if (!box) return { pass: false, detail: 'no quick log' };
+      type(box, 'ez curls 38x8x2\nez curls 40x6x2'); await sleep(150);
+      const btn = $$('button', box.closest('.extra-box')).find((b) => /log it/i.test(text(b)));
+      const realNow = Date.now;
+      const fixed = realNow();
+      state.mode = 'offline';
+      let waiting = [];
+      try {
+        Date.now = () => fixed;
+        btn?.click();
+        await sleep(20);
+        Date.now = realNow;
+        await sleep(400);
+        waiting = queuedKeys('extra:');
+      } finally { Date.now = realNow; state.mode = 'ok'; }
+      const mark = since();
+      await drain();
+      const sent = mark().filter((c) => c.url.includes('/gym/api/set') && c.body?.offPlan).map((c) => [c.body.weight, c.body.reps]);
+      return { pass: waiting.length === 4 && new Set(waiting).size === 4 && sent.length === 4, detail: { waiting: waiting.length, sent } };
+    },
+
+    /* THE ASK BEFORE A SHORT FINISH BELONGS TO ITS DAY. It was one flag for the page. */
+    async finishAskStaysOnItsDay() {
+      await openTab(/^upper 2$/i);
+      const press = () => $$('button.primary').find((b) => /finish workout/i.test(text(b)));
+      const other = /^lower 3$/i;
+      if (!press()) return { pass: false, detail: 'no Finish on Upper 2' };
+      press().click(); await sleep(150);
+      const asked = !!$('.finish-confirm');
+      await openTab(other);
+      const leaked = !!$('.finish-confirm');
+      await openTab(/^upper 2$/i);
+      $$('.finish-confirm button').find((b) => /keep going/i.test(text(b)))?.click(); await sleep(100);
+      return { pass: asked && !leaked, detail: { asked, leaked } };
+    },
+
+    /* A TICK IN THE REST FILL WITH NOTHING TYPED WRITES NOTHING, the card's own rule (no weight, no tick).
+       It saved a done set with no weight and no reps. */
+    async anEmptyFillTickWritesNothing() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^lower 1$/i);
+      const block = $$('.exgroup').find((g) => $('.fill-toggle', g));
+      if (!block) return { pass: true, detail: 'no solo block with a rest to fill on Lower 1' };
+      $('.fill-toggle', block).click();
+      const opt = await waitFor(() => $$('.fill-opt', block).find((o) => /deadlift|press|row|curl/i.test(text($('.fill-opt-name', o)))), 2000);
+      if (!opt) return { pass: false, detail: 'no weighted option to pick' };
+      const picked = text($('.fill-opt-name', opt));
+      opt.click();
+      const fill = await waitFor(() => $('.fill.filled', block), 2000);
+      const mark = since();
+      $('.done-toggle', fill).click(); await sleep(300);
+      const writes = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
+      const ticked = $('.done-toggle', fill).classList.contains('on');
+      const inWeight = document.activeElement === $$('input', fill)[0];
+      document.activeElement?.blur?.();
+      $$('.swap-toggle', fill).find((b) => /take it out/i.test(text(b)))?.click(); await sleep(100);
+      return { pass: writes.length === 0 && !ticked && inWeight, detail: { picked, writes, ticked, inWeight } };
+    },
+
+    /* A LIFT THAT IS ON A CARD TODAY GOES TO ITS CARD from the extra box too, like the quick log. It was
+       appended off-plan under the same id, and the card's own next set was then refused (409). */
+    async anExtraThatIsOnACardFillsTheCard() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i);
+      const slotName = 'BB Overhead Press';
+      const box = $$('.extra-box').find((b) => /did something else/i.test(text($('.section-label', b)) ?? ''));
+      if (!box) return { pass: false, detail: 'no extra box' };
+      const [wt, rp] = $$('.extra-num', box);
+      type($('.extra-name', box), slotName); type(wt, '51'); type(rp, '6'); await sleep(150);
+      const mark = since();
+      $$('button', box).find((b) => /add set/i.test(text(b)))?.click(); await sleep(400);
+      const sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
+      const onCard = $$('input', cardBySlot('bb-ohp') ?? cardBySlot(sent[0]?.exerciseId)).some((i) => i.value === '51');
+      return { pass: sent.length === 1 && !sent[0].offPlan && sent[0].setIdx >= 1 && onCard, detail: { sent, onCard } };
+    },
+
+    /* AN EXTRA SET STILL WAITING STAYS ON THE SCREEN across a tab switch on a locked phone, which can read. */
+    async aWaitingExtraStaysListed() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i);
+      const boxNow = () => $$('.extra-box').find((b) => /did something else/i.test(text($('.section-label', b)) ?? ''));
+      const [wt, rp] = $$('.extra-num', boxNow());
+      type($('.extra-name', boxNow()), 'Probe Waiting'); type(wt, '17'); type(rp, '11'); await sleep(100);
+      state.mode = 'locked';
+      let listed = false;
+      try {
+        $$('button', boxNow()).find((b) => /add set/i.test(text(b)))?.click(); await sleep(300);
+        await openTab(/^lower 3$/i); await openTab(/^upper 2$/i); await sleep(200);
+        listed = $$('.extra-item', boxNow()).some((e) => /Probe Waiting 17 kg x 11/.test(text(e)));
+      } finally { state.mode = 'ok'; }
+      await drain();
+      const box = boxNow();
+      type($('.extra-name', box), ''); $$('.extra-num', box).forEach((i) => type(i, ''));
+      return { pass: listed, detail: { listed, items: $$('.extra-item', box).map(text) } };
+    },
+
+    /* TAKING AN EXTRA SET OUT NEVER WIPES A HALF-TYPED ONE. */
+    async takingOutAnExtraKeepsWhatHeIsTyping() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i);
+      const box = $$('.extra-box').find((b) => /did something else/i.test(text($('.section-label', b)) ?? ''));
+      const [wt, rp] = $$('.extra-num', box);
+      const name = $('.extra-name', box);
+      type(name, 'Probe Take Out'); type(wt, '21'); type(rp, '9'); await sleep(100);
+      $$('button', box).find((b) => /add set/i.test(text(b)))?.click(); await sleep(300);
+      type(name, 'Probe Half Typed'); type(wt, '33'); await sleep(100);
+      const row = $$('.extra-item', box).find((e) => /Probe Take Out/.test(text(e)));
+      $$('.extra-rm', row).find((b) => /edit/i.test(text(b)))?.click(); await sleep(100);
+      const row2 = $$('.extra-item', box).find((e) => /Probe Take Out/.test(text(e)));
+      $$('.extra-rm', row2).find((b) => /take it out/i.test(text(b)))?.click(); await sleep(400);
+      const kept = name.value === 'Probe Half Typed' && wt.value === '33';
+      const gone = !$$('.extra-item', box).some((e) => /Probe Take Out/.test(text(e)));
+      const found = { name: name.value, weight: wt.value, gone };
+      type(name, ''); type(wt, ''); type(rp, '');
+      return { pass: kept && gone, detail: found };
+    },
+
+    /* A FAILED PLAN READ IS SAID, with a way to try again. It was swallowed: no weight on any card, no reason. */
+    async aFailedPlanReadIsSaidAndRetried() {
+      await openTab(/^upper 2$/i);
+      state.planFail = true;
+      let said = false; let back = false;
+      try {
+        await openTab(/^lower 3$/i);
+        said = !!(await waitFor(() => $('.plan-failed'), 2000));
+        state.planFail = false;
+        $$('.plan-failed button')[0]?.click();
+        back = !!(await waitFor(() => (!$('.plan-failed') && $('.ex-suggest') ? true : null), 5000));
+      } finally { state.planFail = false; }
+      return { pass: said && back, detail: { said, back } };
+    },
+
+    /* THE REST TIMER RINGS AND KEEPS THE SCREEN ON, like the Home and Stations clocks. The sound is handed
+       to the browser when the rest starts, so it plays with the page behind another app. */
+    async theRestTimerRingsAndKeepsTheScreenOn() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const realAC = window.AudioContext;
+      const lockDesc = Object.getOwnPropertyDescriptor(navigator, 'wakeLock');
+      const heard = { starts: [], closed: 0, asked: 0, released: 0 };
+      window.AudioContext = class {
+        currentTime = 0; destination = {};
+        createOscillator() { return { frequency: { value: 0 }, connect: (x) => x, start: (t) => heard.starts.push(t), stop: () => {}, onended: null }; }
+        createGain() { return { gain: { value: 0 }, connect: (x) => x }; }
+        resume() { return Promise.resolve(); }
+        close() { heard.closed++; return Promise.resolve(); }
+      };
+      Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { heard.asked++; return { release: async () => { heard.released++; } }; } } });
+      let shown = null;
+      try {
+        const c = weightedCard();
+        const [w, r] = firstInputs(c);
+        type(w, '20'); type(r, '8'); await sleep(50);
+        const tick = $$('.done-toggle', c).find((d) => !d.classList.contains('on'));
+        tick?.click(); await sleep(300);
+        shown = text($('.timer-time'));
+        await dismissTimer(); await sleep(200);
+      } finally {
+        window.AudioContext = realAC;
+        if (lockDesc) Object.defineProperty(navigator, 'wakeLock', lockDesc); else delete navigator.wakeLock;
+      }
+      return { pass: heard.starts.length >= 1 && heard.starts.every((t) => t >= 30) && heard.closed === 1 && heard.asked >= 1 && heard.released === heard.asked, detail: { ...heard, shown } };
+    },
+
     /* EXACTLY ONE LANDED FINISH across a full run, since 2026-09-27. It passed on any number of posts
        as long as their bodies matched, so a finish sent three times read green. Refused attempts
        (401, 409, no network) are counted separately: they are the tests above doing their job.
@@ -2211,6 +2495,31 @@
         pass: offeredFinish && !!saved && !cutShortShown && thirdOffers !== false,
         detail: { savedHere, offeredFinish, saved: !!saved, cutShortShown, thirdOffers, states, tab: text(tab) },
       };
+    },
+
+    /* AFTER A RELOAD A FINISHED DAY STILL READS FINISHED (2026-12-21). The page kept that in memory only, so
+       it offered Finish again over a saved session. Last of all: it marks a day saved for the page's life. */
+    async aFinishedDayStaysFinishedAfterAReload() {
+      const KEY = { 'lower 1': 'lo1', 'upper 1': 'up1', 'lower 2': 'lo2', 'upper 2': 'up2', 'lower 3': 'lo3' };
+      const nameOf = (x) => (text(x) ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+      let day = null;
+      for (const x of $$('.tab').filter((y) => KEY[nameOf(y)])) {
+        x.click(); await sleep(60); await settled();
+        if (await waitFor(() => $$('button.ghost').some((b) => /ran out of time/i.test(text(b))), 1500)) { day = x; break; }
+      }
+      const lift = $('.ex')?.dataset.eff;
+      if (!day || !lift) return { pass: false, detail: 'no day left that this run has not finished' };
+      const other = $$('.tab').find((x) => x !== day && KEY[nameOf(x)]);
+      other.click(); await sleep(60); await settled();
+      state.sessionRows = [{ exercise_id: lift, exercise_name: 'x', set_idx: 1, weight: 60, reps: 8, done: true, swapped_from: null, off_plan: false, fill_for: null, day: KEY[nameOf(day)], logged_at: new Date().toISOString() }];
+      state.sessionFinished = [{ day: KEY[nameOf(day)], status: 'cutshort' }];
+      let saved = false; let short = false;
+      try {
+        day.click(); await sleep(60); await settled();
+        saved = !!(await waitFor(() => (/session saved/i.test(document.body.innerText) ? true : null), 2000));
+        short = /cut short\./i.test(document.body.innerText);
+      } finally { state.sessionRows = null; state.sessionFinished = null; }
+      return { pass: saved && short, detail: { day: text(day), saved, short } };
     },
   };
 

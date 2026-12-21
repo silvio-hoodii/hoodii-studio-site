@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getCombinedLog, countCombinedLog, getSetsForDates } from '@/lib/gym/log';
 import { loadProgram } from '@/lib/gym/program';
-import { UNIT } from '@/lib/gym/ladder';
+import { UNIT, variantType } from '@/lib/gym/ladder';
 import { HOME_SECONDS_IDS } from '@/lib/gym/home';
 import { shortDate, logDate } from '@/lib/format';
 
@@ -71,7 +71,8 @@ export default async function GymLogPage() {
     for (const block of day.blocks) {
       for (const ex of block.exercises) {
         if (ex.timed) timed.add(ex.id);
-        for (const alt of ex.alts ?? []) if (alt.timed) timed.add(alt.id);
+        /* The catalogue answers where the alternative does not say: a KB farmer carry read "20x40". */
+        for (const alt of ex.alts ?? []) if (alt.timed ?? variantType(alt)?.timed) timed.add(alt.id);
       }
     }
   }
@@ -198,8 +199,8 @@ export default async function GymLogPage() {
           * version carried are gone: this says what the columns mean and what the blanks mean, and
           * nothing at all about how the page is put together. */}
         <p className="log-caption">
-          <strong>{unlogged} of these {rows.length}</strong> have no sets logged. <strong>Easy</strong> is
-          the percent of the session under 110 bpm.
+          <strong>{unlogged} of these {rows.length}</strong> have no sets logged. <strong>Time</strong> is the
+          watch, or first to last logged set. <strong>Easy</strong> is the percent of the session under 110 bpm.
           {total > rows.length
             ? ` Newest ${rows.length} of ${total}.`
             : ''}

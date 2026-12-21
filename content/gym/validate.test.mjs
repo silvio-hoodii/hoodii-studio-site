@@ -1285,6 +1285,12 @@ const CASES = [
     expect: 'must be 1 to 15',
   },
   {
+    /* 2026-12-21: the suitcase carry said "40s" and carried no `timed`, so its card counted seconds as reps. */
+    name: 'a prescription in seconds that is not marked timed is refused',
+    mutate: (p) => { const e = firstTimed(p); delete e.timed; },
+    expect: 'is prescribed in seconds but is not marked timed',
+  },
+  {
     name: 'a cue longer than eighty words is refused',
     mutate: (p) => { const ex = Object.values(p.days)[0].blocks[0].exercises[0]; ex.cue = `${ex.cue} ${Array.from({ length: 40 }, () => 'more').join(' ')}`; },
     expect: 'ceiling is 80 words',

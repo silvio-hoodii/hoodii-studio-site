@@ -6,6 +6,7 @@ import {
   type HomeMove, type HomePhase, type HomeRoutine,
 } from '@/lib/gym/home';
 import { shortDate } from '@/lib/format';
+import { useWakeLock } from './clock-kit';
 
 /* THE HOME TAB. What is in it and why: the top of src/lib/gym/home.ts.
  *
@@ -74,24 +75,7 @@ export default function HomeTab({ nextName, logged, last, onLog, onUndo }: Props
   }, [running]);
 
   /* The screen stays on while the clock runs: the phone is on the floor and nobody touches it. */
-  useEffect(() => {
-    if (!running || !('wakeLock' in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let gone = false;
-    const take = () => {
-      navigator.wakeLock.request('screen')
-        .then((l) => { if (gone) void l.release(); else lock = l; })
-        .catch(() => {});
-    };
-    take();
-    const onVisible = () => { if (document.visibilityState === 'visible') take(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      gone = true;
-      document.removeEventListener('visibilitychange', onVisible);
-      void lock?.release();
-    };
-  }, [running]);
+  useWakeLock(running);
 
   /* Made inside a tap, because a browser refuses sound without one. High means work, low means stop. */
   const audio = useRef<AudioContext | null>(null);

@@ -199,7 +199,7 @@ export default async function GymHome() {
             num: true,
             /* The watch, not the page timer. `finished_at - started_at` is how long the tab was
                open: one session reads 330 minutes and another 130 against the watch's 65. */
-            cell: (r) => (r.watchMinutes != null ? `${r.watchMinutes}m` : null),
+            cell: (r) => { const m = r.watchMinutes ?? r.setMinutes; return m != null ? `${m}m` : null; },
           },
           {
             head: 'Sets',

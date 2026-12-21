@@ -51,6 +51,8 @@ export interface GymLogRow {
    *  trustworthy duration and the reason the unreliable one above is kept rather than hidden: two
    *  numbers that disagree are information, one number that might be wrong is not. */
   watchMinutes: number | null;
+  /** First logged set to last, for a date the watch has no reading for. See SET_SPAN. */
+  setMinutes: number | null;
   /** Percent of the watch session under 110 bpm, where the per-second detail reached this date. */
   pctEasy: number | null;
 }
@@ -80,6 +82,16 @@ const NOT_DOUBLED = sql.unsafe(
 /* HOME AND STATIONS SETS ARE NOT THE GYM'S EXTRAS (2026-12-20 audit, real writes on a scratch branch): a
    home evening read as "+3 extra lifts" on that morning's Lower 1. Counted apart and shown as "home N". */
 const AWAY = sql.unsafe(`(s.exercise_id like 'hm-%' or s.exercise_id like 'st-%')`);
+/* FROM THE FIRST LOGGED SET TO THE LAST, in minutes, since 2026-12-21: what the Time column shows when the
+   watch has no reading. The watch has recorded no lifting since 2026-10-12, so every newer row read "-".
+   It runs a little under the watch where both exist (58 against 71, 92 against 92). Under ten minutes is a
+   session typed in at the end and over four hours is a set added that night: neither is a length, so blank. */
+const SET_SPAN = sql.unsafe(`(
+  select case when max(s.logged_at) - min(s.logged_at) between interval '10 minutes' and interval '4 hours'
+              then round(extract(epoch from (max(s.logged_at) - min(s.logged_at))) / 60)::int end
+    from gym_set s
+   where s.date = g.date and s.day is not distinct from g.day and s.reps > 0
+     and not (s.exercise_id like 'hm-%' or s.exercise_id like 'st-%'))`);
 const FINISHED_AT = sql.unsafe(effectiveFinishedAtSql('g'));
 const STATUS = sql.unsafe(effectiveStatusSql('g'));
 
@@ -101,6 +113,7 @@ export async function getGymLog(limit = 5, offset = 0): Promise<GymLogRow[]> {
          where s.date = g.date and ${ON_PLAN_PERFORMED}) as exercises,
       (select sum(coalesce(w.minutes, 0))::int from health_watch_session w
          where w.date = g.date and w.kind = 'strength') as watch_minutes,
+      ${SET_SPAN} as set_minutes,
       (select round(avg(d.pct_easy))::int from health_session_detail d
          where d.date = g.date and d.kind = 'strength') as pct_easy
     from gym_session g
@@ -119,6 +132,7 @@ export async function getGymLog(limit = 5, offset = 0): Promise<GymLogRow[]> {
     exercises: Number(r.exercises ?? 0),
     pageOpenMin: r.page_open_min == null ? null : Number(r.page_open_min),
     watchMinutes: r.watch_minutes ? Number(r.watch_minutes) : null,
+    setMinutes: r.set_minutes == null ? null : Number(r.set_minutes),
     pctEasy: r.pct_easy == null ? null : Number(r.pct_easy),
   }));
 }
@@ -215,7 +229,8 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
         (select count(*)::int from gym_set s
            where s.date = g.date and ${EXTRA_PERFORMED} and not ${AWAY}) as extras_logged,
         (select count(*)::int from gym_set s
-           where s.date = g.date and ${EXTRA_PERFORMED} and ${AWAY}) as away_logged
+           where s.date = g.date and ${EXTRA_PERFORMED} and ${AWAY}) as away_logged,
+        ${SET_SPAN} as set_minutes
       from gym_session g
       where ${NOT_DOUBLED}
     ),
@@ -227,7 +242,7 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
       select date from app union select date from watch
     )
     select d.date, a.day, a.day_title, a.sets_prescribed, a.sets_logged, a.extras_logged, a.away_logged,
-      w.minutes,
+      coalesce(nullif(w.minutes, 0), a.set_minutes) as minutes,
       (select round(avg(x.pct_easy))::int from health_session_detail x
          where x.date = d.date and x.kind = 'strength') as pct_easy,
       (a.date is not null) as has_app

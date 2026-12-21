@@ -5,6 +5,7 @@ import SaveBlocked from '@/components/SaveBlocked';
 import ExerciseDiagram from '@/components/training/ExerciseDiagram';
 import StationsTab from './StationsTab';
 import HomeTab, { type HomeLast } from './HomeTab';
+import { ringIn, useWakeLock } from './clock-kit';
 import { ALL_HOME_MOVES, isHomeId, type HomeMove } from '@/lib/gym/home';
 import { logId, logName, type Station, type StationExercise } from '@/lib/gym/stations';
 import { shortDate } from '@/lib/format';
@@ -56,11 +57,11 @@ interface Props {
   gear: Gear;
   /** The most recent session with logged work and the heaviest set of each lift in it. Rendered
    *  under the day title. His words, 2026-09-06: "I don't even know what I did last session." */
-  lastSession: { date: string; day: string | null; title: string | null; lifts: { id: string; name: string; weight: number | null; reps: number | null }[] } | null;
+  lastSession: { date: string; day: string | null; title: string | null; lifts: { id: string; name: string; weight: number | null; reps: number | null; est: boolean }[] } | null;
   /** Every name the quick-log box can read his text as (catalogue variants, aliases, programme slots). */
   quickIndex: QuickEntry[];
   /** Per day key, what he did OFF the card the last time he trained that day. See getLastDayExtras. */
-  dayExtras: Record<string, { date: string; lifts: { id: string; name: string; weight: number | null; reps: number | null; sets: number; all: { weight: number | null; reps: number | null }[] }[] }>;
+  dayExtras: Record<string, { date: string; lifts: { id: string; name: string; weight: number | null; reps: number | null; sets: number; est: boolean; all: { weight: number | null; reps: number | null }[] }[] }>;
   /** Every lift a card can be swapped to through its "Other lift" search: the programme's, then the catalogue's. */
   anyLifts: Alt[];
   /** Days already trained this round (src/lib/gym/round.mts), keyed by day: a tick on the tab and the
@@ -255,6 +256,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
      said on screen instead of being swallowed. */
   const [sessionRead, setSessionRead] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [readNonce, setReadNonce] = useState(0);
+  /* THE PLAN READ FAILED, per kind of tab, since 2026-12-21. It was swallowed in all three places: every card
+     came up with no weight and nothing said why. Said under the tabs, with a button that reads again. */
+  const [planErr, setPlanErr] = useState<Record<string, boolean>>({});
+  const [planNonce, setPlanNonce] = useState(0);
+  const planRead = useCallback((which: 'day' | 'free' | 'home', failed: boolean) => {
+    setPlanErr((p) => (!!p[which] === failed ? p : { ...p, [which]: failed }));
+  }, []);
   /* THE FREE DAY, since 2026-10-10. His words: "if I only have 30 minutes ... I'm gonna do like some
    * rows ... pull downs", and "there's no way for me to register that anywhere ... why do I even
    * bother opening the app?" He picks any exercise, it comes up with his last numbers, and every set
@@ -466,8 +474,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const [fillQuery, setFillQuery] = useState('');
   /* An extra set's "remove" asks once: the index in the list armed by the first tap. */
   const [rmArmed, setRmArmed] = useState<number | null>(null);
-  /* Finish pressed with sets still to do: the page asks once (see the Finish button). */
-  const [confirmFinish, setConfirmFinish] = useState(false);
+  /* He typed in the extra box since the last add (2026-12-21): taking a set out then leaves the box alone.
+     What an add leaves behind (the name and weight, ready for the next set) is not typing. */
+  const [extraTouched, setExtraTouched] = useState(false);
+  /* "Set 4 on its card." after an extra-box add that went to a card (see logExtra). */
+  const [extraWent, setExtraWent] = useState<string | null>(null);
+  /* Finish pressed with sets still to do: the page asks once (see the Finish button). The DAY it was pressed
+     on, since 2026-12-21: one flag for the page asked under the next tab too. */
+  const [confirmFinish, setConfirmFinish] = useState<string | null>(null);
   const [exNoteKind, setExNoteKind] = useState<NoteKind | null>(null);
   const [exNoteBody, setExNoteBody] = useState('');
   const [exNoteSent, setExNoteSent] = useState<Record<string, number>>({});
@@ -481,7 +495,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const finishLandedRef = useRef<Set<string>>(new Set());
   const finishingRef = useRef(false);
   const [finishing, setFinishing] = useState(false);
-  const countSets = () => [...pendingRef.current.keys()].filter((k) => k.startsWith('set:')).length;
+  /* `extra:` too, since 2026-12-21: the Free, Home and Stations sets and the extras queue under it, and the
+     banner said "not saved" with no count over them. */
+  const countSets = () => [...pendingRef.current.keys()].filter((k) => k.startsWith('set:') || k.startsWith('extra:')).length;
+  /* EVERY ADDED SET HAS ITS OWN KEY, since 2026-12-21. It was the lift and the millisecond, and two lines of
+     one lift in one quick log share both: with no signal, line two replaced line one in the queue and those
+     sets were lost. The counter makes that impossible; the time keeps it unique across a reload. */
+  const appendSeq = useRef(0);
+  const appendKey = (id: string) => `extra:${date}:${id}:${Date.now()}:${appendSeq.current++}`;
 
   /* Mirrors the queue into localStorage, one key per date. Returns nothing; `queueKept` records
      whether the mirror worked, because the banner's sentence depends on it. */
@@ -741,6 +762,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   // impure): startTimer and the tick effect are the only writers. ----
   const [remaining, setRemaining] = useState(0);
   const vibratedRef = useRef(false);
+  /* The end of the rest rings and the screen stays on until then (clock-kit.ts), since 2026-12-21. */
+  const ringRef = useRef<(() => void) | null>(null);
+  useWakeLock(!!timer && remaining > 0);
 
   /* THE TIMER SURVIVES THE PHONE THROWING THE PAGE AWAY, since 2026-10-11. His question: "make sure
      that the timers still work even if I switch tabs, switch apps or lock my screen". The countdown
@@ -751,12 +775,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     if (timerRef.current) clearInterval(timerRef.current);
     vibratedRef.current = false;
     const targetEnd = Date.now() + seconds * 1000;
+    ringRef.current?.();
+    ringRef.current = ringIn(seconds);
     setTimer({ label, targetEnd });
     setRemaining(seconds);
     try { localStorage.setItem(TIMER_KEY, JSON.stringify({ label, targetEnd })); } catch { /* private mode */ }
   }, []);
   const dismissTimer = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
+    ringRef.current?.();
+    ringRef.current = null;
     setTimer(null);
     try { localStorage.removeItem(TIMER_KEY); } catch { /* private mode */ }
   }, []);
@@ -781,7 +809,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     const tick = () => setRemaining(Math.max(0, Math.round((timer.targetEnd - Date.now()) / 1000)));
     tick();
     timerRef.current = setInterval(tick, 1000);
-    const onVis = () => { if (document.visibilityState === 'visible') tick(); };
+    const onVis = () => {
+      if (document.visibilityState !== 'visible') return;
+      /* A sound the phone held back while it slept is over by now: not played late. */
+      if (Date.now() > timer.targetEnd + 2000) ringRef.current?.();
+      tick();
+    };
     document.addEventListener('visibilitychange', onVis);
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -867,6 +900,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         if (cancelled) return;
         if (!Array.isArray(data.sets)) { setSessionRead('failed'); applySwaps({}); return; }
         setSessionRead('ready');
+        /* Added to what this page finished, never taken away: a finish still on its way is not in the answer. */
+        for (const f of (Array.isArray(data.finished) ? data.finished : []) as { day: string; status: string | null }[]) {
+          endingRef.current[f.day] ??= f.status === 'cutshort' ? 'cutshort' : 'finished';
+          markFinished(f.day);
+        }
         const rows = data.sets as {
           exercise_id: string; exercise_name: string | null; set_idx: number;
           weight: number | null; reps: number | null;
@@ -922,7 +960,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
            
            Set rather than merged: this IS the record for that date, and appending to whatever
            survived a soft navigation would double the list. */
-        setExtraLog(rows
+        const listed = rows
           .filter((r) => r.off_plan && (!r.fill_for || orphanFillIds.has(r.exercise_id)))
           .map((r) => ({
             id: r.exercise_id,
@@ -930,7 +968,22 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             weight: r.weight != null ? String(r.weight) : '',
             reps: r.reps != null ? String(r.reps) : '',
             fillFor: r.fill_for ?? null,
-          })));
+          }));
+        /* PLUS WHAT IS STILL WAITING, since 2026-12-21, the same rule as the card sets below. A locked phone
+           can read and not write, so a tab switch replaced the list with the server's and an extra set still
+           in the queue left the screen while the banner counted it. A waiting take-out stays out. */
+        for (const p of pendingRef.current.values()) {
+          const b = p.body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; fillFor?: string | null };
+          if (b.date !== date || !b.exerciseId) continue;
+          const weight = b.weight != null ? String(b.weight) : '';
+          const reps = b.reps != null ? String(b.reps) : '';
+          if (p.key.startsWith('extra:')) listed.push({ id: b.exerciseId, name: b.exerciseName ?? b.exerciseId, weight, reps, fillFor: null });
+          else if (p.key.startsWith('rmextra:')) {
+            const at = listed.findLastIndex((x) => x.id === b.exerciseId && x.weight === weight && x.reps === reps && x.fillFor === (b.fillFor ?? null));
+            if (at >= 0) listed.splice(at, 1);
+          }
+        }
+        setExtraLog(listed);
         /* The list was just replaced: an armed "take it out" would point at another row. */
         setRmArmed(null);
         setSets((prev) => {
@@ -1041,11 +1094,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           byId[ex.id] = { last: ex.last, suggestion: ex.suggestion, recent: ex.recent ?? [], assisted: !!ex.assisted };
         }
         setPlan((prev) => ({ ...prev, ...byId }));
+        planRead('day', false);
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) planRead('day', true); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planKey]);
+  }, [planKey, planNonce]);
 
   function getSet(effId: string, idx: number): SetEntry {
     return sets[effId]?.[idx] ?? { weight: '', reps: '', done: false };
@@ -1155,6 +1209,24 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     const name = extraName.trim();
     if (!extraOk) return;
     const id = extraPick && extraPick.name === name ? extraPick.id : extraIdFor(name);
+    setExtraTouched(false);
+    /* A LIFT THAT IS ON A CARD TODAY GOES TO ITS CARD, since 2026-12-21, the quick log's own rule. Added here
+       it took the card's set 1 as an extra, and the card's next set was refused. Only once the page knows
+       what the card holds; before that it is added as an extra, as it always was. */
+    const onCard = sessionRead === 'ready' ? blocks.flatMap((b) => b.exercises).find((e) => e.log && effOf(e).id === id) : undefined;
+    if (onCard) {
+      const eff = effOf(onCard);
+      const arr = sets[id] ?? [];
+      let idx = 0;
+      while (performed(arr[idx])) idx++;
+      const entry: SetEntry = { weight: extraWeight, reps: extraReps, done: true };
+      updateSet(id, idx, entry);
+      void autosave(onCard.id, eff, idx, entry, undefined, true);
+      setExtraWent(`Set ${idx + 1} on the ${eff.name} card.`);
+      setExtraReps('');
+      return;
+    }
+    setExtraWent(null);
     /* NO SET INDEX. The server derives it, inside the insert, from what is already in the table.
      *
      * This counted `extraLog.filter(...).length + 1`, and `extraLog` is React state the hydrate
@@ -1167,7 +1239,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
      * The dedupe key keeps a timestamp for the same reason: two genuine sets of the same movement in
      * one evening are two writes, and a key of `extra:date:id` would collapse them in the offline
      * queue exactly the way the index used to collapse them in the table. */
-    void write(`extra:${date}:${id}:${Date.now()}`, '/gym/api/set', {
+    void write(appendKey(id), '/gym/api/set', {
       date, day: activeDay, dayTitle: day.title,
       /* `offPlan: true` is what routes this to the append and stamps `off_plan`, which the store's
          overwrite guard compares. Without it a card write could take this row. */
@@ -1192,15 +1264,20 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     && (extraReps.trim() === '' || numOk(extraReps, 1, 600))
     && (numOk(extraReps, 1, 600) || numOk(extraWeight, 0.5, 1000));
 
+  const extraBusy = extraTouched && !!(extraName.trim() || extraWeight.trim() || extraReps.trim());
+
   async function removeExtra(i: number) {
     const e = extraLog[i];
     if (!e) return;
     setRmArmed(null);
     setExtraLog((prev) => prev.filter((_, j) => j !== i));
-    setExtraName(e.name);
-    setExtraPick({ id: e.id, name: e.name });
-    setExtraWeight(e.weight);
-    setExtraReps(e.reps);
+    /* Never over something half typed (2026-12-21); the button says which it will do. */
+    if (!extraBusy) {
+      setExtraName(e.name);
+      setExtraPick({ id: e.id, name: e.name });
+      setExtraWeight(e.weight);
+      setExtraReps(e.reps);
+    }
     await takeBack(e);
   }
 
@@ -1252,11 +1329,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const byId: Record<string, LastSession | null> = {};
         for (const ex of data.exercises || []) byId[ex.id] = ex.last ?? null;
         setFreeLast((prev) => ({ ...prev, ...byId }));
+        planRead('free', false);
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) planRead('free', true); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [free, freeKey]);
+  }, [free, freeKey, planNonce]);
 
   function addFreeCard() {
     const name = freePick.trim();
@@ -1271,13 +1349,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
 
   /** TAKES BACK ONE FREE SET (2026-12-20 audit): the extras list could since 12-18 (his #106), the Free
    *  tab could not. The numbers go back into that card's boxes, the same "edit = take out, retype" as there. */
+  const freeBusy = (cardId: string) => !!(freeIn[cardId]?.weight || freeIn[cardId]?.reps);
   async function removeFree(cardId: string, nth: number) {
     const idx = extraLog.map((e, i) => ({ e, i })).filter(({ e }) => e.id === cardId)[nth]?.i;
     const e = idx == null ? null : extraLog[idx];
     if (idx == null || !e) return;
     setFreeRmArmed(null);
     setExtraLog((prev) => prev.filter((_, j) => j !== idx));
-    setFreeIn((prev) => ({ ...prev, [cardId]: { weight: e.weight, reps: e.reps } }));
+    if (!freeBusy(cardId)) setFreeIn((prev) => ({ ...prev, [cardId]: { weight: e.weight, reps: e.reps } }));
     await takeBack(e);
   }
 
@@ -1313,7 +1392,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     /* Said out loud, never a silent return (2026-12-20 adversary): he would believe it was logged. */
     if ((weight !== '' && !numOk(weight, 0, 1000)) || (reps !== '' && !numOk(reps, 1, 600))
       || (!numOk(reps, 1, 600) && !numOk(weight, 0.5, 1000))) { setSaveErr('refused'); return; }
-    void write(`extra:${date}:${card.id}:${Date.now()}`, '/gym/api/set', {
+    void write(appendKey(card.id), '/gym/api/set', {
       date, day: FREE_DAY, dayTitle: 'Free',
       exerciseId: card.id, exerciseName: card.name, offPlan: true,
       weight: weight === '' ? null : Number(weight),
@@ -1328,7 +1407,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   function logStation(ex: StationExercise, station: Station, reps: string) {
     const id = logId(ex);
     const name = logName(ex, station);
-    void write(`extra:${date}:${id}:${Date.now()}`, '/gym/api/set', {
+    void write(appendKey(id), '/gym/api/set', {
       date, day: FREE_DAY, dayTitle: 'Stations',
       exerciseId: id, exerciseName: name, offPlan: true,
       weight: null, reps: Number(reps),
@@ -1338,7 +1417,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
 
   /** One home set: reps, seconds or trips in the reps column, no weight (src/lib/gym/home.ts). */
   function logHome(m: HomeMove, reps: string) {
-    void write(`extra:${date}:${m.id}:${Date.now()}`, '/gym/api/set', {
+    void write(appendKey(m.id), '/gym/api/set', {
       date, day: FREE_DAY, dayTitle: 'Home',
       exerciseId: m.id, exerciseName: m.name, offPlan: true,
       weight: null, reps: Number(reps),
@@ -1366,10 +1445,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           byId[ex.id] = ex.last && reps.length ? { date: ex.last.date, reps } : null;
         }
         setHomeLast(byId);
+        planRead('home', false);
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) planRead('home', true); });
     return () => { cancelled = true; };
-  }, [home, date]);
+  }, [home, date, planNonce, planRead]);
   /* What the gym-day tabs list as extra work. A home set is not part of that day's gym session, and
      neither is a Stations set (`st-`, 2026-12-20 audit: one showed under "Extra today" on a gym tab). */
   const gymExtra = extraLog.map((e, i) => ({ ...e, i })).filter((e) => !isHomeId(e.id) && !e.id.startsWith('st-'));
@@ -1470,6 +1550,15 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     setExNoteBody(exNoteOpen === slotId ? '' : exNoteDrafts.current[slotId] ?? '');
   }
 
+  /** The box a tick still needs, with the cursor put in it, or false when the set can be saved. No weight, no
+   *  tick (below); no reps, no tick either since 2026-12-21: with nothing suggested, a tick saved "done" with
+   *  no reps, a row neither the log nor progression can read. The rest-fill rows had neither rule. */
+  function missingNumber(id: string, idx: number, entry: SetEntry, weighted: boolean): boolean {
+    const box = weighted && entry.weight === '' ? 'weight' : entry.reps === '' ? 'reps' : null;
+    if (box) document.querySelector<HTMLInputElement>(`[data-${box}-for="${id}:${idx}"]`)?.focus();
+    return box !== null;
+  }
+
   /* A TICK ACCEPTS THE GHOST. Un-ticking keeps the numbers: they are his now, and clearing them would
      make an accidental double tap cost him the set. */
   function toggleDone(slotId: string, eff: Exercise, idx: number) {
@@ -1480,10 +1569,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     /* NO WEIGHT, NO TICK. After a swap to a lift with no history there is no ghost, and the tick wrote
        a set with no weight: a row progression can never build on (2026-12-03 phone audit, the Hack
        Squat). The tap puts him in the weight box instead. */
-    if (entry.done && !eff.bodyweight && entry.weight === '') {
-      document.querySelector<HTMLInputElement>(`[data-weight-for="${eff.id}:${idx}"]`)?.focus();
-      return;
-    }
+    if (entry.done && missingNumber(eff.id, idx, entry, !eff.bodyweight)) return;
     updateSet(eff.id, idx, entry);
     autosave(slotId, eff, idx, entry);
     if (entry.done) startTimer(eff.name, restSeconds(eff.rest));
@@ -1625,8 +1711,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         nextIdx.set(target.eff.id, idx);
         return;
       }
-      ln.sets.forEach((s, i) => {
-        void write(`extra:${date}:${id}:${Date.now()}:${i}`, '/gym/api/set', {
+      ln.sets.forEach((s) => {
+        void write(appendKey(id), '/gym/api/set', {
           date, day: activeDay, dayTitle: day.title,
           exerciseId: id, exerciseName: ln.match!.name, offPlan: true,
           weight: s.weight, reps: s.reps,
@@ -1918,6 +2004,38 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         <button className={`tab${stations ? ' on' : ''}`} onClick={() => { setFree(false); openSide('stations'); }}>Stations</button>
       </div>
 
+      {/* WHAT WENT WRONG, HERE AND FOR EVERY TAB, since 2026-12-21. These sat inside the gym-day block, so on
+        * Free, Home, Stations and a folded done day a set the server refused was drawn as logged and nothing
+        * on the screen said otherwise. Sticky, because the set he just typed is most of a screen below; not on
+        * Stations, where the clock is what sticks. */}
+      {saveErr && (
+        <SaveBlocked
+          err={saveErr}
+          noun="set"
+          queued={pendingSets}
+          onRetry={retryAll}
+          loginHref="/login?to=/gym"
+          kept={queueKept ? 'device' : 'screen'}
+          sticky={!stations}
+        />
+      )}
+      {sessionRead === 'failed' && (
+        <p className="lede read-failed" style={{ marginTop: 6, color: 'var(--destructive)' }}>
+          Today&apos;s logged sets did not load.{' '}
+          <button type="button" className="swap-revert" onClick={() => { setSessionRead('loading'); setReadNonce((n) => n + 1); }}>
+            Load again
+          </button>
+        </p>
+      )}
+      {!stations && planErr[home ? 'home' : free ? 'free' : 'day'] && (
+        <p className="lede plan-failed" style={{ marginTop: 6, color: 'var(--destructive)' }}>
+          Your last numbers did not load.{' '}
+          <button type="button" className="swap-revert" onClick={() => setPlanNonce((n) => n + 1)}>
+            Load again
+          </button>
+        </p>
+      )}
+
       {stations && (
         <StationsTab
           date={date}
@@ -1999,7 +2117,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                     {' · '}
                     {freeRmArmed === `${card.id}:${i}` ? (
                       <>
-                        <button className="extra-rm" onClick={() => void removeFree(card.id, i)}>take it out, numbers back in the box</button>
+                        <button className="extra-rm" onClick={() => void removeFree(card.id, i)}>{freeBusy(card.id) ? 'take it out' : 'take it out, numbers back in the box'}</button>
                         {' · '}
                         <button className="extra-rm" onClick={() => setFreeRmArmed(null)}>keep</button>
                       </>
@@ -2064,7 +2182,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
               {lastSession.lifts.map((l, i) => (
                 <span key={l.id} className="tnum">
                   {i > 0 && ' · '}
-                  {l.name}{l.weight != null ? ` ${l.weight}` : ''}{l.reps != null ? `×${l.reps}` : ''}
+                  {l.name}{l.est ? ' ~' : l.weight != null ? ' ' : ''}{l.weight ?? ''}{l.reps != null ? `×${l.reps}` : ''}
                 </span>
               ))}
             </>
@@ -2085,7 +2203,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             {ex.lifts.map((l, i) => (
               <span key={l.id} className="tnum">
                 {i > 0 && ' · '}
-                {l.name}{l.weight != null ? ` ${l.weight}` : ''}{l.reps != null ? `×${l.reps}` : ''}
+                {l.name}{l.est ? ' ~' : l.weight != null ? ' ' : ''}{l.weight ?? ''}{l.reps != null ? `×${l.reps}` : ''}
               </span>
             ))}
             {' '}
@@ -2264,29 +2382,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         <p className="lede" style={{ marginTop: 6 }}>
           Watch lift{nextUp.assumedFromWatch === 1 ? '' : 's'} not logged: {nextUp.assumedDates.map(shortDate).join(', ')}.
         </p>
-      )}
-
-      {sessionRead === 'failed' && (
-        <p className="lede read-failed" style={{ marginTop: 6, color: 'var(--destructive)' }}>
-          Today&apos;s logged sets did not load.{' '}
-          <button type="button" className="swap-revert" onClick={() => { setSessionRead('loading'); setReadNonce((n) => n + 1); }}>
-            Load again
-          </button>
-        </p>
-      )}
-
-      {/* Sticky, because the set he just typed is most of a screen below this line and a warning
-        * that scrolls away is a warning he does not get. */}
-      {saveErr && (
-        <SaveBlocked
-          err={saveErr}
-          noun="set"
-          queued={pendingSets}
-          onRetry={retryAll}
-          loginHref="/login?to=/gym"
-          kept={queueKept ? 'device' : 'screen'}
-          sticky
-        />
       )}
 
       {/* Open by default. Collapsed, these read as missing: you are holding a phone in a gym, not
@@ -2617,6 +2712,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                             type="number" inputMode="decimal"
                             placeholder={gr ? `${gr} ${repUnit}` : repUnit}
                             className={gr ? 'ghost' : undefined} data-ghost={gr || undefined}
+                            data-reps-for={`${eff.id}:${i}`}
                             value={entry.reps}
                             disabled={sessionRead === 'loading'}
                             onChange={(e) => updateSet(eff.id, i, { reps: e.target.value })}
@@ -2683,6 +2779,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                       <textarea
                         className="exnote-box"
                         rows={3}
+                        maxLength={5000}
                         value={exNoteBody}
                         onChange={(e) => setExNoteBody(e.target.value)}
                         placeholder={`Did cable instead, the ${eff.name.toLowerCase()} was taken`}
@@ -2870,6 +2967,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                     const asEx = { ...chosen, sets: 3, reps: '', rest: lead.rest, cue: '' } as unknown as Exercise;
                     /* CARRY-FORWARD ONLY. A fill is not in the plan read, so set 1 has no
                        suggestion to show; sets 2 and 3 show what he put in the set above. */
+                    /* A fill can be a bodyweight lift (knee raises): it asks for reps only. */
+                    const weighted = !anyLifts.find((a) => a.id === chosen.id)?.bodyweight;
                     const gw = !entry.done && entry.weight === '' ? ghostFor(chosen.id, i, 'weight', null) : '';
                     const gr = !entry.done && entry.reps === '' ? ghostFor(chosen.id, i, 'reps', null) : '';
                     return (
@@ -2878,6 +2977,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                         <input
                           type="number" inputMode="decimal" placeholder={gw ? `${gw} ${U}` : U}
                           className={gw ? 'ghost' : undefined} data-ghost={gw || undefined}
+                          data-weight-for={`${chosen.id}:${i}`}
                           value={entry.weight}
                           disabled={sessionRead === 'loading'}
                           onChange={(e) => updateSet(chosen.id, i, { weight: e.target.value })}
@@ -2886,6 +2986,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                         <input
                           type="number" inputMode="decimal" placeholder={gr ? `${gr} reps` : 'reps'}
                           className={gr ? 'ghost' : undefined} data-ghost={gr || undefined}
+                          data-reps-for={`${chosen.id}:${i}`}
                           value={entry.reps}
                           disabled={sessionRead === 'loading'}
                           onChange={(e) => updateSet(chosen.id, i, { reps: e.target.value })}
@@ -2894,11 +2995,13 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                         <button
                           type="button" aria-label="mark set done"
                           className={`done-toggle${entry.done ? ' on' : ''}`}
+                          disabled={sessionRead === 'loading'}
                           onClick={() => {
                             const cur = getSet(chosen.id, i);
                             const next = cur.done
                               ? { ...cur, done: false }
                               : { ...commitGhosts(chosen.id, i, cur, undefined, true), done: true };
+                            if (next.done && missingNumber(chosen.id, i, next, weighted)) return;
                             updateSet(chosen.id, i, next);
                             autosave(chosen.id, asEx, i, next, lead.id);
                             /* NO REST TIMER OFF A PARTNER. It rides inside the lead lift's rest,
@@ -2981,7 +3084,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           className="extra-name"
           type="search"
           value={extraName}
-          onChange={(e) => { setExtraName(e.target.value); setExtraPick(null); }}
+          onChange={(e) => { setExtraName(e.target.value); setExtraPick(null); setExtraTouched(true); setExtraWent(null); }}
           placeholder="Type it: curl, abduction, lat pull..."
           autoCapitalize="none"
           autoCorrect="off"
@@ -3004,11 +3107,12 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         })()}
         <div className="extra-row">
           <input className="extra-num" inputMode="decimal" value={extraWeight}
-                 onChange={(e) => setExtraWeight(e.target.value)} placeholder={U} />
+                 onChange={(e) => { setExtraWeight(e.target.value); setExtraTouched(true); }} placeholder={U} />
           <input className="extra-num" inputMode="numeric" value={extraReps}
-                 onChange={(e) => setExtraReps(e.target.value)} placeholder="reps" />
+                 onChange={(e) => { setExtraReps(e.target.value); setExtraTouched(true); }} placeholder="reps" />
           <button className="btn" onClick={logExtra} disabled={!extraOk}>Add set</button>
         </div>
+        {extraWent && <div className="quiet" role="status">{extraWent}</div>}
         {gymExtra.length > 0 && (
           <div className="extra-list">
             {gymExtra.map(({ i, ...e }) => (
@@ -3019,7 +3123,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                 {' · '}
                 {rmArmed === i ? (
                   <>
-                    <button className="extra-rm" onClick={() => void removeExtra(i)}>take it out, numbers back in the box</button>
+                    <button className="extra-rm" onClick={() => void removeExtra(i)}>{extraBusy ? 'take it out' : 'take it out, numbers back in the box'}</button>
                     {' · '}
                     <button className="extra-rm" onClick={() => setRmArmed(null)}>keep</button>
                   </>
@@ -3047,6 +3151,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           * The placeholder in the textarea already says what the box is for. */}
         <textarea
           className="note-box"
+          maxLength={5000}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={3}
@@ -3078,20 +3183,20 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             {/* ASKS ONCE WHEN SETS ARE MISSING, since 2026-12-08. On 12-07 the session was finished at
                 2/18 sets 20 seconds after he saved a note in the box above, and he trained 45 minutes
                 more. A full day still finishes in one tap. */}
-            {confirmFinish && totals.done < totals.total ? (
+            {confirmFinish === activeDay && totals.done < totals.total ? (
               <div className="finish-confirm">
                 <p className="lede">Finish with {totals.done} of {totals.total} sets?</p>
                 <button className="primary" style={{ width: '100%' }} disabled={finishing}
-                        onClick={() => { setConfirmFinish(false); void flushAndFinish('finished'); }}>
+                        onClick={() => { setConfirmFinish(null); void flushAndFinish('finished'); }}>
                   Yes, finish
                 </button>
-                <button className="ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => setConfirmFinish(false)}>
+                <button className="ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => setConfirmFinish(null)}>
                   Keep going
                 </button>
               </div>
             ) : (
               <button className="primary" style={{ width: '100%' }} disabled={finishing}
-                      onClick={() => (totals.done < totals.total ? setConfirmFinish(true) : void flushAndFinish('finished'))}>
+                      onClick={() => (totals.done < totals.total ? setConfirmFinish(activeDay) : void flushAndFinish('finished'))}>
                 Finish workout ({totals.done}/{totals.total})
               </button>
             )}

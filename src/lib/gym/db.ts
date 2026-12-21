@@ -411,6 +411,12 @@ const HISTORY = sql.unsafe(
   `(${PERFORMED_SQL} and reps is not null and reps > 0 and coalesce(estimated, false) = false)`,
 );
 
+/* WHAT HE DID, for the two strips that read a session back to him ("Last time", "instead"), since 2026-12-21.
+ * They used HISTORY, which leaves out sets filled in from his notes: on 12-12 he typed 3 sets and noted 18,
+ * and the strip named one lift of seven. Progression still reads HISTORY; these print the filled ones with
+ * the log page's "~". */
+const DID = sql.unsafe(`(${PERFORMED_SQL} and reps is not null and reps > 0)`);
+
 /* SETS PROGRESSION MAY NOT BUILD ON, by gym_set id, since 2026-10-04: content/gym/excluded-sets.json says
  * which and why. Applied in getExerciseHistories only, so the log page and /health still show every row
  * he typed. See src/lib/gym/excluded-sets.ts. */
@@ -572,6 +578,16 @@ export async function getSessionForHydrate(date: string) {
            swapped_from, coalesce(off_plan, false) as off_plan, fill_for, day, logged_at
     from gym_set where date = ${date} order by exercise_id, set_idx
   `;
+}
+
+/** THE DAYS OF THIS DATE THAT ARE ALREADY FINISHED, and how each ended, since 2026-12-21. The page kept that
+ *  in memory only, so a reload after Finish offered Finish again over a session already saved. A day he went
+ *  back to (a set logged after its ending) is open again: the same test `finishSession` uses. */
+export async function getEndedDays(date: string): Promise<{ day: string; status: string | null }[]> {
+  const rows = await sql`
+    select s.day, s.status from gym_session s where s.date = ${date} and s.day is not null and ${ALREADY_ENDED}
+  `;
+  return rows as unknown as { day: string; status: string | null }[];
 }
 
 /** WHAT HE HAS ACTUALLY LOADED, EVER, per exercise id: how many sets, and the weight he used most.
@@ -769,7 +785,8 @@ export interface LastSessionSummary {
    *  programme by its key; a key the programme no longer has (Session A and B, retired 2026-10-04)
    *  falls back to this, so the strip names the day he actually did. */
   title: string | null;
-  lifts: { id: string; name: string; weight: number | null; reps: number | null }[];
+  /** `est`: the set shown was filled in from a note, not typed. */
+  lifts: { id: string; name: string; weight: number | null; reps: number | null; est: boolean }[];
 }
 export async function getLastSessionSummary(): Promise<LastSessionSummary | null> {
   /* ONE ROUND TRIP. The session row and its sets used to be two queries in a row.
@@ -778,37 +795,36 @@ export async function getLastSessionSummary(): Promise<LastSessionSummary | null
      `limit 1` of whatever session rows that date had, in no order, and joined every set on the date
      whatever its day: two sessions on one date printed one day's name over both days' lifts. The
      head is now the newest performed set (date, then logged_at) and its own day, and only that day's
-     sets are read. HISTORY, not PERFORMED, is the filter, so this line reads the same sets the
-     suggestion and the trend line do and never a recalled one. */
+     sets are read. DID is the filter since 2026-12-21 (HISTORY before): see its comment. */
   const rows = await sql`
     with head as (
       select date, day from gym_set g
-       where ${HISTORY} and ${NOT_HOME}
+       where ${DID} and ${NOT_HOME}
        order by date desc, logged_at desc nulls last, id desc
        limit 1
     )
     select h.date as s_date, h.day as s_day,
            (select s.day_title from gym_session s where s.date = h.date and s.day is not distinct from h.day limit 1) as s_title,
-           g.exercise_id, g.exercise_name, g.weight, g.reps
+           g.exercise_id, g.exercise_name, g.weight, g.reps, coalesce(g.estimated, false) as est
       from head h
       join gym_set g on g.date = h.date and g.day is not distinct from h.day
-     where ${HISTORY} and ${NOT_HOME}
+     where ${DID} and ${NOT_HOME}
      order by (g.logged_at is null) asc, g.logged_at asc, g.id asc
   `;
-  const all = rows as unknown as { s_date: string; s_day: string | null; s_title: string | null; exercise_id: string; exercise_name: string | null; weight: number | null; reps: number | null }[];
+  const all = rows as unknown as { s_date: string; s_day: string | null; s_title: string | null; exercise_id: string; exercise_name: string | null; weight: number | null; reps: number | null; est: boolean }[];
   const head = all[0];
   if (!head) return null;
-  const byId = new Map<string, { id: string; name: string; weight: number | null; reps: number | null }>();
+  const byId = new Map<string, LastSessionSummary['lifts'][number]>();
   for (const r of all) {
     const cur = byId.get(r.exercise_id);
     const w = r.weight == null ? null : Number(r.weight);
     const reps = r.reps == null ? null : Number(r.reps);
-    if (!cur) { byId.set(r.exercise_id, { id: r.exercise_id, name: r.exercise_name ?? r.exercise_id, weight: w, reps }); continue; }
+    if (!cur) { byId.set(r.exercise_id, { id: r.exercise_id, name: r.exercise_name ?? r.exercise_id, weight: w, reps, est: r.est }); continue; }
     /* Heaviest set wins; at equal weight, the most reps. A bodyweight lift (weight null) keeps its
        best rep count. */
     const heavier = (w ?? -1) > (cur.weight ?? -1);
     const sameWeightMoreReps = (w ?? -1) === (cur.weight ?? -1) && (reps ?? 0) > (cur.reps ?? 0);
-    if (heavier || sameWeightMoreReps) { cur.weight = w; cur.reps = reps; }
+    if (heavier || sameWeightMoreReps) { cur.weight = w; cur.reps = reps; cur.est = r.est; }
   }
   return { date: head.s_date, day: head.s_day, title: head.s_title ?? null, lifts: [...byId.values()] };
 }
@@ -822,33 +838,33 @@ export async function getLastSessionSummary(): Promise<LastSessionSummary | null
  *
  *  Per day key: the newest date he trained it, and every lift from that date that was off the card
  *  (`off_plan`), a swap (`swapped_from`) or a partner he chose (`fill_for`). Heaviest set each, with
- *  the set count. HISTORY, so a recalled or excluded set never comes back as a suggestion. */
+ *  the set count. DID since 2026-12-21: what he noted counts as done, marked `est`. */
 export interface DayExtra {
-  id: string; name: string; weight: number | null; reps: number | null; sets: number;
+  id: string; name: string; weight: number | null; reps: number | null; sets: number; est: boolean;
   /** Every set, in the order he did them: what "Same again" rebuilds (sameAgainText in quick-log.mts). */
   all: { weight: number | null; reps: number | null }[];
 }
 export async function getLastDayExtras(): Promise<Record<string, { date: string; lifts: DayExtra[] }>> {
   const rows = await sql`
     with last_day as (
-      select day, max(date) as date from gym_set where ${HISTORY} and day is not null group by day
+      select day, max(date) as date from gym_set where ${DID} and day is not null group by day
     )
-    select l.day, l.date, g.exercise_id, g.exercise_name, g.weight, g.reps
+    select l.day, l.date, g.exercise_id, g.exercise_name, g.weight, g.reps, coalesce(g.estimated, false) as est
       from last_day l
       join gym_set g on g.day = l.day and g.date = l.date
-     where ${HISTORY} and (g.off_plan or g.swapped_from is not null or g.fill_for is not null)
+     where ${DID} and (g.off_plan or g.swapped_from is not null or g.fill_for is not null)
      order by l.day, (g.logged_at is null) asc, g.logged_at asc, g.id asc
   `;
   const out: Record<string, { date: string; lifts: DayExtra[] }> = {};
-  for (const r of rows as unknown as { day: string; date: string; exercise_id: string; exercise_name: string | null; weight: number | null; reps: number | null }[]) {
+  for (const r of rows as unknown as { day: string; date: string; exercise_id: string; exercise_name: string | null; weight: number | null; reps: number | null; est: boolean }[]) {
     const d = (out[r.day] ??= { date: String(r.date), lifts: [] });
     const w = r.weight == null ? null : Number(r.weight);
     const reps = r.reps == null ? null : Number(r.reps);
     const cur = d.lifts.find((x) => x.id === r.exercise_id);
-    if (!cur) { d.lifts.push({ id: r.exercise_id, name: r.exercise_name ?? r.exercise_id, weight: w, reps, sets: 1, all: [{ weight: w, reps }] }); continue; }
+    if (!cur) { d.lifts.push({ id: r.exercise_id, name: r.exercise_name ?? r.exercise_id, weight: w, reps, sets: 1, est: r.est, all: [{ weight: w, reps }] }); continue; }
     cur.sets++;
     cur.all.push({ weight: w, reps });
-    if ((w ?? -1) > (cur.weight ?? -1) || ((w ?? -1) === (cur.weight ?? -1) && (reps ?? 0) > (cur.reps ?? 0))) { cur.weight = w; cur.reps = reps; }
+    if ((w ?? -1) > (cur.weight ?? -1) || ((w ?? -1) === (cur.weight ?? -1) && (reps ?? 0) > (cur.reps ?? 0))) { cur.weight = w; cur.reps = reps; cur.est = r.est; }
   }
   return out;
 }

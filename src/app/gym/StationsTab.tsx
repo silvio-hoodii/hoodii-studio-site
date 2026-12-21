@@ -6,6 +6,7 @@ import {
   assignment, holdWord, logId, phaseAt, picked, stationAt, totalSeconds,
   type Assignment, type Mode, type PhaseKind, type Picks, type SlotKey, type Station, type StationExercise,
 } from '@/lib/gym/stations';
+import { useWakeLock } from './clock-kit';
 
 /* THE STATIONS TAB. The reasoning for the structure is at the top of src/lib/gym/stations.ts.
  *
@@ -157,24 +158,7 @@ export default function StationsTab({ date, nextName, logged, onLog }: Props) {
 
   /* THE SCREEN STAYS ON while the clock runs: the phone is on the floor and nobody touches it for 45
      seconds, which is exactly when a phone sleeps and the beeps stop. */
-  useEffect(() => {
-    if (!running || !('wakeLock' in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let gone = false;
-    const take = () => {
-      navigator.wakeLock.request('screen')
-        .then((l) => { if (gone) void l.release(); else lock = l; })
-        .catch(() => {});
-    };
-    take();
-    const onVisible = () => { if (document.visibilityState === 'visible') take(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      gone = true;
-      document.removeEventListener('visibilitychange', onVisible);
-      void lock?.release();
-    };
-  }, [running]);
+  useWakeLock(running);
 
   /* Three short counting into any change, a long one on the change, one at the halfway point of work
      for the exercises done one side at a time. The context is made inside the Start tap, because a
