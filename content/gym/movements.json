@@ -455,7 +455,7 @@
           "name": "Seated Leg Curl (the 110 kg machine)",
           "implement": "machine",
           "zone": "machines",
-          "station": null,
+          "station": "leg-curl",
           "loadable": true,
           "note": "History only, not in the week. Holds the 110 kg leg curl sets of 2026-11-19 and 11-23, SEATED too (his words 2026-12-03: it was seated), so a second seated leg curl: his rows list one beside the leg extension and one beside the lying curl. The one beside the leg extension took 50 kg on 11-27; the two stacks are not comparable, so they no longer share one progression."
         },
@@ -661,6 +661,7 @@
           "zone": "machines",
           "station": "hip-adductor",
           "loadable": true,
+          "cue": "Pads on the inside of your knees, squeeze your legs together, open slowly. Sit tall with your back on the pad (his #107, 2026-12-11), the same every session so the weights compare.",
           "note": "Added 2026-11-18 for Smart Fit Pizarro."
         }
       ],

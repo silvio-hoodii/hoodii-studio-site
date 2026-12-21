@@ -111,8 +111,8 @@ export default async function GymHome() {
   /* ANY LIFT CAN GO ON A CARD, since 2026-12-08: the card's "Other lift" search lists these. On 12-07
      six of his lifts were on no chip and went into notes. The programme's own alternative first (it
      carries a cue), then the catalogue, each with its own kind of set (`variantType`) so a timed slot
-     swapped to a press does not keep a seconds box. No cue for a catalogue-only lift: the catalogue's
-     `note` is the reason it exists, not how to do it. */
+     swapped to a press does not keep a seconds box. A catalogue-only lift shows its `cue` when one was
+     drafted for it, never its `note` (the reason it exists, not how to do it). */
   const anyLifts: Alt[] = [];
   {
     const seen = new Set<string>();
@@ -130,7 +130,8 @@ export default async function GymHome() {
       if (seen.has(v.id)) continue;
       seen.add(v.id);
       const t = variantType({ id: v.id }) ?? { timed: false, bodyweight: false };
-      anyLifts.push({ id: v.id, name: v.name, cue: '', zone: v.zone as Alt['zone'], station: v.station ?? null,
+      /* A catalogue `cue` when one was drafted for a lift he asked about (his #107, the adductor). */
+      anyLifts.push({ id: v.id, name: v.name, cue: (v as { cue?: string }).cue ?? '', zone: v.zone as Alt['zone'], station: v.station ?? null,
         ...t, progression: t.timed ? 'time' : t.bodyweight ? 'reps' : 'weight' });
     }
   }

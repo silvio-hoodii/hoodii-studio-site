@@ -988,7 +988,7 @@
               "zone": "rack",
               "station": "rack",
               "log": true,
-              "cue": "The heavy hinge. Breathe IN and tighten your stomach. Bar touches your legs the whole way, shins vertical. Bend the knees slightly and FREEZE them, then push your hips back toward the wall behind you. Go down until you feel a strong stretch down the back of your thighs, usually around knee height, and no further. Squeeze your bum and drive the hips forward to stand. If your lower back rounds you went too far. Straps are fine.",
+              "cue": "The heavy hinge. Breathe in and brace. Bar on your legs the whole way. Soft knees, FREEZE them, push your hips back until the backs of your thighs pull hard, about knee height. Squeeze your bum and drive the hips forward to stand. Lower back rounding means too far. No straps: when your grip goes first, use a mixed grip on the heavy sets (one palm toward you, one away), swapping hands each set.",
               "progression": "weight",
               "rangeWidth": 2,
               "alts": [
@@ -1011,8 +1011,8 @@
                   "name": "KB Swing",
                   "zone": "benchDb",
                   "station": null,
-                  "cue": "Same hip snap, done fast. Hike the bell back between your legs, then SNAP the hips forward so the bell floats to chest height. Arms do nothing. Start at 16 kg. 2x12.",
-                  "sets": 2,
+                  "cue": "Same hip snap, done fast. Hike the bell back between your legs, then SNAP the hips forward so the bell floats to chest height. Arms do nothing. Start at 16 kg. 3x12.",
+                  "sets": 3,
                   "reps": "12"
                 },
                 {
@@ -1217,7 +1217,7 @@
                   "name": "Hip Abduction Machine",
                   "zone": "machines",
                   "station": "hip-abduction",
-                  "cue": "Pads on the outside of your knees, push your legs apart."
+                  "cue": "Pads on the outside of your knees, push your legs apart. Sit tall with your back on the pad (his #107); leaning forward puts more of it on the glutes. Pick one and keep it every session, so the weights compare."
                 }
               ],
               "log": true,

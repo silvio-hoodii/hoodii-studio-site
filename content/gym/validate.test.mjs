@@ -417,6 +417,14 @@ const CASES = [
     expect: null,
   },
   {
+    name: 'a 2-set alt is refused (three sets minimum, 2026-10-11)',
+    mutate: (p) => {
+      const ex = Object.values(p.days).flatMap((d) => d.blocks).flatMap((b) => b.exercises).find((e) => Array.isArray(e.alts) && e.alts.length);
+      ex.alts[0] = { ...ex.alts[0], sets: 2, reps: '12' };
+    },
+    expect: 'three sets minimum',
+  },
+  {
     name: 'agent prose in whyHere is refused',
     mutate: (p) => {
       partnerOf(spanBlock(p)).whyHere =

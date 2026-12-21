@@ -778,6 +778,16 @@ for (const [dayKey, day] of Object.entries(program.days)) {
       fail(where, 'empty exercises[]');
       continue;
     }
+    /* THREE SETS MINIMUM, his ruling 2026-10-11: "why are there exercise of 2 sets thats a waste of time
+     * make ot 3 at leats". The dose gate that held it went on 2026-10-04 and a 2-set KB swing alt was live
+     * until the 2026-12-20 audit. Slots AND their alts, since an alt becomes the card when tapped. */
+    for (const ex of block.exercises) {
+      for (const item of [ex, ...(Array.isArray(ex.alts) ? ex.alts : [])]) {
+        if (item && item.sets != null && Number(item.sets) < 3) {
+          fail(where, `"${item.name ?? item.id}" has ${item.sets} sets. His ruling 2026-10-11: three sets minimum on every exercise ("why are there exercise of 2 sets thats a waste of time make ot 3 at leats").`);
+        }
+      }
+    }
     /* A BLOCK'S `why` MAY NOT NAME AN EXERCISE THAT IS NOT IN THE BLOCK.
      *
      * Note #21, 2026-08-27, from the gym floor: "There's still old text in the why is here things."
