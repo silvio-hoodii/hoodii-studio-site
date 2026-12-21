@@ -67,7 +67,9 @@ export default function SaveBlocked({
   const cls = `save-blocked${sticky ? ' stick' : ''}`;
   /* 'conflict-back' is a refusal whose numbers the page put back in the quick log box (GymClient
      sendNow, since 2026-12-04); plain 'conflict' put nothing back, so it promises nothing. */
-  const conflict = err === 'conflict' || err === 'conflict-back';
+  /* 'refused' is a 400: a number no set can have (under 0 or over 1000). Dropped, not retried
+     (2026-12-20 adversary: a 400 sat in the queue and replayed forever). */
+  const conflict = err === 'conflict' || err === 'conflict-back' || err === 'refused';
 
   async function retry() {
     setBusy(true);
@@ -107,7 +109,9 @@ export default function SaveBlocked({
         <p>
           {err === 'offline'
             ? 'The request never reached the server.'
-            : conflict
+            : err === 'refused'
+              ? 'A weight or rep number was under 0 or over 1000, so the set was not saved.'
+              : conflict
               /* A set already sits on that row under another card: a fill and a swap of the same
                  exercise, or two devices on one date. Not retried, because retrying rewrites his
                  numbers with the other card's. Say which so he knows where to look. */
@@ -115,7 +119,7 @@ export default function SaveBlocked({
               : `The server refused it (${err}).`}{' '}
           {err === 'conflict-back'
             ? 'Your numbers are back in the quick log box: tap Log to add them as the next set.'
-            : err === 'conflict' ? 'This one was not kept: log it again if you still want it.' : held}{waiting}
+            : err === 'conflict' || err === 'refused' ? 'This one was not kept: log it again if you still want it.' : held}{waiting}
         </p>
         <div className="row">
           <button type="button" className="primary" disabled={busy} onClick={() => void retry()}>

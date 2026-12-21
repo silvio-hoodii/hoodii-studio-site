@@ -168,9 +168,10 @@ const estMax = (w: number, reps: number | null): number => Math.round(w * (1 + (
  *
  * It only appears from three sessions on. Two points is a line between two points, not a trend, and
  * a chart on an exercise he has done once is decoration on a screen he already found cluttered. */
-function Trend({ recent, countUnit, assisted, unit: weightUnit }: { recent: LastSession[]; countUnit: string; assisted?: boolean; unit: string }) {
+function Trend({ recent, countUnit, assisted, timed, unit: weightUnit }: { recent: LastSession[]; countUnit: string; assisted?: boolean; timed?: boolean; unit: string }) {
   const weighted = recent.some((s) => hasWeight(s.sets));
-  const byMax = weighted && !assisted;
+  /* No estimated max for a timed carry (2026-12-20 audit): reps x weight math on seconds read "est. max 68 to 47". */
+  const byMax = weighted && !assisted && !timed;
   const unit = weighted ? weightUnit : countUnit;
   const pre = byMax ? 'est. max ' : '';
   const points = [...recent]
@@ -376,6 +377,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
      what is typed in each card's one entry row, and his last session of each for the ghost. */
   const [freeAdded, setFreeAdded] = useState<{ id: string; name: string }[]>([]);
   const [freePick, setFreePick] = useState('');
+  /* The lift tapped in the Free search, so its catalogue id is kept (the same contract as `extraPick`). */
+  const [freePickHit, setFreePickHit] = useState<{ id: string; name: string } | null>(null);
+  /* A free set's "edit" asks once, like the extras list: `${cardId}:${index in that card}`. */
+  const [freeRmArmed, setFreeRmArmed] = useState<string | null>(null);
   const [freeIn, setFreeIn] = useState<Record<string, { weight: string; reps: string }>>({});
   const [freeLast, setFreeLast] = useState<Record<string, LastSession | null>>({});
   const [timer, setTimer] = useState<{ label: string; targetEnd: number } | null>(null);
@@ -577,6 +582,17 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         }
         /* The notice promises the numbers are in the box only when they are. */
         setSaveErr(putBack ? 'conflict-back' : 'conflict');
+        return false;
+      }
+      /* 400 IS NOT RETRIED EITHER (2026-12-20): the route refuses a number no set can have, and the
+         same body would be refused on every replay. Dropped, the box goes back to the server's value. */
+      if (r.status === 400) {
+        pendingRef.current.delete(key);
+        persistQueue();
+        setPendingSets(countSets());
+        if (key.startsWith('set:')) revertSet(key);
+        lastFailRef.current = 'conflict';
+        setSaveErr('refused');
         return false;
       }
       if (!r.ok) return queue(r.status === 401 ? 'locked' : `failed ${r.status}`);
@@ -1067,6 +1083,21 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     return out;
   }
 
+  /** BOTH BOXES EMPTIED ON A TICKED SET UNTICKS IT (2026-12-20 audit): the circle stayed green, the set
+   *  counted, and the write said done with no numbers. Emptying both boxes was the only way to take a set
+   *  off a card. Called from the boxes' blur only, never from the tick. */
+  function clearedUnticks(effId: string, idx: number): SetEntry {
+    const e = getSet(effId, idx);
+    if (!e.done || e.weight !== '' || e.reps !== '') return e;
+    /* Only when he EMPTIED them: a set saved ticked with no numbers (a bodyweight or timed set with no
+       ghost) stays ticked when a box is merely tapped and left (2026-12-20 adversary). */
+    const k = `set:${date}:${effId}:${idx}`;
+    const prior = requestedRef.current.get(k) ?? confirmedRef.current.get(k);
+    if (prior === undefined || prior === sigOf('', '', true) || prior === sigOf(null, null, true)) return e;
+    updateSet(effId, idx, { done: false });
+    return { ...e, done: false };
+  }
+
   function updateSet(effId: string, idx: number, patch: Partial<SetEntry>) {
     setSets((prev) => {
       const arr = prev[effId] ? [...prev[effId]!] : [];
@@ -1122,7 +1153,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * the name: a set he did and could not record is the failure this exists to end. */
   function logExtra() {
     const name = extraName.trim();
-    if (!name) return;
+    if (!extraOk) return;
     const id = extraPick && extraPick.name === name ? extraPick.id : extraIdFor(name);
     /* NO SET INDEX. The server derives it, inside the insert, from what is already in the table.
      *
@@ -1153,6 +1184,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    *  The server deletes the newest row with this lift and these numbers (deleteOffPlanSet), so the add of
    *  that same set still on its way is awaited first: a delete that overtook its insert would find
    *  nothing, and the set would come back on the next reload. */
+  /* A NAME AND A NUMBER (2026-12-20 audit: a name alone, reps -3, reps 1000 and 0 kg x 5 all went in).
+     Reps (or seconds, on a timed lift) 1 to 600 or a weight over 0, nothing negative, nothing over 1000 (the route refuses those). */
+  const numOk = (v: string, lo: number, hi: number) => v.trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi;
+  const extraOk = !!extraName.trim()
+    && (extraWeight.trim() === '' || numOk(extraWeight, 0, 1000))
+    && (extraReps.trim() === '' || numOk(extraReps, 1, 600))
+    && (numOk(extraReps, 1, 600) || numOk(extraWeight, 0.5, 1000));
+
   async function removeExtra(i: number) {
     const e = extraLog[i];
     if (!e) return;
@@ -1222,10 +1261,24 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   function addFreeCard() {
     const name = freePick.trim();
     if (!name) return;
-    const hit = extraSuggestions.find((s) => s.name.toLowerCase() === name.toLowerCase());
-    const id = extraIdFor(name);
+    const picked = freePickHit && freePickHit.name === name ? freePickHit : null;
+    const hit = picked ?? extraSuggestions.find((s) => s.name.toLowerCase() === name.toLowerCase());
+    const id = picked ? picked.id : extraIdFor(name);
     setFreeAdded((prev) => (prev.some((p) => p.id === id) ? prev : [...prev, { id, name: hit ? hit.name : name }]));
     setFreePick('');
+    setFreePickHit(null);
+  }
+
+  /** TAKES BACK ONE FREE SET (2026-12-20 audit): the extras list could since 12-18 (his #106), the Free
+   *  tab could not. The numbers go back into that card's boxes, the same "edit = take out, retype" as there. */
+  async function removeFree(cardId: string, nth: number) {
+    const idx = extraLog.map((e, i) => ({ e, i })).filter(({ e }) => e.id === cardId)[nth]?.i;
+    const e = idx == null ? null : extraLog[idx];
+    if (idx == null || !e) return;
+    setFreeRmArmed(null);
+    setExtraLog((prev) => prev.filter((_, j) => j !== idx));
+    setFreeIn((prev) => ({ ...prev, [cardId]: { weight: e.weight, reps: e.reps } }));
+    await takeBack(e);
   }
 
   /** What an empty box on a free card shows: the set he just did of it, or failing that the heaviest
@@ -1256,6 +1309,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     const weight = typed.weight !== '' ? typed.weight : freeGhost(card.id, 'weight');
     const reps = typed.reps !== '' ? typed.reps : freeGhost(card.id, 'reps');
     if (weight === '' && reps === '') return;
+    /* The same bounds as the extra box (2026-12-20 audit). */
+    /* Said out loud, never a silent return (2026-12-20 adversary): he would believe it was logged. */
+    if ((weight !== '' && !numOk(weight, 0, 1000)) || (reps !== '' && !numOk(reps, 1, 600))
+      || (!numOk(reps, 1, 600) && !numOk(weight, 0.5, 1000))) { setSaveErr('refused'); return; }
     void write(`extra:${date}:${card.id}:${Date.now()}`, '/gym/api/set', {
       date, day: FREE_DAY, dayTitle: 'Free',
       exerciseId: card.id, exerciseName: card.name, offPlan: true,
@@ -1313,8 +1370,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       .catch(() => {});
     return () => { cancelled = true; };
   }, [home, date]);
-  /* What the gym-day tabs list as extra work. A home set is not part of that day's gym session. */
-  const gymExtra = extraLog.map((e, i) => ({ ...e, i })).filter((e) => !isHomeId(e.id));
+  /* What the gym-day tabs list as extra work. A home set is not part of that day's gym session, and
+     neither is a Stations set (`st-`, 2026-12-20 audit: one showed under "Extra today" on a gym tab). */
+  const gymExtra = extraLog.map((e, i) => ({ ...e, i })).filter((e) => !isHomeId(e.id) && !e.id.startsWith('st-'));
 
   /* ---- THE QUICK LOG, since 2026-12-03 ----
    *
@@ -1395,19 +1453,21 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     if (exNoteKind === 'skipped' && !slotHasSets(openId)) setSkip(openId, true);
     if (ok) {
       setExNoteBody('');
+      delete exNoteDrafts.current[openId];
       setExNoteKind(null);
       setExNoteOpen(null);
       setExNoteSent((prev) => ({ ...prev, [openId]: (prev[openId] ?? 0) + 1 }));
     }
   }
 
-  /** Opening a different card discards nothing typed, because only one panel is ever open and the
-   *  body is cleared on open rather than on close. Closing it deliberately is the only way to lose
-   *  text, and that is the affordance labelled Cancel. */
+  /* A DRAFT SURVIVES OPENING ANOTHER CARD'S NOTE (2026-12-20 audit: the text typed on card 1 was gone
+     when card 2's box opened). One box open at a time still; each card keeps what was typed in it. */
+  const exNoteDrafts = useRef<Record<string, string>>({});
   function toggleExNote(slotId: string) {
+    if (exNoteOpen) exNoteDrafts.current[exNoteOpen] = exNoteBody;
     setExNoteOpen((cur) => (cur === slotId ? null : slotId));
     setExNoteKind(null);
-    setExNoteBody('');
+    setExNoteBody(exNoteOpen === slotId ? '' : exNoteDrafts.current[slotId] ?? '');
   }
 
   /* A TICK ACCEPTS THE GHOST. Un-ticking keeps the numbers: they are his now, and clearing them would
@@ -1689,13 +1749,21 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         if (isSkipped(ex.id)) continue;
         let d = 0;
         for (let i = 0; i < eff.sets; i++) if (performed(getSet(eff.id, i))) d++;
+        /* SETS NAMED "Logged as X" ON THIS CARD COUNT (2026-12-20 audit): a squat set ticked before a swap
+           to the front squat left the count at 0/24 while the card showed it. Same family filter as the
+           card's own "Logged as" line, capped at the card's sets. */
+        for (const f of [ex.id, ...(ex.alts ?? []).map((a) => a.id)]) {
+          if (f === eff.id || effIdsNow.has(f) || fillIdsNow.has(f) || otherDayIds.has(f)) continue;
+          d += (sets[f] ?? []).filter(performed).length;
+        }
+        d = Math.min(d, eff.sets);
         if (isPrimer) { primer += eff.sets; primerDone += d; }
         else { total += eff.sets; done += d; }
       }
     }
     return { total, done, primer, primerDone };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocks, sets, swaps, skipped, activeDay]);
+  }, [blocks, sets, swaps, skipped, activeDay, otherDayIds, effIdsNow, fillIdsNow]);
 
   /* A DAY DONE THIS ROUND OPENS FOLDED (2026-12-10). His words: "I could see all the other sessions,
      sets and logs ... it makes me feel like they have not been completed." Not today's session, not
@@ -1878,17 +1946,36 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             Next on the programme: {splitName(program.days[nextUp.nextDay])}.
           </p>
           <div className="extra-row" style={{ marginTop: 16 }}>
+            {/* NO <datalist> (2026-12-20 audit): the extra box lost it on 12-18 for his #108 ("I need to
+                search fast"), and this box kept it. Same search, same buttons. */}
             <input
               className="extra-name"
-              list="gym-extra-names"
+              type="search"
               value={freePick}
-              onChange={(e) => setFreePick(e.target.value)}
+              onChange={(e) => { setFreePick(e.target.value); setFreePickHit(null); }}
               onKeyDown={(e) => { if (e.key === 'Enter') addFreeCard(); }}
-              placeholder="Lat Pulldown"
-              autoCapitalize="sentences"
+              placeholder="Type it: lat pull, curl..."
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
             />
             <button className="btn" onClick={addFreeCard} disabled={!freePick.trim()}>Add</button>
           </div>
+          {(() => {
+            const q = freePick.trim();
+            if (!q || (freePickHit && freePickHit.name === q)) return null;
+            const hits = searchLifts(q, quickIndex, quickPrefer, 6);
+            if (!hits.length) return null;
+            return (
+              <div className="other-pick">
+                {hits.map((h) => (
+                  <button className="other-opt" key={h.id} onClick={() => { setFreePick(h.name); setFreePickHit({ id: h.id, name: h.name }); }}>
+                    {h.name}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
           {freeCards.map((card) => {
             const done = extraLog.filter((e) => e.id === card.id);
             const last = freeLast[card.id];
@@ -1909,6 +1996,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                 {done.map((s, i) => (
                   <div className="extra-item tnum" key={i}>
                     {i + 1}{'  '}{s.weight ? `${s.weight} ${U}` : ''}{s.weight && s.reps ? ' × ' : ''}{s.reps ? `${s.reps}` : ''}
+                    {' · '}
+                    {freeRmArmed === `${card.id}:${i}` ? (
+                      <>
+                        <button className="extra-rm" onClick={() => void removeFree(card.id, i)}>take it out, numbers back in the box</button>
+                        {' · '}
+                        <button className="extra-rm" onClick={() => setFreeRmArmed(null)}>keep</button>
+                      </>
+                    ) : (
+                      <button className="extra-rm" onClick={() => setFreeRmArmed(`${card.id}:${i}`)}>edit</button>
+                    )}
                   </div>
                 ))}
                 <div className="extra-row">
@@ -2287,7 +2384,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                 <div className="ex-name">{eff.name}</div>
                 <div className="ex-meta">
                   {eff.sets}×{eff.reps} · {eff.rest} rest
-                  {ex.log !== false && !hasSets && <> · <button className="ex-skip" onClick={() => setSkip(ex.id, true)}>skip</button></>}
+                  {ex.log !== false && !hasSets && <> · <button className="ex-skip" onClick={() => setSkip(ex.id, true)}>skip lift</button></>}
                 </div>
                 {(backChip || chips.length > 0 || ex.log) && (
                   <div className="ex-swap">
@@ -2490,7 +2587,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                       ? `${p.suggestion.weight} ${U} × ${p.suggestion.reps}${repSuffix(eff.reps)}`
                       : `× ${p.suggestion.reps}${repSuffix(eff.reps)}`}
                     <span className="ex-suggest-why">{p.suggestion.reason}</span>
-                    {p.recent && <Trend recent={p.recent} countUnit={eff.timed ? 's' : 'reps'} assisted={p.assisted} unit={U} />}
+                    {p.recent && <Trend recent={p.recent} countUnit={eff.timed ? 's' : 'reps'} assisted={p.assisted} timed={!!eff.timed} unit={U} />}
                   </div>
                 )}
 
@@ -2514,7 +2611,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                             value={entry.weight}
                             disabled={!!eff.bodyweight || sessionRead === 'loading'}
                             onChange={(e) => updateSet(eff.id, i, { weight: e.target.value })}
-                            onBlur={() => autosave(ex.id, eff, i, getSet(eff.id, i))}
+                            onBlur={() => autosave(ex.id, eff, i, clearedUnticks(eff.id, i))}
                           />
                           <input
                             type="number" inputMode="decimal"
@@ -2523,7 +2620,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                             value={entry.reps}
                             disabled={sessionRead === 'loading'}
                             onChange={(e) => updateSet(eff.id, i, { reps: e.target.value })}
-                            onBlur={() => autosave(ex.id, eff, i, getSet(eff.id, i))}
+                            onBlur={() => autosave(ex.id, eff, i, clearedUnticks(eff.id, i))}
                           />
                           <button
                             type="button" aria-label="mark set done"
@@ -2689,7 +2786,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
             const logged = chosen ? (sets[chosen.id]?.some((s) => s && (s.reps !== '' || s.done)) ?? false) : false;
 
             if (!chosen) {
-              if (!offer.length) return null;
+              /* No rest to fill under a lift he skipped (2026-12-20 audit). */
+              if (!offer.length || isSkipped(lead.id)) return null;
               return (
                 <div className="fill">
                   <button className="fill-toggle" onClick={() => setFillOpen(fillOpen === key ? null : key)}>
@@ -2783,7 +2881,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                           value={entry.weight}
                           disabled={sessionRead === 'loading'}
                           onChange={(e) => updateSet(chosen.id, i, { weight: e.target.value })}
-                          onBlur={() => autosave(chosen.id, asEx, i, getSet(chosen.id, i), lead.id)}
+                          onBlur={() => autosave(chosen.id, asEx, i, clearedUnticks(chosen.id, i), lead.id)}
                         />
                         <input
                           type="number" inputMode="decimal" placeholder={gr ? `${gr} reps` : 'reps'}
@@ -2791,7 +2889,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                           value={entry.reps}
                           disabled={sessionRead === 'loading'}
                           onChange={(e) => updateSet(chosen.id, i, { reps: e.target.value })}
-                          onBlur={() => autosave(chosen.id, asEx, i, getSet(chosen.id, i), lead.id)}
+                          onBlur={() => autosave(chosen.id, asEx, i, clearedUnticks(chosen.id, i), lead.id)}
                         />
                         <button
                           type="button" aria-label="mark set done"
@@ -2856,10 +2954,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       </>)}
       </>)}
 
-      {/* One list for both boxes, the free tab's picker and the off-plan box below. */}
-      <datalist id="gym-extra-names">
-        {extraSuggestions.map((s) => <option key={s.id} value={s.name} />)}
-      </datalist>
 
       {/* ---- a note from the floor ----
         *
@@ -2913,7 +3007,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                  onChange={(e) => setExtraWeight(e.target.value)} placeholder={U} />
           <input className="extra-num" inputMode="numeric" value={extraReps}
                  onChange={(e) => setExtraReps(e.target.value)} placeholder="reps" />
-          <button className="btn" onClick={logExtra} disabled={!extraName.trim()}>Add set</button>
+          <button className="btn" onClick={logExtra} disabled={!extraOk}>Add set</button>
         </div>
         {gymExtra.length > 0 && (
           <div className="extra-list">
@@ -3056,20 +3150,25 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
                   ...flat.filter((x) => x.bi > cur.bi),
                   ...flat.filter((x) => x.bi < cur.bi),
                 ]
-              : flat;
+              /* The rest began on another tab: say nothing rather than name this tab's lift (2026-12-20 audit). */
+              : [];
             for (const { e } of order) {
               if (e.log === false || isSkipped(e.id)) continue;
               const eff = effOf(e);
               if ((sets[eff.id] ?? []).filter(performed).length >= e.sets) continue;
               const sg = plan[eff.id]?.suggestion;
-              const w = sg?.weight != null ? `${sg.weight} ${U}` : '';
-              const r = sg?.reps != null ? `${w ? ' × ' : ''}${sg.reps}` : '';
+              /* The weight he just used on this lift when he changed it, like the row's own ghost, and the
+                 unit on a timed one (2026-12-20 audit: "62.5 kg" over a row reading 60, "Farmer Carry 40"). */
+              const lastW = (sets[eff.id] ?? []).filter(performed).map((x) => x!.weight).filter((x) => x !== '' && x != null).at(-1);
+              const wNum = lastW ? Number(lastW) : sg?.weight ?? null;
+              const w = wNum != null && !eff.bodyweight ? `${wNum} ${U}` : '';
+              const r = sg?.reps != null ? `${w ? ' × ' : ''}${sg.reps}${eff.timed ? ' s' : ''}` : '';
               return <div className="timer-next tnum">Next: {eff.name}{w || r ? ` ${w}${r}` : ''}</div>;
             }
             return null;
           })()}
         </div>
-        <button onClick={dismissTimer}>Skip</button>
+        <button onClick={dismissTimer}>Skip rest</button>
       </div>
     </>
   );

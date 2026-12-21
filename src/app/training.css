@@ -172,6 +172,10 @@
 /* A row with nothing to expand is a plain div, not a details. It must sit flush with the ones that
  * are, so the column grid is identical and only the cursor differs. */
 .training .log-plain > .log-row { cursor: default; }
+/* 44px to the thumb on /gym/log (2026-12-20 audit measured the rows at 37px and the back link at 19px). */
+.training .log-gymlog .log-row { padding: 13px 0; }
+.training .lede a.log-back { display: inline-block; padding: 12px 0; }
+
 
 /* A row that opens into its sets. `display: block` and the two marker kills: a `summary` is
  * `list-item` by default, and the triangle would sit inside the first grid column and shove the date

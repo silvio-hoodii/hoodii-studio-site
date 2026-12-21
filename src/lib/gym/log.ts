@@ -77,6 +77,9 @@ const ON_PLAN_PERFORMED = sql.unsafe(
 const NOT_DOUBLED = sql.unsafe(
   `not (g.day is not distinct from 'free' and exists (select 1 from gym_session o where o.date = g.date and o.day is distinct from 'free'))`,
 );
+/* HOME AND STATIONS SETS ARE NOT THE GYM'S EXTRAS (2026-12-20 audit, real writes on a scratch branch): a
+   home evening read as "+3 extra lifts" on that morning's Lower 1. Counted apart and shown as "home N". */
+const AWAY = sql.unsafe(`(s.exercise_id like 'hm-%' or s.exercise_id like 'st-%')`);
 const FINISHED_AT = sql.unsafe(effectiveFinishedAtSql('g'));
 const STATUS = sql.unsafe(effectiveStatusSql('g'));
 
@@ -189,6 +192,8 @@ export interface CombinedRow {
   setsLogged: number | null;
   /** Extra lifts and filled rests, shown as "+N" beside the plan's count. */
   extrasLogged: number;
+  /** Home and Stations sets (`hm-`, `st-`) of that date, shown apart from the gym's "+N" (2026-12-20). */
+  awayLogged: number;
   setsPrescribed: number | null;
   minutes: number | null;
   pctEasy: number | null;
@@ -208,7 +213,9 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
         (select count(*)::int from gym_set s
            where s.date = g.date and ${ON_PLAN_PERFORMED}) as sets_logged,
         (select count(*)::int from gym_set s
-           where s.date = g.date and ${EXTRA_PERFORMED}) as extras_logged
+           where s.date = g.date and ${EXTRA_PERFORMED} and not ${AWAY}) as extras_logged,
+        (select count(*)::int from gym_set s
+           where s.date = g.date and ${EXTRA_PERFORMED} and ${AWAY}) as away_logged
       from gym_session g
       where ${NOT_DOUBLED}
     ),
@@ -219,7 +226,7 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
     dates as (
       select date from app union select date from watch
     )
-    select d.date, a.day, a.day_title, a.sets_prescribed, a.sets_logged, a.extras_logged,
+    select d.date, a.day, a.day_title, a.sets_prescribed, a.sets_logged, a.extras_logged, a.away_logged,
       w.minutes,
       (select round(avg(x.pct_easy))::int from health_session_detail x
          where x.date = d.date and x.kind = 'strength') as pct_easy,
@@ -236,6 +243,7 @@ export async function getCombinedLog(limit = 100): Promise<CombinedRow[]> {
     dayTitle: (r.day_title as string) ?? null,
     setsLogged: r.has_app ? Number(r.sets_logged ?? 0) : null,
     extrasLogged: r.has_app ? Number(r.extras_logged ?? 0) : 0,
+    awayLogged: r.has_app ? Number(r.away_logged ?? 0) : 0,
     setsPrescribed: r.sets_prescribed == null ? null : Number(r.sets_prescribed),
     minutes: r.minutes ? Number(r.minutes) : null,
     pctEasy: r.pct_easy == null ? null : Number(r.pct_easy),

@@ -351,6 +351,28 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   A tool that suggests work the gate will reject is worse than no tool: the suggestion is free and
   the rejection arrives after the work is done.
 
+### Rules added by the 2026-12-20 night audit (each has its executing check)
+
+- **Three sets minimum on every slot and alt** (his rule of 2026-10-11). `validate.mjs` refuses
+  `sets < 3`; mutation case in `validate.test.mjs`. The KB swing alt was the one at 2.
+- **A near miss holds, it does not drop.** `progression.ts`: a session under the bottom of the range
+  drops the load only when the weakest set is 2 or more under his usual reps at that load, or when no
+  rep was gained on the previous session at the same load. 20x9x3 on a 10-rep floor holds at 20.
+  Cases in `progression.test.ts` (seen failing on the old engine).
+- **Barbell steps are 5 kg; Pizarro has no 1.25 plates.** `equipment.json` plates are 20/10/5/2.5;
+  `incrementFor` uses `loadStep` for a loaded barbell. Every barbell total he has logged there is a
+  multiple of 5. Machines keep 2.5.
+- **Loads before `GYM_SINCE` are floored to the ladder; Pizarro loads are taken as logged**, and the
+  gap for an easy return counts from the last date he did the lift in any form (`lastSeen`, from
+  `getExerciseHistories(..., seen)`), so a lift done as a fill or estimate does not read as 70 days away.
+- **Home and Stations sets are not gym extras.** `log.ts` splits `hm-`/`st-` into `awayLogged`;
+  `/gym/log` marks the day "+ home" and lists them last. Check in `home.test.ts`.
+- **No `<datalist>` picker anywhere on /gym** (his #108, search as he types). Check in `home.test.ts`.
+- **The set route refuses weight or reps outside 0 to 1000**, and the extra box needs a name and a
+  number (reps 1 to 200 or a weight).
+- **Emptying both boxes of a ticked set unticks it**; the Finish count includes sets shown as
+  "Logged as X" on the card; a card note draft survives opening another card's note.
+
 ## CO-BUILDING WITH HIM, rather than designing for him
 
 His ask, 2026-08-27: *"whenever i let the agents design we still have shortcomings so lets come up

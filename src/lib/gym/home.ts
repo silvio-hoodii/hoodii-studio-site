@@ -88,7 +88,7 @@ export const HOME_ROUTINES: HomeRoutine[] = [
             'Take 2 seconds to go down until your chest is about 5 cm from the floor, elbows pointing back at an angle.',
             'Push back up. Stop when you could do only 1 or 2 more.',
           ],
-          easier: 'Fewer than 6, or your shoulder hurts: put your hands on the bench from the lower floor (53 cm). When 15 is easy, do it from the upper floor (38 cm).',
+          easier: 'Fewer than 6, or your shoulder hurts: hands on the bench from the lower floor (53 cm). Once 15 is easy there, hands on the bench from the upper floor (38 cm), then back to the floor.',
           harder: 'Put your feet on the bench and your hands on the upper floor (38 cm side).',
         },
       ],
@@ -152,7 +152,7 @@ export const HOME_ROUTINES: HomeRoutine[] = [
     groups: [
       [
         {
-          id: 'hm-dead-bug', name: 'Dead bug', unit: 'reps', sided: true, range: [6, 12],
+          id: 'hm-dead-bug', name: 'Dead bug', unit: 'reps', range: [6, 12],
           how: [
             'On your back, arms straight up, knees bent above your hips.',
             'Press your lower back into the floor and keep it there.',

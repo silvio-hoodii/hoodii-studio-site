@@ -43,9 +43,13 @@ export const metadata: Metadata = {
  *    30     the app logged 30 and nothing recorded the prescription (every row before 2026-08-27)
  *    blank  only the watch saw this session. NOT zero: zero means a session was opened and nothing
  *           typed, which is a different thing and does happen (2026-08-16 logged exactly one set). */
-function setsCell(logged: number | null, prescribed: number | null, extras = 0): string | null {
+function setsCell(logged: number | null, prescribed: number | null, extras = 0, away = 0): string | null {
   if (logged == null) return null;
-  /* "+N" are the extra lifts and filled rests of that day, kept out of the plan's x/y (2026-12-04). */
+  /* A Free, Home or Stations date has no plan: its count is its sets, not "0 +3" (2026-12-20 audit). */
+  if (prescribed == null && logged === 0) return String(extras + away);
+  /* "+N" are the extra lifts and filled rests of that day, kept out of the plan's x/y (2026-12-04).
+     Home or Stations work on a gym date is not the gym session's: the Day cell says "+ home" instead,
+     because the 56px Sets column has no room (2026-12-20). */
   return (prescribed != null ? `${logged}/${prescribed}` : String(logged)) + (extras > 0 ? ` +${extras}` : '');
 }
 
@@ -111,7 +115,7 @@ export default async function GymLogPage() {
     <div className="wrap">
       <h1>Lifting, the whole record</h1>
       <p className="lede">
-        <Link href="/gym">Back to the workout</Link> · weights in {UNIT}
+        <Link href="/gym" className="log-back">Back to the workout</Link> · weights in {UNIT}
         {rows.some((r) => r.extrasLogged > 0) ? ' · +N extra lifts' : ''}
         {anyEstimated ? ' · ~ filled in from a note' : ''}
       </p>
@@ -134,7 +138,7 @@ export default async function GymLogPage() {
               <span className="log-row" role="row">
                 <span className="log-date" role="cell">{fmt(r.date)}</span>
                 <span className={`log-cell${dayLabel(r) == null ? ' log-none' : ''}`} role="cell">
-                  {dayLabel(r) ?? '-'}
+                  {dayLabel(r) ?? '-'}{r.awayLogged > 0 && r.dayKey != null && r.dayKey !== 'free' ? ' + home' : ''}
                 </span>
                 <span className="log-cell tnum" role="cell">
                   {r.minutes != null ? `${r.minutes}m` : '-'}
@@ -143,7 +147,7 @@ export default async function GymLogPage() {
                   {r.pctEasy != null ? `${r.pctEasy}%` : '-'}
                 </span>
                 <span className={`log-cell tnum${r.setsLogged == null ? ' log-none' : ''}`} role="cell">
-                  {setsCell(r.setsLogged, r.setsPrescribed, r.extrasLogged) ?? '-'}
+                  {setsCell(r.setsLogged, r.setsPrescribed, r.extrasLogged, r.awayLogged) ?? '-'}
                 </span>
               </span>
             );
@@ -161,8 +165,12 @@ export default async function GymLogPage() {
             }
 
             const byEx = new Map<string, { id: string; name: string; done: string[] }>();
-            for (const s of mine) {
-              const e = byEx.get(s.exerciseId) ?? { id: s.exerciseId, name: s.exerciseName ?? s.exerciseId, done: [] };
+            /* Home and Stations sets last, named so, under a gym day (they share the date's row). */
+            const away = (id: string) => id.startsWith('hm-') || id.startsWith('st-');
+            const gymDay = r.dayKey != null && r.dayKey !== 'free';
+            for (const s of [...mine.filter((x) => !away(x.exerciseId)), ...mine.filter((x) => away(x.exerciseId))]) {
+              const label = s.exerciseName ?? s.exerciseId;
+              const e = byEx.get(s.exerciseId) ?? { id: s.exerciseId, name: gymDay && away(s.exerciseId) ? `Home: ${label}` : label, done: [] };
               const unit = timed.has(s.exerciseId) ? 's' : '';
               e.done.push(
                 (s.estimated ? '~' : '') + (s.weight != null && s.weight > 0 ? `${s.weight}x${s.reps}${unit}` : `${s.reps}${unit}`),

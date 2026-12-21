@@ -25,6 +25,18 @@ for (const f of ['program.json', 'movements.json']) {
 const db = fs.readFileSync(new URL('./db.ts', import.meta.url), 'utf8');
 check('db.ts still skips home ids in all its session readers', (db.match(/\$\{NOT_HOME\}/g) ?? []).length >= 4);
 
+/* /gym/log counts home and Stations sets apart from the gym's "+N" (2026-12-20, seen on a scratch branch). */
+const log = fs.readFileSync(new URL('./log.ts', import.meta.url), 'utf8');
+check('log.ts keeps home sets out of the gym extras', /and not \$\{AWAY\}/.test(log) && /'hm-%'/.test(log));
+/* EVERY LIFT PICKER SEARCHES AS HE TYPES (his #108, 2026-12-12: "I need to search fast"). A <datalist> is
+   a native list a phone scrolls; the Free tab kept one for eight days after the extra box lost it. */
+const client = fs.readFileSync(new URL('../../app/gym/GymClient.tsx', import.meta.url), 'utf8');
+check('no <datalist> or list= picker on /gym', !/<datalist\s+id=|\slist=["{]/.test(client));
+/* A move counted per pair (dead bug: "right and left together count as 1") is not "each side". */
+for (const m of ALL_HOME_MOVES) {
+  check(`${m.id} is not both sided and counted as a pair`, !(m.sided && m.how.some((h) => /together count as 1/i.test(h))));
+}
+
 /* ---- every move can be done and logged ---- */
 for (const m of ALL_HOME_MOVES) {
   check(`${m.id} says how`, m.how.length >= 2);

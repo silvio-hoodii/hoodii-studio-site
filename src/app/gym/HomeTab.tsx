@@ -16,7 +16,12 @@ import { shortDate } from '@/lib/format';
 
 const ROUTINE_KEY = 'gym:home:routine';
 
-interface Run { phases: HomePhase[]; startedAt: number; endLabel: string }
+/* The running clock survives a tab switch or a reload (2026-12-20 audit: it was lost, Stations kept its). */
+const RUN_KEY = 'gym:home:run';
+/* Above these a number is a typo, not a set (99999 seconds of plank was accepted). */
+const MAX_BY_UNIT = { reps: 100, seconds: 600, trips: 60 } as const;
+
+interface Run { phases: HomePhase[]; startedAt: number; endLabel: string; moveId: string | null }
 export interface HomeLast { date: string; reps: number[] }
 
 interface Props {
@@ -29,7 +34,8 @@ interface Props {
 
 /* Read only from taps. Named, because the lint cannot see that `start` never runs during a render. */
 const wallClock = () => Date.now();
-const mmss =(sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+const saveable = (m: HomeMove, value: string) => value !== '' && Number(value) > 0 && Number(value) <= MAX_BY_UNIT[m.unit];
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 export default function HomeTab({ nextName, logged, last, onLog, onUndo }: Props) {
   const [routineId, setRoutineId] = useState(() => {
@@ -37,7 +43,19 @@ export default function HomeTab({ nextName, logged, last, onLog, onUndo }: Props
   });
   const routine = HOME_ROUTINES.find((r) => r.id === routineId) ?? HOME_ROUTINES[0]!;
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const [run, setRun] = useState<Run | null>(null);
+  const [run, setRunState] = useState<Run | null>(() => {
+    try {
+      const r = JSON.parse(sessionStorage.getItem(RUN_KEY) ?? 'null') as Run | null;
+      if (!r || !Array.isArray(r.phases)) return null;
+      const total = r.phases.reduce((s, p) => s + p.sec, 0);
+      /* A clock that ended more than two minutes ago is history, not a screen to come back to. */
+      return Date.now() - r.startedAt < (total + 120) * 1000 ? r : null;
+    } catch { return null; }
+  });
+  const setRun = (r: Run | null) => {
+    setRunState(r);
+    try { if (r) sessionStorage.setItem(RUN_KEY, JSON.stringify(r)); else sessionStorage.removeItem(RUN_KEY); } catch { /* private window */ }
+  };
   const [now, setNow] = useState(() => Date.now());
   const at = run ? phaseNow(run.phases, (now - run.startedAt) / 1000) : null;
   const running = !!at;
@@ -106,23 +124,23 @@ export default function HomeTab({ nextName, logged, last, onLog, onUndo }: Props
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, remaining]);
 
-  function start(phases: HomePhase[], endLabel: string) {
+  function start(phases: HomePhase[], endLabel: string, moveId: string | null) {
     if (!audio.current && window.AudioContext) audio.current = new AudioContext();
     void audio.current?.resume();
     heard.current = '';
     const t = wallClock();
     setNow(t);
-    setRun({ phases, startedAt: t, endLabel });
+    setRun({ phases, startedAt: t, endLabel, moveId });
   }
 
   function save(r: HomeRoutine, group: HomeMove[], m: HomeMove, value: string) {
-    if (value === '' || Number(value) <= 0) return;
+    if (!saveable(m, value)) return;
     onLog(m, value);
     setTyped((p) => ({ ...p, [m.id]: '' }));
     /* Rest comes after the whole group, and not after the last set of it. */
     const setsNow = logged.filter((l) => l.id === m.id).length + 1;
     if (m === group[group.length - 1] && setsNow < r.rounds) {
-      start([{ label: 'Rest', sec: r.rest, work: false }], 'Rest is over. Next round');
+      start([{ label: 'Rest', sec: r.rest, work: false }], 'Rest is over. Next round', null);
     } else {
       setRun(null);
     }
@@ -167,14 +185,17 @@ export default function HomeTab({ nextName, logged, last, onLog, onUndo }: Props
             const target = homeTarget(m, before?.reps ?? []);
             const seconds = m.bout ?? target ?? 0;
             const unit = `${m.unit}${m.sided ? ' each side' : ''}`;
-            /* An empty box saves only a number he did: today's set, or the hold the clock just ran. */
-            const ghost = done[done.length - 1] ?? (m.unit === 'seconds' ? String(seconds) : '');
+            /* An empty box saves only a number he did: today's set, or the hold the clock just ran for
+               THIS move. Before any clock ran it offered the target, and one tap saved a hold never done
+               (2026-12-20 audit). */
+            const clockDone = !!run && !at && run.moveId === m.id;
+            const ghost = done[done.length - 1] ?? (m.unit === 'seconds' && clockDone ? String(seconds) : '');
             const value = typed[m.id] || ghost;
             return (
               <div className="st-card" key={m.id} data-move={m.id}>
                 <div className="st-person-head">
                   <span className="st-card-title">{m.name}</span>
-                  <span className="quiet tnum">{done.length} of {routine.rounds}</span>
+                  <span className="quiet tnum">{done.length > routine.rounds ? `${done.length} sets` : `${done.length} of ${routine.rounds}`}</span>
                 </div>
                 <div className="st-hold tnum">
                   {target != null ? `Do ${target} ${unit}` : 'Count your trips'}
@@ -186,7 +207,7 @@ export default function HomeTab({ nextName, logged, last, onLog, onUndo }: Props
                 {m.unit !== 'reps' && (
                   <button
                     className="ghost st-sound"
-                    onClick={() => start(workPhases(m, seconds), m.unit === 'trips' ? 'Stop. Write your trips' : 'Stop. Save it below')}
+                    onClick={() => start(workPhases(m, seconds), m.unit === 'trips' ? 'Stop. Write your trips' : 'Stop. Save it below', m.id)}
                   >
                     Start {seconds} seconds{m.sided ? ' each side' : ''}
                   </button>
@@ -203,8 +224,8 @@ export default function HomeTab({ nextName, logged, last, onLog, onUndo }: Props
                       setTyped((p) => ({ ...p, [m.id]: digits }));
                     }}
                   />
-                  <button className="btn" onClick={() => save(routine, group, m, value)} disabled={!value}>
-                    {value ? `Save ${value}` : 'Save'}
+                  <button className="btn" onClick={() => save(routine, group, m, value)} disabled={!saveable(m, value)}>
+                    {saveable(m, value) ? `Save ${value}` : 'Save'}
                   </button>
                 </div>
                 {done.length > 0 && (

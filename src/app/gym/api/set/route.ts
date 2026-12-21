@@ -12,6 +12,13 @@ export async function POST(req: Request) {
   try {
     const b = await req.json();
 
+    /* NUMBERS A SET CAN HAVE (2026-12-20 audit: the extra box sent reps -3 and 1000). Null is fine (an
+       empty box); a negative, a non-number or one over 1000 is a typo that would sit in his history. */
+    const bad = (v: unknown) => v != null && v !== '' && !(Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1000);
+    if (bad(b?.weight) || bad(b?.reps)) {
+      return NextResponse.json({ ok: false, error: 'weight and reps must be 0 to 1000' }, { status: 400 });
+    }
+
     /* OFF-PLAN SETS ARE APPENDED AND THE SERVER PICKS THE INDEX. Added 2026-08-28 for 10-gym P0-1.
      *
      * The client used to count them in React state that is never rehydrated, so a reload restarted
