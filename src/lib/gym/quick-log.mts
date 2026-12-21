@@ -55,7 +55,7 @@ export const PHRASES: Record<string, string[]> = {
   'heavy-goblet-squat': ['goblet', 'goblet squat', 'goblet db'],
   'sumo-goblet-squat': ['sumo squat', 'sumo squat db', 'sumo goblet'],
   'tricep-pushdown': ['tricep push down', 'push down', 'pushdown', 'tricep push'],
-  'lat-pulldown': ['pulldown', 'lat pulldown', 'pull down'],
+  'lat-pulldown': ['pulldown', 'lat pulldown', 'pull down', 'lat pull'],
   'hanging-leg-raise': ['hanging knee raise', 'knee raise', 'leg raise'],
   'farmer-carry': ['farmer carry', 'farmers carry', 'farmer walk'],
   'leg-curl': ['seated leg curl', 'leg curl'],
@@ -82,6 +82,8 @@ const CANON: [RegExp, string][] = [
   [/\bpush ?downs?\b/g, 'pushdown'],
   [/\bpull ?downs?\b/g, 'pulldown'],
   [/\bpull[- ]?ups?\b/g, 'pullup'],
+  /* "push up 20x3" (audit 2026-12-20): only "pushups" read; the two-word form went to the note. */
+  [/\bpush[- ]?ups?\b/g, 'pushup'],
   [/\btriceps?\b/g, 'tricep'],
   [/\bbiceps?\b/g, 'bicep'],
   [/\bext\b/g, 'extension'],
@@ -91,18 +93,23 @@ const CANON: [RegExp, string][] = [
   [/\bside raises?\b/g, 'lateral raise'],
 ];
 
-function canon(text: string): string {
-  let t = text.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9.\s-]/g, ' ').replace(/-/g, ' ');
+function canon(text: string, keepParens = false): string {
+  let t = text.toLowerCase().replace(keepParens ? /[()]/g : /\([^)]*\)/g, ' ').replace(/[^a-z0-9.\s-]/g, ' ').replace(/-/g, ' ');
   for (const [re, to] of CANON) t = t.replace(re, to);
   return t;
 }
 
+const PLURAL4 = new Set(['dips', 'rdls', 'rows', 'lats', 'legs', 'hips', 'pecs', 'ohps']);
+
 /** Identity tokens of a phrase: canonical, singular, no filler, no numbers. */
-export function tokens(text: string): string[] {
-  return canon(text)
+export function tokens(text: string, keepParens = false): string[] {
+  return canon(text, keepParens)
     .split(/\s+/)
-    .filter((w) => w && !/\d/.test(w) && !FILLER.has(w))
-    .map((w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+    /* A word with no letter ("." after "80x8x3.") names nothing (audit 2026-12-20). */
+    .filter((w) => w && /[a-z]/.test(w) && !/\d/.test(w) && !FILLER.has(w))
+    /* Four-letter plurals too, since 2026-12-20: "dips 8x3" and "RDLs 80x8x3" went to the note. Only the
+       listed words: a blanket rule turned the typo "ches" (one letter off "chest", his #118) into "che". */
+    .map((w) => ((w.length > 4 && w.endsWith('s') && !w.endsWith('ss')) || PLURAL4.has(w) ? w.slice(0, -1) : w));
 }
 
 /* One edit apart counts as the same word for words of five letters or more: "tricpe", "caryy". The typo
@@ -173,7 +180,27 @@ function score(q: string[], c: string[], vocab: Set<string>): { s: number; stron
 const PLATE_TWIN: Record<string, { base: string; says: RegExp }> = {
   'plate-lat-pulldown': { base: 'lat-pulldown', says: /\bplates?\b|\bplate[- ]?loaded\b/i },
   'plate-chest-row': { base: 'chest-supported-row', says: /\bplates?\b|\bplate[- ]?loaded\b|\bmachine\b/i },
+  /* 2026-12-20 audit: "pec fly 40x10x3" logged the plate-loaded fly (kg a side) instead of the card's
+     Pec Fly Machine, the same class as the pulldown. "machine" is not said here: the card's own name is
+     "Pec Fly Machine", so it names the plain one. */
+  'plate-pec-fly': { base: 'pec-deck-fly', says: /\bplates?\b|\bplate[- ]?loaded\b/i },
 };
+
+/* LIFTS THAT NEED A WORD HE MUST HAVE TYPED (2026-12-20 audit). The catalogue has only the stricter lift
+   under a looser name, so the looser text is not that lift: "glute bridge" is not the single-leg bridge,
+   "db bench" is not the incline press (an alias of it), "pec deck" is not the rear-delt machine. */
+const NEEDS_WORD: Record<string, RegExp> = {
+  'single-leg-glute-bridge': /\bsingle\b/i,
+  /* only "bench" is refused: "db press" on a day with the incline press on the card is that lift */
+  'db-incline-press': /^(?![\s\S]*\bbench\b)|\bincline\b/i,
+  'pec-deck-reverse': /\b(?:reverse|rear)\b/i,
+};
+
+/* Words that say WHICH implement or side, so a lift whose names lack the word is another lift
+   (2026-12-20 audit: "standing db press" logged the barbell press, "single arm pulldown" the
+   straight-arm one, "db front squat" the barbell). Not seated, standing, machine, heavy, bar, leg: those
+   only narrow ("lat pulldown machine", "seated leg curl"). */
+const MUST_MATCH = new Set(['db', 'bb', 'ez', 'cable', 'single', 'arm', 'one']);
 /** Ids the reader leaves out for this text: a twin his words do not name, or the plain lift when they do. */
 function twinSkips(text: string): Set<string> {
   const out = new Set<string>();
@@ -224,9 +251,16 @@ export function matchLift(text: string, index: QuickEntry[], prefer: (id: string
      note instead; the card he is standing at only breaks a tie between names of the SAME lift. */
   const level = ranked.filter((r) => Math.abs(r.s - top.s) < 0.01);
   if (level.length > 1) {
+    /* A name that IS what he typed, brackets kept, breaks the tie before any card does: three pull-ups
+       share one token set once the brackets go, and "pull up 8x3" is the plain Pull-Up (2026-12-20). */
+    const exact = level.filter((r) => tokens(r.entry.name, true).join(' ') === q.join(' '));
+    if (exact.length === 1) return { entry: exact[0]!.entry, s: exact[0]!.s };
     const bestRank = Math.max(...level.map((r) => prefer(r.entry.id)));
     const atRank = level.filter((r) => prefer(r.entry.id) === bestRank);
-    if (atRank.length > 1 || bestRank === 0) return null;
+    /* ONLY A LIFT ON TODAY'S CARD (or its swaps) breaks a tie, rank 2. Rank 1, "programmed some other day",
+       was breaking ties for lifts he may never have meant ("tricep extension" read as the dumbbell
+       overhead one on every day, "chest press" the plate incline press, audit 2026-12-20). */
+    if (atRank.length > 1 || bestRank < 2) return null;
     /* On the card beats off it only when exactly one of the tied lifts is on the card AND every word he
        wrote is in its name: "leg curl" on Lower 1, never "curl". */
     const only = atRank[0]!;
@@ -250,7 +284,7 @@ export function searchLifts(text: string, index: QuickEntry[], prefer: (id: stri
   if (!q.length) return [];
   const vocab = vocabOf(index);
   const fits = (w: string, x: string) => w === x || x.startsWith(w) || (!vocab.has(w) && near(w, x));
-  const hits: { entry: QuickEntry; n: number; extra: number }[] = [];
+  const hits: { entry: QuickEntry; n: number; full: boolean; extra: number }[] = [];
   for (const e of index) {
     /* Every word any of the lift's names uses: "bb standing overhead press" is BB Overhead Press by its
        name plus the "standing press" phrase, and scoring one name at a time ranked the dumbbell press
@@ -260,12 +294,19 @@ export function searchLifts(text: string, index: QuickEntry[], prefer: (id: stri
     for (const name of [e.name, ...(e.phrases ?? []), ...(PHRASES[e.id] ?? [])]) {
       for (const t of tokens(name)) { words.add(t); if (t === 'ohp') { words.add('overhead'); words.add('press'); } }
     }
+    /* THE DISPLAY NAME'S OWN WORDS, search only (2026-12-20 UI audit): `canon` turns "romanian deadlift"
+       into "rdl", so "romanian", "rom" and "deadlift" found no Romanian deadlift and "dead" omitted it. A
+       typed prefix of any word on the card's name now counts. The parser never reads these (`matchLift`
+       does not use `searchLifts`), so what gets logged is unchanged. */
+    for (const dw of e.name.toLowerCase().split(/[^a-z]+/)) if (dw) words.add(dw);
     const c = [...words];
     const matched = q.filter((w) => c.some((x) => fits(w, x)));
     if (!matched.length || q.some((w) => !WEAK.has(w) && !matched.includes(w))) continue;
-    hits.push({ entry: e, n: matched.length, extra: tokens(e.name).length });
+    hits.push({ entry: e, n: matched.length, full: matched.length === q.length, extra: tokens(e.name).length });
   }
-  hits.sort((a, b) => b.n - a.n || prefer(b.entry.id) - prefer(a.entry.id) || a.extra - b.extra || a.entry.name.localeCompare(b.entry.name));
+  /* A lift that fits EVERY typed word first: "leg press" listed BB Overhead Press and Band Pallof Press (they
+     fit "press" alone, "leg" being a narrowing word) beside the real hits. */
+  hits.sort((a, b) => Number(b.full) - Number(a.full) || b.n - a.n ||prefer(b.entry.id) - prefer(a.entry.id) || a.extra - b.extra || a.entry.name.localeCompare(b.entry.name));
   return hits.slice(0, limit).map((h) => h.entry);
 }
 
@@ -296,17 +337,22 @@ function norm(text: string): string {
 
 /* One weight-by-reps group, with an optional count. Bounded on both sides, so "10.5" or "8-10" can never
    lend a digit to a group. */
-const GROUP = /(?<![\d.\-/])(\d+(?:\.\d+)?)x(\d+)(?:x(\d+))?(?![\d.x])/g;
-const LONE_X = /(?:^|\s)x(\d+)(?![\d.])/g;
+/* A full stop after the last digit ("80x8x3.") is a full stop, not a decimal: it may end the group when no
+   digit or x follows it (2026-12-20). */
+const GROUP = /(?<![\d.\-/])(\d+(?:\.\d+)?)x(\d+)(?:x(\d+))?(?!\d|\.\d|\.?x)/g;
+const LONE_X = /(?:^|\s)x(\d+)(?!\d|\.\d)/g;
 
 /* Words that make the numbers mean something else, or say it did not happen. */
-const UNSURE = /\b(lbs?|pounds?|per side|a side|each side|per hand|each hand|per arm|each arm|total|sec|secs|seconds|mins?|minutes?)\b|\d\s*(?:s|m)\b|\d\s*-\s*\d|[()\[\]\/<>=?]/;
+const UNSURE = /\b(lbs?|pounds?|per side|a side|each side|per hand|each hand|per arm|each arm|each leg|total|sec|secs|seconds|mins?|minutes?)\b|\d\s*(?:s|m)\b|\d\s*-\s*\d|[()\[\]\/<>=?]/;
 /* Count words the number reader does not read: "rdl 80x8 three sets" logged ONE set and called the
    line read, so the other two were lost without a note (2026-12-03 adversary). */
 const COUNT_WORDS = /\b(one|two|three|four|five|six|seven|eight|nine|ten|twice|again|same|all)\b/;
 const NEGATE = /\b(skip\w*|didn'?t|did not|don'?t|dont|not|no|fail\w*|miss\w*|couldn'?t|couldnt|could not|can'?t|cant|swap\w*|replac\w*|tried|try|plan\w*|target\w*|goal|tomorrow|next|maybe|should|was|stop\w*|bail\w*|hurt\w*|pain|partials?)\b/;
 
-function readSets(t: string, loadable: boolean): { sets: QuickSet[]; sure: boolean } {
+/* Loaded lifts whose second number is seconds or metres, not reps ("farmer carry 40x30"). */
+const TIMED = /\b(?:carry|carries|walk|hold|plank|hang)\b/i;
+
+function readSets(t: string, loadable: boolean, timed = false): { sets: QuickSet[]; sure: boolean } {
   const groups = [...t.matchAll(GROUP)].map((m) => ({ a: Number(m[1]), b: Number(m[2]), c: m[3] != null ? Number(m[3]) : null }));
   const rest = t.replace(GROUP, ' ');
   const lone = [...rest.matchAll(LONE_X)].map((m) => Number(m[1]));
@@ -321,7 +367,21 @@ function readSets(t: string, loadable: boolean): { sets: QuickSet[]; sure: boole
     if (groups.length > 1 && groups.some((g) => g.c != null)) return no;
     for (const g of groups) {
       const n = g.c ?? lone[0] ?? 1;
-      if (g.a <= 0 || g.b <= 0 || n < 1 || n > 10) return no;
+      /* A set count over 6 is a typo, not a session (was 10). */
+      if (g.a <= 0 || g.b <= 0 || n < 1 || n > 6) return no;
+      /* "2x20" is how a pair of 20s is written; followed by more numbers it is not 2 kg for 20 reps
+         (audit 2026-12-20: "bb row 2x20 x8x3" logged two sets, "farmer carry 2x20 x3" 2 kg x 20). */
+      if (g.a === 2 && g.b >= 10 && (groups.length > 1 || lone.length || g.c != null)) return no;
+      if (!timed) {
+        /* PLAUSIBILITY (2026-12-20): weight and reps typed the wrong way round ("8x80", "12x140"), reps
+           of 40 or more, or a count and reps crossed ("80x3x8" is 3 sets of 8, not 8 sets of 3). The
+           note is where a number that is not credible waits for him. */
+        if (g.b >= 40 || (g.a < g.b && g.b >= 30)) return no;
+        if (g.b <= 3 && n >= 4) return no;
+      }
+    }
+    for (const g of groups) {
+      const n = g.c ?? lone[0] ?? 1;
       for (let i = 0; i < n; i++) out.push({ weight: g.a, reps: g.b });
     }
     /* "rdl 80x3": three reps, or three sets of something? "rdl 3x8": 3 kg, or three sets of eight? One
@@ -410,7 +470,13 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
        The preview says how the number was made, so nothing is written on a conversion he has not seen. */
     const ps = hit && PER_SIDE.test(said) ? hit.entry.perSide : undefined;
     const did = ps ? said.replace(PER_SIDE, ' ').replace(/(\d)\s+x(?=\d)/g, '$1x').replace(/\s+/g, ' ').trim() : said;
-    const read0 = hit ? readSets(did, hit.entry.loadable) : { sets: [], sure: false };
+    const read0 = hit ? readSets(did, hit.entry.loadable, TIMED.test(hit.entry.name)) : { sets: [], sure: false };
+    /* "30x7x3 side" (a bare "side" after a number, where no per-side rule applied) and a bare "plates":
+       the number may be the total or a side, and "side" and "plates" are filler to the matcher, so the
+       total was logged without a word (audit 2026-12-20). "plate loaded" and a plate-loaded twin the
+       words already chose are lifts, not units. */
+    const unitWord = /\d\s*side\b/.test(did)
+      || (/\bplates?\b(?![- ]?loaded)/.test(did) && !(hit && hit.entry.id in PLATE_TWIN));
     const read = ps && typeof ps === 'object'
       ? { ...read0, sets: read0.sets.map((s) => ({ ...s, weight: s.weight != null ? s.weight * 2 + ps.bar : null })) }
       : read0;
@@ -426,9 +492,13 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
       const own = [hit.entry.name, ...(hit.entry.phrases ?? []), ...(PHRASES[hit.entry.id] ?? [])].flatMap((n) => tokens(n));
       /* ...and a word that names nothing at all: "sl rdl 16x8x3" logged the barbell RDL at 16 kg, because
          "sl" was ignored. A word the matcher cannot place is a word it may have misread. */
-      return tokens(name).some((w) => !WEAK.has(w) && !own.some((x) => x === w || (!vocab.has(w) && near(w, x))));
+      if (tokens(name).some((w) => !WEAK.has(w) && !own.some((x) => x === w || (!vocab.has(w) && near(w, x))))) return true;
+      /* ...and an implement or side word the lift's names do not have (2026-12-20, see MUST_MATCH). */
+      if (tokens(name).some((w) => MUST_MATCH.has(w) && !own.includes(w))) return true;
+      const need = NEEDS_WORD[hit.entry.id];
+      return !!need && !need.test(name);
     })();
-    const ok = !!hit && !bad && !foreign && !otherTaken && read.sure && read.sets.length > 0 && !UNSURE.test(did) && !NEGATE.test(body) && !COUNT_WORDS.test(did)
+    const ok = !!hit && !bad && !foreign && !otherTaken && read.sure && read.sets.length > 0 && !UNSURE.test(did) && !unitWord && !NEGATE.test(body) && !COUNT_WORDS.test(did)
       && (!ps || !!how);
     lines.push({
       raw,
@@ -449,6 +519,16 @@ export function parseQuickLog(text: string, index: QuickEntry[], prefer?: (id: s
     if (new RegExp(`^\\s*(?:was\\s+|is\\s+)?${BUSY.source}`).test(cur.raw)) {
       lines[i - 1] = { ...prev, sets: [], ok: false };
       lines[i] = { ...cur, sets: [], ok: false };
+    }
+    /* A piece with digits and no lift ("to 10x3" after "bb row 80x8", "3 sets each") may hold the
+       range or the count of the lift before it, which logged ONE set (audit 2026-12-20). A piece that
+       is an "instead of" clause carries numbers of the lift he did NOT do and says nothing of the one
+       before. */
+    /* The same for a lift piece he could not be read that says "3 sets each" / "both": the count
+       is about the lift before it too ("bb row 60x8 goblet 30x10 3 sets each"). */
+    const spillsBack = !cur.ok && /\d/.test(cur.raw) && (!cur.match || /\b(?:sets?|each|both|all|same)\b/.test(cur.raw));
+    if (spillsBack && !/^\s*(?:instead of|in place of|rather than)\b/.test(cur.raw) && lines[i - 1]!.ok) {
+      lines[i - 1] = { ...lines[i - 1]!, sets: [], ok: false };
     }
   }
   return lines;

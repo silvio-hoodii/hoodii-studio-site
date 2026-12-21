@@ -20,7 +20,7 @@ const equipment = JSON.parse(fs.readFileSync(new URL('equipment.json', root), 'u
 const index = buildQuickIndex(movements, program.days, equipment.barbell?.bar);
 const preferOn = (day: string) => quickPreferFor(program.days, day);
 
-type Want = { id: string | null; sets?: [number | null, number | null][]; ok?: boolean };
+type Want = { id?: string | null; sets?: [number | null, number | null][]; ok?: boolean };
 const S3 = (w: number | null, r: number): [number | null, number][] => [[w, r], [w, r], [w, r]];
 /* [text, wanted lines, day]. `ok: false` means the line goes to the note: nothing written as a set. */
 const cases: [string, Want[], string?][] = [
@@ -179,6 +179,80 @@ const cases: [string, Want[], string?][] = [
   /* "raise" alone fits nine lifts; it read as the lateral raise because "side raise" lost "side" as filler. */
   ['raise 20x10x3', [{ id: null }], 'lo1'],
   ['side raise 8x12x3', [{ id: 'db-lateral-raise', sets: S3(8, 12) }], 'up1'],
+
+  /* THE 2026-12-20 AUDIT (scratchpad audit-quicklog/REPORT.md): lines the parser attached to the wrong lift
+     or the wrong numbers. Letters are the report's findings. */
+  /* A: the plate-loaded twin steps aside unless he says plate; "pec deck" is not the rear-delt machine. */
+  ['pec fly 40x10x3', [{ id: 'pec-deck-fly', sets: S3(40, 10) }], 'up1'],
+  ['pec fly 40x10x3', [{ id: 'pec-deck-fly', sets: S3(40, 10) }], 'lo1'],
+  ['plate loaded pec fly 20 per side x10x3', [{ id: 'plate-pec-fly', sets: S3(20, 10) }], 'up1'],
+  ['pec deck 40x10x3', [{ ok: false }], 'up1'],
+  ['pec deck 40x10x3', [{ ok: false }], 'lo1'],
+  /* B: a tie is broken only by a lift on today's card (or its swaps), never by "somewhere in the week". */
+  ['chest press 40x8x3', [{ ok: false }], 'lo1'],
+  ['tricep extension 20x10x3', [{ ok: false }], 'lo1'],
+  ['tricep extension 20x10x3', [{ ok: false }], 'lo3'],
+  /* C: an implement or side word the matched lift's name does not contain. */
+  ['standing db press 20x8x3', [{ ok: false }], 'lo2'],
+  ['standing db press 20x8x3', [{ ok: false }], 'up2'],
+  ['single arm pulldown 20x10x3', [{ ok: false }], 'up1'],
+  ['single arm lat pulldown 20x10x3', [{ ok: false }], 'up1'],
+  ['single arm cable row 20x10x3', [{ ok: false }], 'up2'],
+  ['single arm tricep pushdown 15x10x3', [{ ok: false }], 'up1'],
+  ['single leg curl 20x10x3', [{ ok: false }], 'lo1'],
+  ['single leg extension 20x10x3', [{ ok: false }], 'lo1'],
+  ['db front squat 30x10x3', [{ ok: false }], 'lo1'],
+  ['db leg press 20x10x3', [{ ok: false }], 'lo1'],
+  ['cable hip thrust 40x10x3', [{ ok: false }], 'lo3'],
+  /* ...and the words that only narrow still read. */
+  ['lat pulldown machine 50x10x3', [{ id: 'lat-pulldown', sets: S3(50, 10) }], 'up1'],
+  ['seated leg curl 50x10x3', [{ id: 'leg-curl', sets: S3(50, 10) }], 'lo1'],
+  ['standing bb press 50x5x3', [{ id: 'bb-overhead-press', sets: S3(50, 5) }], 'lo2'],
+  /* D: "side" after a number, "plates", and "each leg" are not read as the total. */
+  ['bb row 30x7x3 side', [{ ok: false }], 'up2'],
+  ['bb row 30 side x7x3', [{ ok: false }], 'up2'],
+  /* "a side" on a barbell is the existing per-side rule (30 a side + 20 bar), shown on the preview. */
+  ['bb row 30x7x3 a side', [{ id: 'bb-row', sets: S3(80, 7) }], 'up2'],
+  ['db curl 16x10x3 side', [{ ok: false }], 'up1'],
+  ['bb row plates 40x8x3', [{ ok: false }], 'up2'],
+  ['bb row plate 40x8x3', [{ ok: false }], 'up2'],
+  ['reverse lunges 16x10x3 each leg', [{ ok: false }], 'lo3'],
+  ['single leg rdl 16x8 each leg', [{ ok: false }], 'lo3'],
+  /* E: weight and reps swapped, a count that is a typo, "2x20" for a pair of 20s. */
+  ['bb row 8x80', [{ ok: false }], 'up2'],
+  ['bb row 10x60', [{ ok: false }], 'up2'],
+  ['bb row 12x100', [{ ok: false }], 'up2'],
+  ['leg press 12x140', [{ ok: false }], 'lo1'],
+  ['bb row 8x80x3', [{ ok: false }], 'up2'],
+  ['bb row 80x3x8', [{ ok: false }], 'up2'],
+  ['bb row 100x3x5', [{ ok: false }], 'up2'],
+  ['bb row 80x8x7', [{ ok: false }], 'up2'],
+  ['bb row 60x10x10', [{ ok: false }], 'up2'],
+  ['bb row 2x20 x8x3', [{ ok: false }], 'up2'],
+  ['farmer carry 2x20 x3', [{ ok: false }], 'lo1'],
+  ['bb row 80x8x6', [{ id: 'bb-row', sets: [[80, 8], [80, 8], [80, 8], [80, 8], [80, 8], [80, 8]] }], 'up2'],
+  ['bb row 100x3x3', [{ id: 'bb-row', sets: S3(100, 3) }], 'up2'],
+  /* F: a half-cut line must not log its first half. */
+  ['bb row 80x8 to 10 x3', [{ id: 'bb-row', ok: false }, { ok: false }], 'up2'],
+  ['bb row 60x8 goblet 30x10 3 sets each', [{ id: 'bb-row', ok: false }, { ok: false }], 'up2'],
+  /* G (unchanged by decision): a lone WxR is one set; the preview says "1 set". */
+  ['Paired it with seated shoulder press 26kg x 8', [{ id: null }, { id: 'db-seated-ohp', sets: [[26, 8]] }], 'lo3'],
+  /* H: lifts the catalogue only has in a stricter form. */
+  ['glute bridge 20x3', [{ ok: false }], 'lo2'],
+  ['single leg glute bridge 20x3', [{ id: 'single-leg-glute-bridge', ok: true }], 'lo2'],
+  ['db bench 24x10x3', [{ ok: false }], 'lo3'],
+  ['db incline press 24x10x3', [{ id: 'db-incline-press', sets: S3(24, 10) }], 'lo3'],
+  /* MISSED: each of these reads one way and went to the note. */
+  ['bb row 80x8x3.', [{ id: 'bb-row', sets: S3(80, 8) }], 'up2'],
+  ['bb row 80x8.', [{ id: 'bb-row', sets: [[80, 8]] }], 'up2'],
+  ['dips 8x3', [{ id: 'dip', sets: S3(null, 8) }], 'lo2'],
+  ['dips 3x8', [{ id: 'dip', sets: S3(null, 8) }], 'lo2'],
+  ['RDLs 80x8x3', [{ id: 'romanian-deadlift', sets: S3(80, 8) }], 'lo2'],
+  ['push up 20x3', [{ id: 'pushup', sets: S3(null, 20) }], 'up1'],
+  ['push ups 3x20', [{ id: 'pushup', sets: S3(null, 20) }], 'up1'],
+  ['lat pull 93x6x3', [{ id: 'lat-pulldown', sets: S3(93, 6) }], 'up1'],
+  ['pull up 8x3', [{ id: 'pullup', sets: S3(null, 8) }], 'up2'],
+  ['pullups 8x3', [{ id: 'pullup', sets: S3(null, 8) }], 'up2'],
 ];
 
 let failed = 0;
@@ -261,7 +335,28 @@ const search: [string, string, string][] = [
   ['lying leg', 'lying-leg-curl', 'lo1'],
   ['abs', 'machine-ab-crunch', 'lo2'],
   ['hip thrust', 'pin-hip-thrust', 'lo2'],
+  /* 2026-12-20 UI audit: `canon` makes "romanian deadlift" "rdl", so the display name's own words found
+     nothing. A typed prefix of any word on the card's name lists the lift (search only). */
+  ['romanian', 'romanian-deadlift', 'lo2'],
+  ['roman', 'romanian-deadlift', 'lo2'],
+  ['rom', 'db-rdl', 'lo2'],
+  ['deadlift', 'romanian-deadlift', 'lo2'],
+  ['deadlift', 'db-rdl', 'lo2'],
+  ['dead', 'romanian-deadlift', 'lo2'],
+  ['romanian deadlift', 'romanian-deadlift', 'lo2'],
 ];
+/* A lift that fits every typed word is listed before one that fits a single word: "leg press" put BB
+   Overhead Press and Band Pallof Press (they fit "press") below the real hits, among them. */
+for (const [text, day, firstIds] of [['leg press', 'lo2', ['leg-press', 'single-leg-leg-press']]] as const) {
+  const names = searchLifts(text, index, preferOn(day), 20).map((e) => e.id);
+  const full = names.slice(0, firstIds.length);
+  const bad = full.some((id) => !(firstIds as readonly string[]).includes(id));
+  const press = (e: string) => (names.indexOf(e) === -1 ? 99 : names.indexOf(e));
+  if (bad || press('leg-press') > press('bb-overhead-press')) {
+    failed++;
+    console.log(`FAIL  search rank [${day}] ${JSON.stringify(text)} -> ${JSON.stringify(names.slice(0, 5))}`);
+  } else console.log(`ok    search rank [${day}] ${JSON.stringify(text)} -> ${names.slice(0, 3).join(', ')}`);
+}
 for (const [text, want, day] of search) {
   const got = searchLifts(text, index, preferOn(day)).map((e) => e.id);
   if (!got.includes(want)) {
@@ -276,5 +371,5 @@ for (const text of ['', 'did', '93kgx6x3']) {
   else console.log(`ok    search ${JSON.stringify(text)} -> nothing`);
 }
 
-console.log(`${cases.length + again.length + search.length + 3} cases, ${failed} failed`);
+console.log(`${cases.length + again.length + search.length + 4} cases, ${failed} failed`);
 process.exit(failed ? 1 : 0);
