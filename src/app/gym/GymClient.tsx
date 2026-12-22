@@ -6,7 +6,7 @@ import ExerciseDiagram from '@/components/training/ExerciseDiagram';
 import StationsTab from './StationsTab';
 import HomeTab, { type HomeLast } from './HomeTab';
 import { ringIn, stopRing, useWakeLock } from './clock-kit';
-import { keep, keptAll, letGo, newerElsewhere, type PendingWrite } from './outbox';
+import { keep, keptAll, letGo, newerElsewhere, tapped, type PendingWrite } from './outbox';
 import { ALL_HOME_MOVES, isHomeId, type HomeMove } from '@/lib/gym/home';
 import { logId, logName, type Station, type StationExercise } from '@/lib/gym/stations';
 import { shortDate } from '@/lib/format';
@@ -253,6 +253,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
      already logged. So the set inputs are disabled while this is 'loading', and a failed read is
      said on screen instead of being swallowed. */
   const [sessionRead, setSessionRead] = useState<'loading' | 'ready' | 'failed'>('loading');
+  /* The same, for an answer that comes back long after the render that sent it. */
+  const sessionReadRef = useRef(sessionRead);
+  useEffect(() => { sessionReadRef.current = sessionRead; }, [sessionRead]);
   const [readNonce, setReadNonce] = useState(0);
   /* THE PLAN READ FAILED, per kind of tab, since 2026-12-21. It was swallowed in all three places: every card
      came up with no weight and nothing said why. Said under the tabs, with a button that reads again. */
@@ -642,17 +645,20 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           const held = (await r.json().catch(() => null) as { held?: { weight: number | null; reps: number | null; done?: boolean } | null } | null)?.held ?? null;
           /* REFUSED TWICE, the box already held the saved set and he typed over half of it: the mix is nobody's
              set, so it is not handed back as one. The notice says it was not kept. */
-          const mixed = refusedRef.current.has(key);
+          const mixed = refusedRef.current.has(key) && sessionReadRef.current !== 'ready';
           refusedRef.current.add(key);
           if (held) confirmedRef.current.set(key, sigOf(held.weight, held.reps, held.done ?? (held.weight != null || held.reps != null)));
           revertSet(key);
           const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; done?: boolean; fillFor?: string | null };
-          /* Everything in it is saved already (an older half of the set the row holds): nothing to say. */
-          if (held && (b.weight != null || b.reps != null) && (b.weight == null || held.weight === b.weight)
-            && (b.reps == null || held.reps === b.reps)) return true;
           const did = !!b.done || (b.reps ?? 0) > 0;
+          const numbers = !!held && (b.weight ?? null) === held.weight && (b.reps ?? null) === held.reps;
+          /* NOTHING TO SAY ONLY WHEN ALL OF IT IS SAVED: the very same set, or a weight typed on the way to it. Reps
+             alone that match the saved ones may be another set he did (adversary, third round). */
+          if (held && (did ? numbers && (held.done === undefined || held.done === !!b.done) : b.weight != null && b.weight === held.weight)) return true;
           let went = b.date === date ? 'conflict' : null;
-          if (!mixed && did && !b.fillFor && b.date === date) {
+          /* Only while the quick log can add it: with the sets not loaded its button is off, and a reload empties
+             the box, so then the numbers are written down like the ones with no box. */
+          if (!mixed && did && !numbers && !b.fillFor && b.date === date && sessionReadRef.current === 'ready') {
             /* Only a line that READS BACK as this lift and this set (`sameAgainText` checks the round
                trip). No raw fallback: "Curl and Press 20x8" would log 20x8 under Press. With no such line
                the notice does not claim the numbers are in the box. */
@@ -666,7 +672,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           }
           /* NO BOX TO GO BACK TO (another day's set, a filled rest, a lift the quick log cannot name): written
              down in that day's notes. It was in no box, no storage and no row (adversary, 2026-12-21). */
-          if (!mixed && did && went !== 'conflict-back') { noteDownRef.current(p, held); went = 'conflict-note'; }
+          if (!mixed && did && !numbers && went !== 'conflict-back') { noteDownRef.current(p, held); went = 'conflict-note'; }
           /* The notice says where the numbers are only when they are there. */
           if (went) setRefusal(went);
         }
@@ -685,9 +691,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       }
       if (!r.ok) return failed(r.status === 401 ? 'locked' : `failed ${r.status}`);
       settle(key, p);
-      reopenDay(key, body, Date.now());
+      const now = performance.now();
+      reopenDay(key, body, now);
       const added = addedRef.current.get(key);
-      if (added) added.landed = Date.now();
+      if (added) added.landed = now;
       // Recorded here rather than at the call site, so a finish that goes out inside a queue flush
       // counts as landed and is never posted a second time. THIS page's finish only: a replayed
       // finish for another date must not stop today's from being sent.
@@ -705,7 +712,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const b = body as { weight?: unknown; reps?: unknown; done?: unknown };
         const sig = sigOf(b.weight, b.reps, b.done);
         confirmedRef.current.set(key, sig);
-        landedAtRef.current.set(key, Date.now());
+        landedAtRef.current.set(key, now);
         refusedRef.current.delete(key);
         if (requestedRef.current.get(key) === sig) requestedRef.current.delete(key);
       }
@@ -722,8 +729,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * the finish, which is why a locked phone logged a whole session into nothing and then said
    * "Session saved." Returning a boolean rather than throwing is deliberate: every caller has to
    * decide what to render, and a promise nobody awaited is exactly how this got shipped. */
-  const write = useCallback((key: string, url: string, body: unknown, after?: Promise<unknown>, at: number = Date.now()): Promise<boolean> => {
-    const p = { key, url, body, at };
+  const send = useCallback((p: PendingWrite, after?: Promise<unknown>): Promise<boolean> => {
+    const { key, body } = p;
     latestRef.current.set(key, p);
     /* KEPT FIRST, SENT SECOND (outbox.ts). A number he corrects replaces the one waiting at once. */
     owe(p);
@@ -749,6 +756,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     void link.finally(() => { if (inflightRef.current.get(key) === link) inflightRef.current.delete(key); });
     return link;
   }, [sendNow, reopenDay, owe]);
+  /* A tap: stamped here (`tapped`). A retry goes through `send` and keeps the time of its tap. */
+  const write = useCallback((key: string, url: string, body: object, after?: Promise<unknown>) => send(tapped(key, url, body), after), [send]);
 
   /* What to send for a write that waited: his, or the later number another tab of this page keeps for it. One the
      other tab has landed goes out all the same, and the server refuses the older tap. */
@@ -788,7 +797,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const flying = inflightRef.current.get(key);
         if (flying) { if (!(await flying)) allOk = false; continue; }
         const p = freshest(key);
-        if (!p || await write(p.key, p.url, p.body, undefined, p.at)) continue;
+        if (!p || await send(p)) continue;
         allOk = false;
         if (!NO_WAY_THROUGH.includes(lastFailRef.current ?? '')) continue;
         /* No signal, no answer or locked: the rest would only fail the same way, fifteen seconds each. They are
@@ -803,7 +812,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     /* Nothing failed and nothing is waiting: the banner goes. */
     if (allOk && failedRef.current.size === 0) setSaveErr(null);
     return allOk;
-  }, [write, freshest]);
+  }, [send, freshest]);
 
   /* WHAT WAITS FOR SIGNAL GOES OUT WHEN THERE IS SIGNAL, since 2026-12-21: when the phone says it is back
      online, when he comes back to the page, and once a minute while something waits. It waited for a tap on
@@ -1033,7 +1042,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       });
     };
 
-    const asked = Date.now();
+    /* `performance.now`, here and where a write lands: the phone's clock can step back between the two. */
+    const asked = performance.now();
     postJson('/gym/api/session', { date })
       .then((data) => {
         if (cancelled) return;
@@ -1345,9 +1355,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       /* The lead lift, when this set was done in its rest. Undefined everywhere else, and the route
          only accepts a non-empty string, so a prescribed set cannot acquire one by accident. */
       fillFor: fillFor ?? null,
-      /* The phone's time of logging, so a write that waits in the queue keeps it (route clamps it). It also ranks
-         the taps on one set: the server keeps the latest, whatever order they arrive in. */
-      loggedAt: new Date().toISOString(),
+      /* `loggedAt` is added by `write`: the time of the tap, kept by a write that waits (the route clamps it). It
+         ranks the taps on one set too: the server keeps the latest, whatever order they arrive in. */
       ...(ifEmpty || blind ? { ifEmpty: true } : {}),
     });
   }
@@ -1418,7 +1427,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       exerciseId: e.id, exerciseName: e.name, offPlan: true,
       weight: e.weight === '' ? null : Number(e.weight),
       reps: e.reps === '' ? null : Number(e.reps),
-      loggedAt: new Date().toISOString(),
     });
   }
 
@@ -1935,6 +1943,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       });
     }
     setQuick('');
+    /* The refused set the notice sent him here for is on its way as the next one: the notice is done. */
+    setRefusal((cur) => (cur === 'conflict-back' ? null : cur));
     setQuickDone(`Logged ${logged} set${logged === 1 ? '' : 's'}${toNote.length ? `, ${toNote.length} to notes` : ''}`);
   }
 

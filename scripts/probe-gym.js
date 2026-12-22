@@ -1714,14 +1714,16 @@
       const [w] = firstInputs(card);
       const banner = text($('.save-blocked'));
       const pv = $$('.extra-box .extra-item').map(text);
+      $$('.extra-box button').find((b) => /log it/i.test(text(b)))?.click(); await sleep(300);
+      const goneOnceLogged = !$('.save-blocked') && qb.value === '';
       type(qb, '');
       const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again|^ok$/i.test(text(b)));
       if (retry) retry.click();
       await waitFor(() => !$('.save-blocked'), 3000);
       return {
         pass: !!cleared0 && !!box && lines.length === 1 && w.value === '100' && /back in the quick log/i.test(banner || '')
-          && pv.length === 1 && !/^Note:/.test(pv[0]),
-        detail: { box, lines, cardWeight: w.value, banner, preview: pv },
+          && pv.length === 1 && !/^Note:/.test(pv[0]) && goneOnceLogged,
+        detail: { goneOnceLogged, box, lines, cardWeight: w.value, banner, preview: pv },
       };
     },
 
@@ -2687,6 +2689,37 @@
       return { pass: sent.length === 1 && sent[0] === 73 && left === 0 && /stays on this screen/i.test(said), detail: { sent, left, said } };
     },
 
+    /* THE PHONE'S CLOCK STEPS BACK (it sets itself from the network) between the weight and the reps. The reps read
+       as the older tap: not kept, and the kept half went over the set (adversary, third round, 2026-12-21). */
+    async aClockThatStepsBackLosesNothing() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const [w, r] = firstInputs(weightedCard());
+      const was = [w.value, r.value];
+      const real = Date.now;
+      let kept = null; let sent = []; let shown = '';
+      state.mode = 'offline';
+      try {
+        type(w, '60'); blur(w); await sleep(200);
+        Date.now = () => real.call(Date) - 30_000;
+        type(r, '8'); blur(r); await sleep(200);
+        const b = queuedWrites('set:')[0]?.body; kept = b && [b.weight, b.reps];
+        state.mode = 'ok';
+        const mark = since();
+        window.dispatchEvent(new Event('online')); await waitFor(() => !$('.save-blocked'), 2000); await sleep(150);
+        type(w, '61'); blur(w); await sleep(250);
+        sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
+        shown = [w.value, r.value].join('x');
+      } finally { Date.now = real; state.mode = 'ok'; }
+      type(w, was[0]); blur(w); type(r, was[1]); blur(r); await sleep(300); await drain();
+      const times = sent.map((b) => Date.parse(b.loggedAt));
+      return {
+        pass: String(kept) === '60,8' && sent.length === 2 && String([sent[0].weight, sent[0].reps]) === '60,8' && sent[1].weight === 61 && times[1] > times[0] && shown === '61x8',
+        detail: { kept, sent: sent.map((b) => [b.weight, b.reps, b.loggedAt]), shown },
+      };
+    },
+
     /* A NOTE THAT LANDED IS CLOSED. The next one starting with the same words was sent as more of it, and the two
        were one row. */
     async theNextNoteIsAnotherNote() {
@@ -2734,18 +2767,30 @@
         const waits = [w2.value, r2.value].join('x');
         type(r2, '5'); blur(r2); await sleep(300);
         const b = mark2().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
-        const his = /70x5/.test($('.quick-box').value) && !/60x5/.test($('.quick-box').value);
+        /* The quick log cannot add anything until the sets have loaded, and a reload empties it: written down. */
+        const notes = () => mark2().filter((c) => c.url.includes('/gym/api/note')).map((c) => c.body.body);
+        const his = notes().length === 1 && /70 kg x 5/.test(notes()[0]) && $('.quick-box').value === '' && /in your notes/i.test(text($('.save-blocked')) ?? '');
         const shows = [w2.value, r2.value].join('x');
         /* The box holds the saved set now. Typing in it is still no permission to change it, and the mix of the
            two is nobody's set: refused again, it is not handed back. */
         state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 60, reps: 8 } } });
-        const before = $('.quick-box').value;
         type(r2, '6'); blur(r2); await sleep(300);
         const c3 = mark2().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body).at(-1);
-        under = { early, waits, sent: b.map((x) => [x.weight, x.reps, x.ifEmpty]), his, shows, mixed: [c3?.reps, c3?.ifEmpty, $('.quick-box').value === before] };
+        const mixed = [c3?.reps, c3?.ifEmpty, notes().length === 1];
+        /* REPS ALONE, the same as the saved ones: another set of 8 he did. The box turned into the saved 60 x 8 and
+           nothing was said. */
+        await drain();
+        const row3 = $$('.ex[data-slot]').flatMap((c) => $$('.set-row', c)).reverse()
+          .find((x) => { const [a, c] = $$('input', x); return a && c && x !== row && x !== row2 && !a.disabled && a.value === '' && c.value === ''; });
+        const [, r3] = $$('input', row3);
+        const mark3 = since();
+        state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 60, reps: 8, done: true } } });
+        type(r3, '8'); blur(r3); await sleep(300);
+        const repsAlone = !!$('.save-blocked') && mark3().some((c) => c.url.includes('/gym/api/note'));
+        under = { early, waits, sent: b.map((x) => [x.weight, x.reps, x.ifEmpty]), his, shows, mixed, repsAlone };
       } finally { state.sessionFail = false; type($('.quick-box'), ''); await drain(); await rehydrate(); }
       return { pass: failed && sent.length === 1 && sent[0].ifEmpty === true && under?.early === 0 && under.waits === '70x'
-        && JSON.stringify(under.sent) === '[[70,5,true]]' && under.his && under.shows === '60x8' && JSON.stringify(under.mixed) === '[6,true,true]', detail: { failed, sent: sent.map((x) => [x.reps, x.ifEmpty]), under } };
+        && JSON.stringify(under.sent) === '[[70,5,true]]' && under.his && under.shows === '60x8' && JSON.stringify(under.mixed) === '[6,true,true]' && under.repsAlone, detail: { failed, sent: sent.map((x) => [x.reps, x.ifEmpty]), under } };
     },
 
     /* A REFUSAL STAYS UNTIL HE HAS READ IT. The next set that landed took the notice away, and nothing on the

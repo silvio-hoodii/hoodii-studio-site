@@ -94,8 +94,8 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   "how do i edit one that I added already that 36 24 is duplicated"). The "Did something else" box has
   no `<datalist>` (a phone draws it as a native list): `searchLifts` hits show as buttons and a tap
   keeps the hit's id (`extraPick`). Each extra set has "edit", then "take it out, numbers back in the
-  box": `removeOffPlan` on `/gym/api/set` deletes the newest off-plan, non-fill row with that lift and
-  those numbers on that date (`deleteOffPlanSet`), after any add of that lift in flight or queued.
+  box": `removeOffPlan` on `/gym/api/set` deletes that set by its key (`deleteOffPlanSet`; a row from before
+  2026-12-21 has none and goes by its lift, numbers and date), after its add if that is in flight.
   The rest fill ("Do something in the rest?") has the same search above its legal list. "Other lift"
   shows a hit it cannot use greyed with where it is ("on its own card today") instead of dropping it.
   Plate-loaded lat pulldown and chest-supported row (`plate-lat-pulldown`, `plate-chest-row`, kg a
@@ -368,8 +368,8 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
 - **Home and Stations sets are not gym extras.** `log.ts` splits `hm-`/`st-` into `awayLogged`;
   `/gym/log` marks the day "+ home" and lists them last. Check in `home.test.ts`.
 - **No `<datalist>` picker anywhere on /gym** (his #108, search as he types). Check in `home.test.ts`.
-- **The set route refuses weight or reps outside 0 to 1000**, and the extra box needs a name and a
-  number (reps 1 to 200 or a weight).
+- **The set route refuses weight or reps outside 0 to 1000**, and the extra box needs a name and
+  reps (or seconds) from 1 to 600.
 - **A rung within 3% counts as earned** (2026-12-21, F7): `RUNG_TOLERANCE` 0.97 in `progression.ts`,
   the same constant in `scripts/check-ladder.mjs`; `progression.test.ts` fails if they differ. One rep
   is about 3.3% of Epley, so a finer test held him a week on noise (incline 28 x 10/10/10 now goes to 30).
@@ -383,6 +383,84 @@ taking notes". From 11-22 to 12-03 most of every session came in through the not
   pre-push hook presses the buttons. `--no-probe` skips it and the closing line says so.
 - **Emptying both boxes of a ticked set unticks it**; the Finish count includes sets shown as
   "Logged as X" on the card; a card note draft survives opening another card's note.
+
+### Rules added by the 2026-12-21 audit (each has its executing check)
+
+- **What went wrong is said once, under the tabs, for every tab.** `SaveBlocked`, "Today's logged sets did
+  not load" and "Your last numbers did not load" sat inside the gym-day block, so on Free, Home, Stations and
+  a folded day a refused set read as logged. Do not move them back into a tab. Probe:
+  `aFailedSaveIsSaidOnEveryTab`, `aRefusedNoteOnAFoldedDayIsSaid`, `aFailedPlanReadIsSaidAndRetried`.
+- **One tap is one row.** Every added set and every note goes out with its queue key, stored as `client_key`
+  (unique, null on card sets and on older rows). The same key twice is one row; "take it out" deletes by key;
+  a note sent again with more words after the same start replaces itself. A new write that APPENDS must carry
+  a key: `appendSet` in GymClient is the only place that adds a set, `draftKey` / `noteKey` the only ones
+  for notes. Probe: `oneTapIsOneRow`, `oneDraftIsOneNote`, `twoLinesOfOneLiftAllWaitOffline`.
+- **KEPT FIRST, SENT SECOND** (`src/app/gym/outbox.ts`). Every write is stored on the phone at the tap, one storage
+  entry per write (`gym:out:<key>`), and let go only when what the server confirmed is what is kept (`owe`,
+  `settle`). An adversary lost his words five ways with real writes on the versions before it: a late failure put
+  the old text back and the retry sent it over the new; a send that hung was kept nowhere; one tab rewrote the queue
+  another tab had waiting; a box that had not loaded overwrote the saved set; words added to a card's note went with
+  the box. **Never put a body back into the queue from a failed send, and never write the queue as one list.** The
+  first of those was put there by the fix for something else, hours earlier: a change here gets an adversary with
+  real writes on a scratch branch, not only the probe. Probe: `aLateFailureNeverPutsOldWordsBack`,
+  `everyWriteIsKeptFromTheTap`, `anotherTabsWaitingSetsAreLeftAlone`, `aFullDeviceNeverSendsTheOlderNumber`,
+  `wordsAddedWhileACardNoteIsSentStay`, `theNextNoteIsAnotherNote`.
+- **THE LATEST TAP ON A SET WINS, AND THE DATABASE DECIDES IT** (`gym_set.tapped_at`, the last clause of
+  `upsertSet`). A card set is written several times (weight, reps, tick, a correction), and on a bad signal, in a
+  second tab or in a queue from yesterday the older one can arrive last. The page tried to work out which was newer
+  from its own storage and three guesses each lost a set. It guesses nothing now: a write goes out until the server
+  answers. `logged_at` is when the set was DONE and stays put on a correction; `tapped_at` is when these numbers
+  were typed. An agent writing `gym_set` by SQL leaves `tapped_at` alone.
+  The time is stamped in one place (`tapped` in `outbox.ts`) and never goes backwards on this phone: phones set
+  their clock from the network, and one step back made the reps older than the weight. Probe:
+  `aClockThatStepsBackLosesNothing`.
+- **A refused set is said until he taps OK, and its numbers are always somewhere**: back in the quick log box, or, when
+  that box cannot take them (another day's set, a filled rest, the day's sets not loaded), a note under that day ("Not saved on its card, which already
+  had ..."). `refusal` is apart from `saveErr` on purpose: as one state, the next set that landed took the notice
+  away. An agent reading such a note asks nothing of him: it decides which numbers stand from the day's other rows.
+  Probe: `aRefusalStaysUntilHeTapsIt`, `queueSurvivesReload`.
+- **What landed after a session read was asked wins over its answer** (`landedAtRef`, the rule `addedRef` has for
+  added sets). Probe: `aSetThatLandsDuringTheReadStays`.
+- **A send gives up after 15 s** (`SEND_MS`) and the notice says the server did not answer. Probe:
+  `anAnswerThatNeverComesIsSaid`.
+- **A box that did not load is not an empty set.** After a failed read a card set goes out with `ifEmpty`; refused,
+  the saved set shows and his numbers go to the notes. A weight alone waits for its reps then. Probe: `aBoxThatDidNotLoadNeverOverwrites`.
+- **A note row only takes the same words or more** (`starts_with` in `addNote`).
+- **The column goes live before the code that reads it**: `scripts/guard-schema.mjs` (pre-push) reads what
+  `content/gym/schema.sql` adds and refuses while the live database lacks it.
+- **What waits for signal goes out by itself**: on `online`, on coming back to the page, once a minute while
+  something waits. Never a Finish, never on a locked device. Probe: `whatWaitsGoesOutWhenTheSignalIsBack`.
+- **One flush of the queue at a time, each entry as it is at its turn** (`retryPending`), stopping at the first send
+  that cannot get through. It walked a copy: a number corrected meanwhile was overwritten by the old one. Probe: `aRetrySendsTheNewestNumberOnce`.
+- **What this page added stays listed until a read asked after it landed** (`addedRef`); after that the server's
+  answer is the truth, so a set taken out on another device goes.
+- **Appends retry an index race** (`appendOffPlanSet`): a quick-log line sends its sets at once and two inserts
+  can read the same max. Checked with real writes on a scratch Neon branch, eight at once, five times.
+- **No number, no tick.** A tick needs a weight on a loaded lift and reps on any lift, on cards and in the rest
+  fills (`missingNumber`). Probe: `anEmptyFillTickWritesNothing`.
+- **An extra that is a card today goes to its card**, like the quick log, unless that lift already has extra sets
+  today (they hold the card's first numbers). The extra box always needs reps: an add leaves the weight in it, so
+  a second tap logged a set with none. Probe: `anExtraThatIsOnACardFillsTheCard`,
+  `anExtraAlreadyLoggedAsOneStaysAnExtra`.
+- **A finished day stays finished after a reload**: the session read returns the days that ended
+  (`getEndedDays`: only an ending he pressed, not one the next session wrote over a day left open). A set done
+  after it opens the day again, or there is no Finish left to press. Probe: `aFinishedDayStaysFinishedAfterAReload`.
+- **The rest timer rings and holds the screen on** (`src/app/gym/clock-kit.ts`, shared with Home and Stations).
+  The sound is handed to the browser at the tick, so it plays with the page behind another app. Probe:
+  `theRestTimerRingsAndKeepsTheScreenOn` (asserts the schedule, not that a phone was heard).
+- **Four or more reps under the range asks what that session says he can do** (`farShort` in `progression.ts`):
+  his best set's estimated max at the bottom of the range, at most 90% of what he lifted, never a heavier weight
+  proven weeks ago. Leg press 170 x 5/5/5 on a 10 floor was asked for 170 x 6 and is now 145 x 10 (it moves in
+  fives: plates on both sides, no 1.25). A nearer miss still holds.
+- **No ask goes under the empty bar** (`barUnder` in `ladder.ts`, applied in the plan route).
+- **Reps in seconds must say `timed: true`** (`validate.mjs`); Lower 2's suitcase carry did not. A loaded carry
+  after a gap comes back with its weight, about 10% under.
+- **"Last time" and "instead" show what he did, sets filled in from notes included**, marked `~` (`DID` in
+  `db.ts`). Progression still reads `HISTORY`.
+- **Time on /gym and /gym/log is the watch, or first to last logged set** (`SET_SPAN` in `log.ts`; blank under
+  ten minutes or over four hours). The watch has sent no lifting since 2026-10-12.
+- **Decided, not built: a service worker.** Without signal the page he has open keeps working and keeps its
+  queue; only a cold open with no signal fails, and a cached page would show an old plan as today's.
 
 ## CO-BUILDING WITH HIM, rather than designing for him
 

@@ -34,6 +34,28 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** An entry from an old list has no `at`; its set says when it was logged. */
 const tapOf = (p: PendingWrite): number => p.at ?? (Date.parse(String((p.body as { loggedAt?: unknown } | null)?.loggedAt)) || 0);
 
+const LAST = 'gym:last-tap';
+let last = 0;
+/** WHEN HE TAPPED IT, LATER THAN EVERY TAP BEFORE IT ON THIS PHONE, whatever its clock does. A phone sets its clock
+ *  from the network, and one step back between the weight and the reps made the reps the older tap: the kept half
+ *  went over the set (adversary, third round). A last tap hours ahead was a wrong clock since put right: ignored,
+ *  but never earlier than what this very set already has kept. */
+function tapTime(key: string): number {
+  const now = Date.now();
+  try { last = Math.max(last, Number(localStorage.getItem(LAST)) || 0); } catch { /* this page's own */ }
+  if (last > now + 6 * 3600e3) last = 0;
+  last = Math.max(now, last + 1);
+  try { localStorage.setItem(LAST, String(last)); } catch { /* this page's own */ }
+  const there = keptNow(key);
+  return Math.max(last, there ? tapOf(there) + 1 : 0);
+}
+/** One tap, stamped. The only place a write gets its time, so the time the server ranks by and the one kept on the
+ *  phone cannot differ. */
+export function tapped(key: string, url: string, body: object): PendingWrite {
+  const at = tapTime(key);
+  return { key, url, at, body: /^(set|extra):/.test(key) ? { ...body, loggedAt: new Date(at).toISOString() } : body };
+}
+
 /** What the device holds for this key now, whichever tab wrote it. */
 export function keptNow(key: string): PendingWrite | null {
   try {

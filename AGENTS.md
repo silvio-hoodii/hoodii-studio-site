@@ -90,7 +90,8 @@ Production deploys from `main`: `git push origin main` is the deploy, and there 
    you push, so a red result may be a file you have not pulled.
 3. Push. `.githooks/pre-push` (wired with `git config core.hooksPath .githooks`) runs
    `node scripts/guard-live-session.mjs` first, which refuses while a workout is open (`GYM_GUARD_OFF=1`
-   for an abandoned session), then `node scripts/verify.mjs`. Any failure blocks the push. Never
+   for an abandoned session), then `node scripts/guard-schema.mjs`, which refuses while the live database lacks a
+   column `content/gym/schema.sql` adds, then `node scripts/verify.mjs`. Any failure blocks the push. Never
    `--no-verify`; a failing gate is a finding.
 4. Run `node scripts/wait-deploy.mjs --url <path> --expect "<text your change produces>"` in the
    background and carry on. Never a `curl` + `sleep` loop: the previous build serves 200 the whole time.
