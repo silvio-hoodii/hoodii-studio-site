@@ -68,6 +68,11 @@ alter table gym_set add column if not exists unit text not null default 'kg';
  * have their own key (date, exercise, index), and for every row before that day: nulls never collide. */
 alter table gym_set add column if not exists client_key text;
 create unique index if not exists gym_set_client_key on gym_set (client_key);
+/* WHEN HE TAPPED THE NUMBERS THIS ROW HOLDS, on the phone's clock, since 2026-12-21. A card set is written several
+ * times (weight, reps, tick, a correction) and on a bad signal an older write can arrive last. upsertSet refuses a
+ * write tapped before the one the row holds. Not logged_at, which stays at the time the set was DONE when a number
+ * is corrected. Null on every row before that day and on added sets, which are never rewritten. */
+alter table gym_set add column if not exists tapped_at timestamptz;
 create index if not exists gym_set_ex_date on gym_set (exercise_id, date);
 create index if not exists gym_set_date    on gym_set (date);
 

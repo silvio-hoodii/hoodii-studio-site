@@ -6,7 +6,7 @@ import ExerciseDiagram from '@/components/training/ExerciseDiagram';
 import StationsTab from './StationsTab';
 import HomeTab, { type HomeLast } from './HomeTab';
 import { ringIn, stopRing, useWakeLock } from './clock-kit';
-import { goneElsewhere, keep, keptAll, letGo, newerElsewhere, type PendingWrite } from './outbox';
+import { keep, keptAll, letGo, newerElsewhere, type PendingWrite } from './outbox';
 import { ALL_HOME_MOVES, isHomeId, type HomeMove } from '@/lib/gym/home';
 import { logId, logName, type Station, type StationExercise } from '@/lib/gym/stations';
 import { shortDate } from '@/lib/format';
@@ -425,6 +425,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   const requestedRef = useRef<Map<string, string>>(new Map());
   /* Refused with a set already there, and not read or saved since: see `ifEmpty` in autosave. */
   const refusedRef = useRef<Set<string>>(new Set());
+  /* When each card set landed: a session read asked before that does not know it. */
+  const landedAtRef = useRef<Map<string, number>>(new Map());
   /* Why the last write failed, so the line under the finish button can say the true thing. */
   const lastFailRef = useRef<string | null>(null);
   const [queueKept, setQueueKept] = useState(true);
@@ -434,6 +436,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * component built to stop the UI asserting unconfirmed things must not assert one itself. */
   const [pendingSets, setPendingSets] = useState(0);
   const [saveErr, setSaveErr] = useState<string | null>(null);
+  /* A SET THAT WAS REFUSED, AND WHERE ITS NUMBERS WENT. Apart from `saveErr` (something is waiting) since
+     2026-12-21: they were one, so the next set that landed took the refusal off the screen and nothing said that
+     one was not saved. Only his tap on the notice takes it down. */
+  const [refusal, setRefusal] = useState<string | null>(null);
   /* Per day (2026-12-04): a refusal on one day's Finish showed under every tab's Finish. */
   const [finishBlocked, setFinishBlocked] = useState<{ day: string; reason: string } | null>(null);
   const [note, setNote] = useState('');
@@ -448,7 +454,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
      second Save (or Finish, which saves it too) put it in twice. The same words, or those words with more
      after them, go out under the draft's first key and the server keeps one row. Anything else is another
      note. '' is the box at the end; a card's box goes by its slot. */
-  const drafts = useRef<Record<string, { key: string; sent: string; landed: boolean }>>({});
+  const drafts = useRef<Partial<Record<string, { key: string; sent: string; landed: boolean }>>>({});
   function draftKey(box: string, body: string): string {
     const d = drafts.current[box];
     /* The same words again AFTER they landed were typed again: the box empties when a note lands. */
@@ -533,15 +539,16 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     pendingRef.current.set(p.key, p);
     setQueueKept(keep(p));
   }, []);
-  /* No longer owed. With the body that was answered, only if that is still the newest: a number typed while the
-     older one was on its way stays owed. */
-  const settle = useCallback((key: string, answered?: unknown) => {
+  /* No longer owed. With the write that was answered, only if that is still the newest: a number typed while the
+     older one was on its way stays owed. Nothing left waiting: the notice goes. */
+  const settle = useCallback((key: string, answered?: PendingWrite) => {
     const cur = pendingRef.current.get(key);
-    if (answered !== undefined && cur && cur.body !== answered) return;
+    if (answered && cur && cur.body !== answered.body) return;
     pendingRef.current.delete(key);
     failedRef.current.delete(key);
     letGo(key, answered);
     setPendingSets(countSets());
+    if (failedRef.current.size === 0) setSaveErr(null);
   }, []);
 
   /* Puts a saved value in a card's box. Only for this page's own date. */
@@ -563,6 +570,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   }, [showSet]);
   /* A note that landed, whichever send carried it: `noteLanded` below, kept current by an effect. */
   const noteLandedRef = useRef<(key: string, sent: string) => void>(() => {});
+  /* A refused set whose numbers have no box to go back to is written down as a note, through the same `write`. */
+  const noteDownRef = useRef<(p: PendingWrite, held: { weight: number | null; reps: number | null } | null) => void>(() => {});
 
   /* A SET DONE AFTER A FINISH OPENS THE DAY AGAIN (adversary, 2026-12-21). The server already reads it so (its
      ending is older than its last set); the page kept "Session saved" and had no Finish left to press. A
@@ -580,7 +589,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
   }, [date]);
 
   /* One POST, and what its answer means for the queue. Called only through `write` below. */
-  const sendNow = useCallback(async (key: string, url: string, body: unknown): Promise<boolean> => {
+  const sendNow = useCallback(async (p: PendingWrite): Promise<boolean> => {
+    const { key, url, body } = p;
     /* It is owed already, and maybe with newer numbers by now, so nothing is put back here. Not owed any more:
        he took it out while it was on its way. */
     const failed = (reason: string) => {
@@ -596,7 +606,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     try {
       const r = await fetch(url, {
         method: 'POST',
-        signal: AbortSignal.timeout(SEND_MS),
+        /* Checked: on a browser without it every save would throw here and read as "no connection". */
+        signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(SEND_MS) : undefined,
         headers: { 'Content-Type': 'application/json' },
         /* An added set and a note say which tap they are, so the server keeps one row however often it is
            sent. Here and not in the callers: a write queued by an older version of the page has a key too. */
@@ -610,7 +621,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
          old behaviour: queue and retry. */
       if (r.status === 409) {
         if (superseded()) { lastFailRef.current = 'conflict'; return false; }
-        settle(key, body);
+        settle(key, p);
         if (key.startsWith('finish:')) {
           lastFailRef.current = 'nothing';
           const d409 = String((body as { day?: unknown }).day ?? '');
@@ -618,7 +629,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
           return false;
         }
         lastFailRef.current = 'conflict';
-        let putBack = false;
         if (key.startsWith('set:')) {
           /* THE BOX SHOWS WHAT THE SERVER HOLDS, AND HIS NUMBERS COME BACK TO THE QUICK LOG (2026-12-04,
              adversary #9 of 12-03). The revert used to fall back to an empty box when this device had
@@ -629,42 +639,52 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
              quick-log set, a replayed queued one included. Any card set, quick-log or typed into a card box
              (the revert puts the server's row in the box, so the typed number would exist nowhere), but
              not a fill set (it would come back as a card set) and only for this page's date. */
-          const held = (await r.json().catch(() => null) as { held?: { weight: number | null; reps: number | null } | null } | null)?.held;
+          const held = (await r.json().catch(() => null) as { held?: { weight: number | null; reps: number | null; done?: boolean } | null } | null)?.held ?? null;
+          /* REFUSED TWICE, the box already held the saved set and he typed over half of it: the mix is nobody's
+             set, so it is not handed back as one. The notice says it was not kept. */
+          const mixed = refusedRef.current.has(key);
           refusedRef.current.add(key);
-          if (held) confirmedRef.current.set(key, sigOf(held.weight, held.reps, held.weight != null || held.reps != null));
+          if (held) confirmedRef.current.set(key, sigOf(held.weight, held.reps, held.done ?? (held.weight != null || held.reps != null)));
           revertSet(key);
-          const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; fillFor?: string | null };
-          if (!b.fillFor && b.date === date && (b.weight != null || b.reps != null)
-            && !(held && held.weight === b.weight && held.reps === b.reps)) {
+          const b = body as { date?: string; exerciseId?: string; exerciseName?: string; weight?: number | null; reps?: number | null; done?: boolean; fillFor?: string | null };
+          /* Everything in it is saved already (an older half of the set the row holds): nothing to say. */
+          if (held && (b.weight != null || b.reps != null) && (b.weight == null || held.weight === b.weight)
+            && (b.reps == null || held.reps === b.reps)) return true;
+          const did = !!b.done || (b.reps ?? 0) > 0;
+          let went = b.date === date ? 'conflict' : null;
+          if (!mixed && did && !b.fillFor && b.date === date) {
             /* Only a line that READS BACK as this lift and this set (`sameAgainText` checks the round
                trip). No raw fallback: "Curl and Press 20x8" would log 20x8 under Press. With no such line
                the notice does not claim the numbers are in the box. */
             const sets = [{ weight: b.weight ?? null, reps: b.reps ?? null }];
             const line = sameAgainText([{ id: String(b.exerciseId ?? ''), name: String(b.exerciseName ?? ''), sets }], quickIndex, quickPreferRef.current);
             if (line) {
-              putBack = true;
+              went = 'conflict-back';
               setQuickDone(null);
               setQuick((cur) => [cur, line].filter((x) => x.trim()).join('\n'));
             }
           }
+          /* NO BOX TO GO BACK TO (another day's set, a filled rest, a lift the quick log cannot name): written
+             down in that day's notes. It was in no box, no storage and no row (adversary, 2026-12-21). */
+          if (!mixed && did && went !== 'conflict-back') { noteDownRef.current(p, held); went = 'conflict-note'; }
+          /* The notice says where the numbers are only when they are there. */
+          if (went) setRefusal(went);
         }
-        /* The notice promises the numbers are in the box only when they are. */
-        setSaveErr(putBack ? 'conflict-back' : 'conflict');
         return false;
       }
       /* 400 IS NOT RETRIED EITHER (2026-12-20): the route refuses a number no set can have, and the
          same body would be refused on every replay. Dropped, the box goes back to the server's value. */
       if (r.status === 400) {
         if (superseded()) { lastFailRef.current = 'conflict'; return false; }
-        settle(key, body);
+        settle(key, p);
         if (key.startsWith('set:')) revertSet(key);
         if (addedRef.current.delete(key)) setExtraLog((prev) => prev.filter((x) => x.key !== key));
         lastFailRef.current = 'conflict';
-        setSaveErr('refused');
+        setRefusal('refused');
         return false;
       }
       if (!r.ok) return failed(r.status === 401 ? 'locked' : `failed ${r.status}`);
-      settle(key, body);
+      settle(key, p);
       reopenDay(key, body, Date.now());
       const added = addedRef.current.get(key);
       if (added) added.landed = Date.now();
@@ -685,11 +705,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const b = body as { weight?: unknown; reps?: unknown; done?: unknown };
         const sig = sigOf(b.weight, b.reps, b.done);
         confirmedRef.current.set(key, sig);
+        landedAtRef.current.set(key, Date.now());
         refusedRef.current.delete(key);
         if (requestedRef.current.get(key) === sig) requestedRef.current.delete(key);
       }
       if (key.startsWith('note:')) noteLandedRef.current(key, String((body as { body?: unknown }).body ?? ''));
-      if (failedRef.current.size === 0) setSaveErr(null);
       return true;
     } catch (e) {
       return failed(e instanceof DOMException && e.name === 'TimeoutError' ? 'slow' : 'offline');
@@ -702,8 +722,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * the finish, which is why a locked phone logged a whole session into nothing and then said
    * "Session saved." Returning a boolean rather than throwing is deliberate: every caller has to
    * decide what to render, and a promise nobody awaited is exactly how this got shipped. */
-  const write = useCallback((key: string, url: string, body: unknown, after?: Promise<unknown>): Promise<boolean> => {
-    const p = { key, url, body };
+  const write = useCallback((key: string, url: string, body: unknown, after?: Promise<unknown>, at: number = Date.now()): Promise<boolean> => {
+    const p = { key, url, body, at };
     latestRef.current.set(key, p);
     /* KEPT FIRST, SENT SECOND (outbox.ts). A number he corrects replaces the one waiting at once. */
     owe(p);
@@ -723,24 +743,18 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       // An earlier link already sent the newest body for this key: report how that went.
       if (!next) return before ?? true;
       latestRef.current.delete(key);
-      return sendNow(next.key, next.url, next.body);
+      return sendNow(next);
     })();
     inflightRef.current.set(key, link);
     void link.finally(() => { if (inflightRef.current.get(key) === link) inflightRef.current.delete(key); });
     return link;
   }, [sendNow, reopenDay, owe]);
 
-  /* What to send for a write that waited. Another tab of this page may have corrected it (send that) or landed it
-     (send nothing: an old number would go over a newer one). A set or a finish only: an added set and a note are
-     one row per key, so sending those once too often costs nothing and not sending one could. */
+  /* What to send for a write that waited: his, or the later number another tab of this page keeps for it. One the
+     other tab has landed goes out all the same, and the server refuses the older tap. */
   const freshest = useCallback((key: string): PendingWrite | null => {
     const own = pendingRef.current.get(key);
     if (!own) return null;
-    if (/^(set|finish):/.test(key) && goneElsewhere(key)) {
-      requestedRef.current.delete(key);
-      settle(key);
-      return null;
-    }
     const newer = newerElsewhere(own);
     if (!newer) return own;
     pendingRef.current.set(key, newer);
@@ -751,7 +765,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       showSet(key, sig);
     }
     return newer;
-  }, [settle, showSet]);
+  }, [showSet]);
 
   /* Send everything owed. What fails stays owed, so a partial flush leaves the banner up with an honest count
    * rather than silently dropping the rest.
@@ -774,7 +788,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         const flying = inflightRef.current.get(key);
         if (flying) { if (!(await flying)) allOk = false; continue; }
         const p = freshest(key);
-        if (!p || await write(p.key, p.url, p.body)) continue;
+        if (!p || await write(p.key, p.url, p.body, undefined, p.at)) continue;
         allOk = false;
         if (!NO_WAY_THROUGH.includes(lastFailRef.current ?? '')) continue;
         /* No signal, no answer or locked: the rest would only fail the same way, fifteen seconds each. They are
@@ -786,8 +800,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         break;
       }
     } finally { flushRef.current = null; done(); }
-    /* Nothing failed and nothing is waiting: the banner goes. After a 409 nothing is owed any more and "Try
-       again" used to leave the conflict notice up with nothing to try. */
+    /* Nothing failed and nothing is waiting: the banner goes. */
     if (allOk && failedRef.current.size === 0) setSaveErr(null);
     return allOk;
   }, [write, freshest]);
@@ -801,7 +814,6 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     let busy = false;
     const again = () => {
       if (busy || finishingRef.current || document.visibilityState !== 'visible' || lastFailRef.current === 'locked') return;
-      /* Nothing waiting: the notice is about a refused set, and it stays until he has read it. */
       const waiting = (k: string) => failedRef.current.has(k) && !k.startsWith('finish:');
       if (![...failedRef.current].some(waiting)) return;
       busy = true;
@@ -1027,6 +1039,11 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         if (cancelled) return;
         if (!Array.isArray(data.sets)) { setSessionRead('failed'); applySwaps({}); return; }
         setSessionRead('ready');
+        refusedRef.current.clear();
+        /* WHAT LANDED AFTER THIS READ WAS ASKED IS NEWER THAN ITS ANSWER, since 2026-12-21, the rule the added sets
+           already had. The box came up empty over a set just saved, and the next number typed replaced it. */
+        const landedSince = [...landedAtRef.current].filter(([, at]) => at > asked)
+          .map(([k]) => [k, confirmedRef.current.get(k) ?? EMPTY_SIG] as const);
         /* Added to what this page finished, never taken away: a finish still on its way is not in the answer. */
         for (const f of (Array.isArray(data.finished) ? data.finished : []) as { day: string; status: string | null }[]) {
           if ((reopenedRef.current.get(f.day) ?? 0) > asked) continue;
@@ -1137,7 +1154,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
              queued is not in the table yet, so switching tabs and back showed the older number from
              the server and then replayed the newer one under it. Anything asked of the server and not
              yet confirmed is laid over what it returned. */
-          for (const [key, sig] of requestedRef.current) {
+          for (const [key, sig] of [...landedSince, ...requestedRef.current]) {
             const [, d, effId, idxStr] = key.split(':');
             if (d !== date || !effId || idxStr == null) continue;
             const arr = next[effId] ? [...next[effId]!] : [];
@@ -1149,7 +1166,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         /* What the server holds, per set, for the blur check. Card rows only: an off-plan row has no
            box on a card. */
         for (const s of rows.filter((r) => !r.off_plan || (r.fill_for && fillIds.has(r.exercise_id)))) {
-          confirmedRef.current.set(`set:${date}:${s.exercise_id}:${s.set_idx - 1}`, sigOf(s.weight, s.reps, s.done));
+          const k = `set:${date}:${s.exercise_id}:${s.set_idx - 1}`;
+          if ((landedAtRef.current.get(k) ?? 0) <= asked) confirmedRef.current.set(k, sigOf(s.weight, s.reps, s.done));
         }
         const fromLog: Record<string, Alt | null> = {};
         /* THE LIFT DONE MOST RECENTLY IN A SLOT IS THE ONE ON ITS CARD (2026-12-04). Rebuilt from rows:
@@ -1303,6 +1321,14 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
        or failing that what the server confirmed, or failing that an empty set. */
     const sig = sigOf(entry.weight, entry.reps, entry.done);
     if (sig === (requestedRef.current.get(key) ?? confirmedRef.current.get(key) ?? EMPTY_SIG)) return null;
+    /* A BOX THAT DID NOT LOAD IS NOT AN EMPTY SET (adversary, 2026-12-21): after a failed read the boxes are
+       open and empty, and a number typed in one replaced the set saved there. Only if nothing is there, until a
+       read or a save has said what is; refused, his numbers come back in the quick log box. A refusal shows the
+       saved set in the box, maybe under his finger, so it is no permission to change it either. */
+    const blind = sessionRead !== 'ready' && (!confirmedRef.current.has(key) || refusedRef.current.has(key));
+    /* And a weight alone waits for its reps then: refused halfway, the box would change under his finger and the
+       rest of what he types would make a set he never did. */
+    if (blind && !performed(entry) && !requestedRef.current.has(key)) return null;
     if (isSkipped(slotId) && performed(entry)) setSkip(slotId, false);
     requestedRef.current.set(key, sig);
     return write(key, '/gym/api/set', {
@@ -1319,13 +1345,10 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       /* The lead lift, when this set was done in its rest. Undefined everywhere else, and the route
          only accepts a non-empty string, so a prescribed set cannot acquire one by accident. */
       fillFor: fillFor ?? null,
-      /* The phone's time of logging, so a write that waits in the queue keeps it (route clamps it). */
+      /* The phone's time of logging, so a write that waits in the queue keeps it (route clamps it). It also ranks
+         the taps on one set: the server keeps the latest, whatever order they arrive in. */
       loggedAt: new Date().toISOString(),
-      /* A BOX THAT DID NOT LOAD IS NOT AN EMPTY SET (adversary, 2026-12-21): after a failed read the boxes are
-         open and empty, and a number typed in one replaced the set saved there. Only if nothing is there, until
-         a read or a save has said what is; refused, his numbers come back in the quick log box. A refusal shows
-         the saved set in the box, maybe under his finger, so it is no permission to change it either. */
-      ...(ifEmpty || (sessionRead !== 'ready' && (!confirmedRef.current.has(key) || refusedRef.current.has(key))) ? { ifEmpty: true } : {}),
+      ...(ifEmpty || blind ? { ifEmpty: true } : {}),
     });
   }
 
@@ -1551,7 +1574,7 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
     /* The same bounds as the extra box (2026-12-20 audit). */
     /* Said out loud, never a silent return (2026-12-20 adversary): he would believe it was logged. */
     if ((weight !== '' && !numOk(weight, 0, 1000)) || (reps !== '' && !numOk(reps, 1, 600))
-      || (!numOk(reps, 1, 600) && !numOk(weight, 0.5, 1000))) { setSaveErr('refused'); return; }
+      || (!numOk(reps, 1, 600) && !numOk(weight, 0.5, 1000))) { setRefusal('refused'); return; }
     appendSet({ id: card.id, name: card.name, weight, reps }, FREE_DAY, 'Free');
     setFreeIn((prev) => ({ ...prev, [card.id]: { weight: '', reps: '' } }));
   }
@@ -1636,17 +1659,22 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    *  that were sent: what he added since stays in the box, on this card or on one he has left (2026-12-21: the
    *  box closed on landing and took them with it), and another card's note is not touched. */
   function noteLanded(key: string, sent: string) {
-    const hit = Object.entries(drafts.current).find(([, d]) => d.key === key);
-    if (!hit) return; // a quick-log line, or a note from before a reload: no box holds it
-    const [box, d] = hit;
+    const box = Object.keys(drafts.current).find((b) => drafts.current[b]?.key === key);
+    const d = box === undefined ? undefined : drafts.current[box];
+    if (box === undefined || !d) return; // a quick-log line, or a note from before a reload: no box holds it
     const first = !d.landed;
     d.landed = true;
+    /* Its box holds nothing more: that note is closed, and the next one is another note even if it starts with
+       the same words. */
+    const slotOf = box.split(':')[1] ?? '';
+    const now = box === '' ? note : exNoteOpen === slotOf ? exNoteBody : exNoteDrafts.current[slotOf] ?? '';
+    if (now.trim() === sent || !now.trim()) delete drafts.current[box];
     if (box === '') {
       setNote((cur) => (cur.trim() === sent ? '' : cur));
       if (first) setNotesSaved((n) => n + 1);
       return;
     }
-    const slot = box.split(':')[1] ?? '';
+    const slot = slotOf;
     if (first) setExNoteSent((prev) => ({ ...prev, [slot]: (prev[slot] ?? 0) + 1 }));
     if (exNoteDrafts.current[slot]?.trim() === sent) delete exNoteDrafts.current[slot];
     if (exNoteOpen === slot && exNoteBody.trim() === sent) {
@@ -1655,7 +1683,19 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
       setExNoteOpen(null);
     }
   }
-  useEffect(() => { noteLandedRef.current = noteLanded; });
+
+  /** A REFUSED SET, WRITTEN DOWN in the notes of the day it was done (see the 409 branch of `sendNow`). One key per
+   *  refused tap, so it is one note however often that set is sent. */
+  function noteDown(p: PendingWrite, held: { weight: number | null; reps: number | null } | null) {
+    const b = p.body as { date?: string; day?: string | null; dayTitle?: string | null; exerciseId?: string; exerciseName?: string; setIdx?: number; weight?: number | null; reps?: number | null; loggedAt?: string };
+    const nums = (x: { weight?: number | null; reps?: number | null }) =>
+      [x.weight != null ? `${x.weight} kg` : '', x.reps != null ? String(x.reps) : ''].filter(Boolean).join(' x ') || 'done, no numbers';
+    void write(`note:${p.key}:${p.at ?? b.loggedAt ?? ''}`, '/gym/api/note', {
+      date: b.date, day: b.day ?? null, dayTitle: b.dayTitle ?? null, exerciseId: b.exerciseId,
+      body: `${b.exerciseName ?? b.exerciseId} set ${b.setIdx}: ${nums(b)}. Not saved on its card, which already had ${held ? nums(held) : 'a set'}.`,
+    });
+  }
+  useEffect(() => { noteLandedRef.current = noteLanded; noteDownRef.current = noteDown; });
 
   /** Sends the note. The box empties only when it lands (`noteLanded`), so one still waiting stays on screen too;
    *  every send of it goes out under the draft's key, so it is one note (`draftKey`). */
@@ -2099,6 +2139,8 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
    * the sets. If he had already asked to finish, finish. */
   async function retryAll(): Promise<boolean> {
     const wanted = finishWantedRef.current;
+    /* The refusal is the notice on screen: read now. Under a "not saved" it waits its turn. */
+    if (!saveErr) setRefusal(null);
     return wanted ? flushAndFinish(wanted.status, wanted.day) : retryPending();
   }
 
@@ -2159,9 +2201,9 @@ export default function GymClient({ program, warmups, cooldowns, extraSuggestion
         * Free, Home, Stations and a folded done day a set the server refused was drawn as logged and nothing
         * on the screen said otherwise. Sticky, because the set he just typed is most of a screen below; not on
         * Stations, where the clock is what sticks. */}
-      {saveErr && (
+      {(saveErr ?? refusal) && (
         <SaveBlocked
-          err={saveErr}
+          err={saveErr ?? refusal ?? ''}
           noun="set"
           queued={pendingSets}
           onRetry={retryAll}

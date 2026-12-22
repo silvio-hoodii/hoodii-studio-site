@@ -44,6 +44,7 @@ if (missing.length) {
 const EXPECTED_COLUMNS = [
   ['gym_set', 'off_plan'],
   ['gym_set', 'client_key'],
+  ['gym_set', 'tapped_at'],
   ['gym_note', 'client_key'],
   ['gym_note', 'exercise_id'],
   ['gym_note', 'kind'],

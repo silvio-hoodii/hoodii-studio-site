@@ -6,8 +6,12 @@
  * server already had; and a phone that dropped the tab mid-send lost whatever was on the wire.
  *
  * ONE STORAGE ENTRY PER WRITE. It was one list per date, written whole by whichever tab saved last, so one tab's
- * retry erased what another tab had waiting. A tab touches only the entries it means to now, and what is stored
- * is the newest for every tab: read it again before a retry.
+ * retry erased what another tab had waiting. A tab touches only the entries it means to now.
+ *
+ * THE LATER TAP IS THE NEWER ONE, here and in the database (`tapped_at`, content/gym/schema.sql). It was "what is
+ * stored", then "what is stored and different", and an entry that had gone was read as landed in another tab: a full
+ * disk, a wiped storage and a second tab each broke one of those guesses, and a set was lost each time (adversary,
+ * second round). Nothing is guessed now: a write goes out until the server answers, and the server ranks the taps.
  *
  * The old lists are read once and turned into entries, so a queue left by the page before this one still goes. */
 
@@ -16,18 +20,19 @@ export interface PendingWrite {
   key: string;
   url: string;
   body: unknown;
+  /** When he tapped it, in this phone's ms. A retry keeps it. */
+  at?: number;
   /** Its place in line, kept when the body changes. A replay after a reload goes in this order. */
   n?: number;
 }
 
 const OUT = 'gym:out:';
 const OLD_LISTS = 'gym:queue:';
-/** There while anything was ever kept: tells "another tab took it out" from "the storage was wiped". */
-const MARK = 'gym:outbox';
 let seq = 0;
-const mine = new Set<string>();
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** An entry from an old list has no `at`; its set says when it was logged. */
+const tapOf = (p: PendingWrite): number => p.at ?? (Date.parse(String((p.body as { loggedAt?: unknown } | null)?.loggedAt)) || 0);
 
 /** What the device holds for this key now, whichever tab wrote it. */
 export function keptNow(key: string): PendingWrite | null {
@@ -40,43 +45,41 @@ export function keptNow(key: string): PendingWrite | null {
   }
 }
 
-/** False when the device would not take it (private mode, a full disk); the page says so in the notice. */
+/** False when the device would not take it (private mode, a full disk); the page says so in the notice.
+ *  The older body never stays behind: a reload would bring back the number he corrected. A later tap kept by
+ *  another tab does stay. */
 export function keep(p: PendingWrite): boolean {
-  try {
-    const n = keptNow(p.key)?.n ?? p.n ?? Date.now() * 1000 + (seq++ % 1000);
+  const there = keptNow(p.key);
+  if (there && tapOf(there) > tapOf(p)) return true;
+  const n = there?.n ?? p.n ?? Date.now() * 1000 + (seq++ % 1000);
+  const put = () => {
     localStorage.setItem(OUT + p.key, JSON.stringify({ ...p, n }));
-    localStorage.setItem(MARK, '1');
-    mine.add(p.key);
     return true;
-  } catch {
-    return false;
-  }
+  };
+  try { return put(); } catch { letGo(p.key); }
+  /* Once more, with the older body's room. */
+  try { return put(); } catch { return false; }
 }
 
-/** Off the device. With `landed`, only when what is kept is exactly that: another tab may hold a newer number. */
-export function letGo(key: string, landed?: unknown) {
+/** Off the device. With `answered`, unless what is kept was tapped after it: that one is still owed. */
+export function letGo(key: string, answered?: PendingWrite) {
   try {
-    const there = landed === undefined ? null : keptNow(key);
-    if (there && !same(there.body, landed)) return;
+    const there = answered ? keptNow(key) : null;
+    if (there && answered && !same(there.body, answered.body) && tapOf(there) >= tapOf(answered)) return;
     localStorage.removeItem(OUT + key);
-    mine.delete(key);
   } catch { /* nothing kept */ }
 }
 
-/** Kept by this tab and gone since: it landed, or was taken out, in another tab. */
-export function goneElsewhere(key: string): boolean {
-  try {
-    return mine.has(key) && localStorage.getItem(OUT + key) === null && localStorage.getItem(MARK) !== null;
-  } catch {
-    return false;
-  }
-}
-
-/** The newer body another tab kept for this write, or null when it is the one this tab holds. */
+/** What another tab kept for this write and he tapped later, or null. */
 export function newerElsewhere(p: PendingWrite): PendingWrite | null {
   const there = keptNow(p.key);
-  return there && !same(there.body, p.body) ? there : null;
+  return there && tapOf(there) > tapOf(p) ? there : null;
 }
+
+/** AN OLD LIST CAN HOLD HALF A SET THAT LANDED SINCE ("60, no reps" under a saved 60 x 8: a fault of the version
+ *  live for a few hours on 2026-12-21). Its card sets go only where nothing is saved; refused, he is told. */
+const fromOldList = (p: PendingWrite): PendingWrite =>
+  (p.key.startsWith('set:') ? { ...p, body: { ...(p.body as object), ifEmpty: true } } : p);
 
 /** Everything owed from this device, in the order it was tapped. */
 export function keptAll(): PendingWrite[] {
@@ -85,7 +88,7 @@ export function keptAll(): PendingWrite[] {
     const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? '');
     for (const k of keys.filter((x) => x.startsWith(OLD_LISTS))) {
       const list = JSON.parse(localStorage.getItem(k) || '[]') as PendingWrite[];
-      const good = (Array.isArray(list) ? list : []).filter((p) => p && typeof p.key === 'string' && typeof p.url === 'string');
+      const good = (Array.isArray(list) ? list : []).filter((p) => p && typeof p.key === 'string' && typeof p.url === 'string').map(fromOldList);
       /* The list goes only once every entry in it is kept on its own. */
       if (good.every((p) => keptNow(p.key) !== null || keep(p))) localStorage.removeItem(k);
       else out.push(...good);
@@ -95,7 +98,6 @@ export function keptAll(): PendingWrite[] {
       if (!k?.startsWith(OUT)) continue;
       const p = keptNow(k.slice(OUT.length));
       if (!p) continue;
-      mine.add(p.key);
       if (!out.some((x) => x.key === p.key)) out.push(p);
     }
   } catch { /* private mode: nothing to replay */ }

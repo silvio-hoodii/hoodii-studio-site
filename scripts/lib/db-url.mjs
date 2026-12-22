@@ -23,14 +23,18 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export const DB_URL_KEYS = ['GYM_DATABASE_URL', 'HEALTH_DATABASE_URL', 'KITCHEN_DATABASE_URL', 'DATABASE_URL'];
 
-export function databaseUrl() {
-  for (const k of DB_URL_KEYS) {
-    if (process.env[k]) return process.env[k];
-  }
+const fromFile = () => {
   try {
     const env = readFileSync(join(ROOT, '.env.local'), 'utf8');
     const m = /(?:GYM|HEALTH|KITCHEN)_DATABASE_URL\s*=\s*"?([^"\n\r]+)"?/.exec(env);
     if (m) return m[1].trim();
   } catch { /* no local env file is not an error here */ }
   return null;
-}
+};
+const fromShell = () => DB_URL_KEYS.map((k) => process.env[k]).find(Boolean) ?? null;
+
+export const databaseUrl = () => fromShell() ?? fromFile();
+
+/** THE LIVE DATABASE, for a guard that speaks about production: .env.local first. A shell left pointing at a scratch
+ *  branch (a local server run against one, 2026-12-21) would have had the guard check the scratch branch and say ok. */
+export const liveDatabaseUrl = () => fromFile() ?? fromShell();

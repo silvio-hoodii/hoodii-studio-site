@@ -186,6 +186,12 @@
       try { body = JSON.parse(init.body); } catch { body = init?.body ?? null; }
       const call = { url, body, at: state.calls.length, mode: state.mode, sentAt: performance.now() };
       state.calls.push(call);
+      /* { date, held }: every set of that date is refused, across a reload, so a replay on mount can be. */
+      const refuse = JSON.parse(sessionStorage.getItem('__probeRefuse') || 'null');
+      if (refuse && url.includes('/gym/api/set') && body?.date === refuse.date) {
+        call.status = 409; call.respondedAt = performance.now();
+        return new Response(JSON.stringify({ ok: false, held: refuse.held }), { status: 409, headers: { 'content-type': 'application/json' } });
+      }
       const i = state.plan.findIndex((p) => url.includes(p.route));
       const once = i >= 0 ? state.plan.splice(i, 1)[0] : null;
       if (once?.delay) await sleep(once.delay);
@@ -257,10 +263,13 @@
          one, and every later case inherited that queue. */
       const pw = $('.save-blocked input[type=password]');
       if (pw) { state.unlockOk = true; type(pw, 'probe'); await sleep(60); }
-      const b = $$('button', $('.save-blocked')).find((x) => /try again|unlock/i.test(text(x)));
+      const b = $$('button', $('.save-blocked')).find((x) => /try again|unlock|^ok$/i.test(text(x)));
       if (!b) break;
+      const said = text($('.save-blocked'));
       b.click();
-      await waitFor(() => !$('.save-blocked'), 2000);
+      /* Gone, or another one behind it: a refusal waits under a "not saved" until he has read it. */
+      await waitFor(() => !$('.save-blocked') || text($('.save-blocked')) !== said, 2000);
+      await sleep(60);
     }
     state.mode = prevMode;
     state.unlockOk = prevUnlock;
@@ -1291,6 +1300,11 @@
         }
       } catch {}
       const ok = !!stored && /"weight":77/.test(stored.value || '');
+      const setOf = (date, reps) => ({ key: `set:${date}:probe-press:0`, url: '/gym/api/set', n: 1, body: { date, day: 'up2', dayTitle: 'Upper 2',
+        exerciseId: 'probe-press', exerciseName: 'Probe Press', setIdx: 1, weight: 70, reps, done: reps != null, fillFor: null, loggedAt: '2031-01-03T12:00:00.000Z' } });
+      localStorage.setItem('gym:out:set:2031-01-03:probe-press:0', JSON.stringify(setOf('2031-01-03', 5)));
+      localStorage.setItem('gym:queue:2031-01-02', JSON.stringify([setOf('2031-01-02', null)]));
+      sessionStorage.setItem('__probeRefuse', JSON.stringify({ date: '2031-01-03', held: { weight: 60, reps: 8 } }));
       sessionStorage.setItem('__probeQueue', JSON.stringify({ eff: c.dataset.eff, weight: 77 }));
       return {
         pass: ok,
@@ -1300,10 +1314,21 @@
 
     async 'queueSurvivesReload:after'() {
       const raw = sessionStorage.getItem('__probeQueue');
-      if (!raw) { clearQueueKeys(); return { pass: false, detail: 'no :before was recorded in this tab' }; }
+      if (!raw) { clearQueueKeys(); sessionStorage.removeItem('__probeRefuse'); return { pass: false, detail: 'no :before was recorded in this tab' }; }
       const { eff, weight } = JSON.parse(raw);
       const replayed = await waitFor(() => state.calls.find((c) => c.url.includes('/gym/api/set')
         && c.body?.exerciseId === eff && c.body?.weight === weight), 6000);
+      await sleep(400);
+      /* REFUSED UNDER ANOTHER DATE, his numbers have no box to go back to: they go to that day's notes, and the
+         notice about them is still there after the next set landed (adversary, 2026-12-21: it was in no box, no
+         storage and no row, and nothing said so). */
+      const noted = state.calls.find((c) => c.url.includes('/gym/api/note') && c.body?.date === '2031-01-03');
+      const said = text($('.save-blocked')) ?? '';
+      const otherDay = !!noted && /Probe Press/.test(noted.body.body) && /70 kg x 5/.test(noted.body.body) && /in your notes/i.test(said);
+      /* A LIST FROM THE VERSION BEFORE may hold an old half of a set that landed since: only onto an empty row. */
+      const old = state.calls.find((c) => c.url.includes('/gym/api/set') && c.body?.date === '2031-01-02');
+      const careful = old?.body?.ifEmpty === true;
+      sessionStorage.removeItem('__probeRefuse');
       let left = 0;
       try {
         for (let i = 0; i < localStorage.length; i++) if (OURS.test(localStorage.key(i) || '')) left++;
@@ -1311,8 +1336,8 @@
       clearQueueKeys();
       sessionStorage.removeItem('__probeQueue');
       return {
-        pass: !!replayed && replayed.status === 200 && left === 0,
-        detail: { replayedOnMount: !!replayed, status: replayed?.status ?? null, queueKeysLeftAfterReplay: left },
+        pass: !!replayed && replayed.status === 200 && left === 0 && otherDay && careful,
+        detail: { replayedOnMount: !!replayed, status: replayed?.status ?? null, queueKeysLeftAfterReplay: left, otherDay, note: noted?.body?.body ?? null, said, careful },
       };
     },
 
@@ -1641,7 +1666,7 @@
       type(w, '120'); blur(w);
       const back = await waitFor(() => (w.value === '100' ? w.value : null), 3000);
       const banner = text($('.save-blocked'));
-      const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again/i.test(text(b)));
+      const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again|^ok$/i.test(text(b)));
       if (retry) retry.click();
       const cleared = await waitFor(() => !$('.save-blocked'), 3000);
       /* The refused 120 is never silently gone (2026-12-04): either exactly one line holding it is back in
@@ -1690,7 +1715,7 @@
       const banner = text($('.save-blocked'));
       const pv = $$('.extra-box .extra-item').map(text);
       type(qb, '');
-      const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again/i.test(text(b)));
+      const retry = $('.save-blocked') && $$('button', $('.save-blocked')).find((b) => /try again|^ok$/i.test(text(b)));
       if (retry) retry.click();
       await waitFor(() => !$('.save-blocked'), 3000);
       return {
@@ -2595,8 +2620,9 @@
     },
 
     /* TWO TABS OF THE PAGE SHARE THE DEVICE. One rewrote the whole stored queue and erased what the other had
-       waiting. And what is kept is the truth for both: a number corrected in the other tab is the one sent, a
-       set the other tab landed is not sent again. */
+       waiting. A number tapped later in the other tab is the one sent. One tapped EARLIER is not, though it is what
+       the device holds. And a set whose copy is gone from the device is still sent: the page took that for "the
+       other tab landed it" and dropped it, and a wiped storage looks the same. The server knows which tap is newer. */
     async anotherTabsWaitingSetsAreLeftAlone() {
       if (!state.patched) return { pass: false, detail: 'fetch not patched' };
       await drain();
@@ -2608,28 +2634,72 @@
       const was = w.value;
       const fail = async (v) => { state.mode = 'offline'; type(w, v); blur(w); await waitFor(() => $('.save-blocked'), 1500); await sleep(100); state.mode = 'ok'; };
       const mine = () => Object.keys(localStorage).find((k) => k.startsWith('gym:out:set:') && k !== 'gym:out:' + theirs.key);
-      let kept = false; let newer = []; let landedThere = [];
+      let kept = false; let newer = []; let older = []; let gone = [];
       try {
         await fail('68');
         const k = mine();
         if (k) {
-          const p = JSON.parse(localStorage.getItem(k)); p.body.weight = 69;
-          localStorage.setItem(k, JSON.stringify(p));
-          const mark = since();
-          window.dispatchEvent(new Event('online')); await waitFor(() => !$('.save-blocked'), 2000); await sleep(100);
-          newer = mark().map((c) => c.body?.weight);
-          await fail('70');
-          localStorage.removeItem(mine());
-          const mark2 = since();
-          window.dispatchEvent(new Event('online')); await waitFor(() => !$('.save-blocked'), 2000); await sleep(100);
-          landedThere = mark2().map((c) => c.body?.weight);
+          const online = async () => { const m = since(); window.dispatchEvent(new Event('online')); await waitFor(() => !$('.save-blocked'), 2000); await sleep(100); return m().map((c) => c.body?.weight); };
+          const other = (weight, ms) => {
+            const p = JSON.parse(localStorage.getItem(mine())); const at = Date.now() + ms;
+            localStorage.setItem(mine(), JSON.stringify({ ...p, at, body: { ...p.body, weight, loggedAt: new Date(at).toISOString() } }));
+          };
+          other(69, 0);
+          newer = await online();
+          await fail('70'); other(50, -60_000);
+          older = await online();
+          for (const x of Object.keys(localStorage).filter((x) => x.startsWith('gym:out:set:') && x !== 'gym:out:' + theirs.key)) localStorage.removeItem(x);
+          await fail('71'); localStorage.removeItem(mine());
+          gone = await online();
         } else await drain();
         kept = !!localStorage.getItem('gym:queue:2031-01-01') && !!localStorage.getItem('gym:out:' + theirs.key);
       } finally {
         localStorage.removeItem('gym:queue:2031-01-01'); localStorage.removeItem('gym:out:' + theirs.key);
       }
       type(w, was); blur(w); await sleep(300); await drain();
-      return { pass: kept && newer.length === 1 && newer[0] === 69 && landedThere.length === 0, detail: { kept, newer, landedThere } };
+      const is = (a, v) => a.length === 1 && a[0] === v;
+      return { pass: kept && is(newer, 69) && is(older, 70) && is(gone, 71), detail: { kept, newer, older, gone } };
+    },
+
+    /* A DEVICE THAT STOPS TAKING WRITES (a full disk) KEPT THE OLDER NUMBER, and what is kept counts as the newest:
+       the retry sent it, and it would have replayed after a reload too. */
+    async aFullDeviceNeverSendsTheOlderNumber() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const [w] = firstInputs(weightedCard());
+      const was = w.value;
+      const real = Storage.prototype.setItem;
+      state.mode = 'offline';
+      let sent = []; let said = '';
+      try {
+        type(w, '72'); blur(w); await waitFor(() => $('.save-blocked'), 1500);
+        Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('gym:out:')) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
+        type(w, '73'); blur(w); await sleep(300);
+        said = text($('.save-blocked')) ?? '';
+        state.mode = 'ok';
+        const mark = since();
+        window.dispatchEvent(new Event('online')); await waitFor(() => !$('.save-blocked'), 2000); await sleep(150);
+        sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body.weight);
+      } finally { Storage.prototype.setItem = real; state.mode = 'ok'; }
+      const left = queuedKeys('set:').length;
+      type(w, was); blur(w); await sleep(250); await drain();
+      return { pass: sent.length === 1 && sent[0] === 73 && left === 0 && /stays on this screen/i.test(said), detail: { sent, left, said } };
+    },
+
+    /* A NOTE THAT LANDED IS CLOSED. The next one starting with the same words was sent as more of it, and the two
+       were one row. */
+    async theNextNoteIsAnotherNote() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i);
+      const mark = since();
+      for (const v of ['probe knee', 'probe knee again']) {
+        type($('.note-box'), v); await sleep(50);
+        $$('.note-actions .btn').find((b) => /save note/i.test(text(b)))?.click(); await sleep(300);
+      }
+      const keys = mark().filter((c) => c.url.includes('/gym/api/note')).map((c) => c.body.clientKey);
+      return { pass: keys.length === 2 && keys[0] !== keys[1], detail: { keys } };
     },
 
     /* A BOX THAT DID NOT LOAD IS NOT AN EMPTY SET. After a failed read the boxes are empty and open, and a number
@@ -2650,21 +2720,90 @@
         type(r, '9'); blur(r); await sleep(300);
         sent = mark().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
         type(r, ''); blur(r); await sleep(200);
-        /* The refusal can come back under his finger: the box takes the saved 60 x 8 and he goes on to type the
-           reps of the set he meant. That is still not permission to change the saved one. */
-        const row2 = $$('.ex[data-slot]').flatMap((c) => $$('.set-row', c))
+        /* A WEIGHT ALONE WAITS FOR ITS REPS. Sent on its own it was refused, the box turned into the saved 60 x 8
+           under his finger, he typed his 5, and "60 x 5" was handed back as his numbers: a set he never did. */
+        /* From the bottom too: a set an earlier case saved and emptied is one the page does know. */
+        const row2 = $$('.ex[data-slot]').flatMap((c) => $$('.set-row', c)).reverse()
           .find((x) => { const [a, b] = $$('input', x); return a && b && x !== row && !a.disabled && a.value === '' && b.value === ''; });
         const [w2, r2] = $$('input', row2);
         state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 60, reps: 8 } } });
-        type(w2, '70'); blur(w2); await sleep(300);
-        const back = [w2.value, r2.value].join('x');
+        type($('.quick-box'), '');
         const mark2 = since();
-        state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 60, reps: 8 } } });
+        type(w2, '70'); blur(w2); await sleep(300);
+        const early = mark2().filter((c) => c.url.includes('/gym/api/set')).length;
+        const waits = [w2.value, r2.value].join('x');
         type(r2, '5'); blur(r2); await sleep(300);
-        const b = mark2().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body)[0];
-        under = { back, ifEmpty: b?.ifEmpty, shows: [w2.value, r2.value].join('x') };
-      } finally { state.sessionFail = false; type($('.quick-box'), ''); await rehydrate(); }
-      return { pass: failed && sent.length === 1 && sent[0].ifEmpty === true && under?.back === '60x8' && under.ifEmpty === true && under.shows === '60x8', detail: { failed, sent, under } };
+        const b = mark2().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body);
+        const his = /70x5/.test($('.quick-box').value) && !/60x5/.test($('.quick-box').value);
+        const shows = [w2.value, r2.value].join('x');
+        /* The box holds the saved set now. Typing in it is still no permission to change it, and the mix of the
+           two is nobody's set: refused again, it is not handed back. */
+        state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 60, reps: 8 } } });
+        const before = $('.quick-box').value;
+        type(r2, '6'); blur(r2); await sleep(300);
+        const c3 = mark2().filter((c) => c.url.includes('/gym/api/set')).map((c) => c.body).at(-1);
+        under = { early, waits, sent: b.map((x) => [x.weight, x.reps, x.ifEmpty]), his, shows, mixed: [c3?.reps, c3?.ifEmpty, $('.quick-box').value === before] };
+      } finally { state.sessionFail = false; type($('.quick-box'), ''); await drain(); await rehydrate(); }
+      return { pass: failed && sent.length === 1 && sent[0].ifEmpty === true && under?.early === 0 && under.waits === '70x'
+        && JSON.stringify(under.sent) === '[[70,5,true]]' && under.his && under.shows === '60x8' && JSON.stringify(under.mixed) === '[6,true,true]', detail: { failed, sent: sent.map((x) => [x.reps, x.ifEmpty]), under } };
+    },
+
+    /* A REFUSAL STAYS UNTIL HE HAS READ IT. The next set that landed took the notice away, and nothing on the
+       screen said that one was not saved (adversary, 2026-12-21). It waits under a "no signal" notice too. */
+    async aRefusalStaysUntilHeTapsIt() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const [w] = firstInputs(weightedCard());
+      const was = w.value;
+      const said = () => text($('.save-blocked')) ?? '';
+      state.plan.push({ route: '/gym/api/set', status: 409, json: { ok: false, held: { weight: 61, reps: 9, done: false } } });
+      type(w, '120'); blur(w); await sleep(250);
+      /* The tick shown is the saved one too. */
+      const first = /already holds/i.test(said()) && !$('.done-toggle', $('.set-row', weightedCard())).classList.contains('on');
+      type(w, '62'); blur(w); await sleep(250);
+      const afterAnother = /already holds/i.test(said());
+      state.mode = 'offline'; type(w, '63'); blur(w); await sleep(250);
+      const waiting = /never reached/i.test(said());
+      state.mode = 'ok'; window.dispatchEvent(new Event('online')); await sleep(400);
+      const again = /already holds/i.test(said());
+      const ok = $$('.save-blocked button').find((b) => /^ok$/i.test(text(b)));
+      ok?.click(); await sleep(250);
+      const gone = !$('.save-blocked');
+      type($('.quick-box'), ''); type(w, was); blur(w); await sleep(250); await drain();
+      return { pass: first && afterAnother && waiting && again && !!ok && gone, detail: { first, afterAnother, waiting, again, ok: !!ok, gone } };
+    },
+
+    /* WHAT LANDED WHILE THE SETS WERE BEING READ WINS OVER THE ANSWER. The read takes its picture, the set lands,
+       the read answers without it: the box was empty over a saved set, and the next number typed replaced it. */
+    async aSetThatLandsDuringTheReadStays() {
+      if (!state.patched) return { pass: false, detail: 'fetch not patched' };
+      await drain();
+      await openTab(/^upper 2$/i); await dismissTimer();
+      const card = weightedCard();
+      const slot = card.dataset.slot;
+      const [w, r] = firstInputs(card);
+      const was = [w.value, r.value];
+      type(w, '60'); blur(w); await sleep(250);
+      const row = { exercise_id: card.dataset.eff, exercise_name: 'x', set_idx: 1, weight: 60, reps: null, done: false, swapped_from: null, off_plan: false, fill_for: null };
+      state.sessionRows = [row]; state.sessionDelay = 700;
+      let shown = null; let sentAgain = null;
+      try {
+        state.plan.push({ route: '/gym/api/set', delay: 350 });
+        type(r, '13'); blur(r);
+        $$('.tab').find((x) => /^lower 3$/i.test(text(x))).click(); await sleep(20);
+        $$('.tab').find((x) => /^upper 2$/i.test(text(x))).click();
+        await sleep(60); await settled(); await sleep(150);
+        const [w2, r2] = firstInputs(cardBySlot(slot));
+        shown = [w2.value, r2.value].join('x');
+        /* And the page knows it is saved: leaving the box as it is sends nothing. */
+        const mark = since();
+        r2.focus(); blur(r2); await sleep(200);
+        sentAgain = mark().filter((c) => c.url.includes('/gym/api/set')).length;
+      } finally { state.sessionRows = null; state.sessionDelay = 0; }
+      const [w3, r3] = firstInputs(cardBySlot(slot));
+      type(w3, was[0]); blur(w3); type(r3, was[1]); blur(r3); await sleep(300); await drain();
+      return { pass: shown === '60x13' && sentAgain === 0, detail: { shown, sentAgain } };
     },
 
     /* WORDS ADDED WHILE A CARD'S NOTE IS BEING SENT STAY. The box closed on landing and took them with it, and

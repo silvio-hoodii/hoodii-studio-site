@@ -91,6 +91,8 @@ export interface SetInput {
   done?: boolean;
   swappedFrom?: string | null;
   loggedAt?: string;
+  /** When he tapped it, on the phone's clock. Ranks two writes of one set; `loggedAt` says when the set was done. */
+  tappedAt?: string | null;
   suggW?: number | string | null;
   suggR?: number | string | null;
   estimated?: boolean | null;
@@ -196,11 +198,11 @@ export async function upsertSet(s: SetInput) {
   }
   const rows = await sql`
     insert into gym_set (date, day, exercise_id, exercise_name, set_idx, weight, reps, done,
-      swapped_from, logged_at, suggested_weight, suggested_reps, estimated, fill_for, off_plan)
+      swapped_from, logged_at, suggested_weight, suggested_reps, estimated, fill_for, off_plan, tapped_at)
     values (${s.date}, ${s.day ?? null}, ${s.exerciseId}, ${s.exerciseName ?? null}, ${s.setIdx},
       ${num(s.weight)}, ${num(s.reps)}, ${!!s.done}, ${s.swappedFrom ?? null},
       ${s.loggedAt ?? new Date().toISOString()}, ${num(s.suggW)}, ${num(s.suggR)},
-      ${s.estimated == null ? null : !!s.estimated}, ${s.fillFor ?? null}, ${s.fillFor != null})
+      ${s.estimated == null ? null : !!s.estimated}, ${s.fillFor ?? null}, ${s.fillFor != null}, ${s.tappedAt ?? null})
     on conflict (date, exercise_id, set_idx) do update set
       exercise_name = excluded.exercise_name,
       day           = excluded.day,
@@ -230,7 +232,8 @@ export async function upsertSet(s: SetInput) {
          (No backticks in this comment: it sits inside a template literal, and a stray one ends the
          query. That is exactly how this file failed to compile the first time.) */
       fill_for      = excluded.fill_for,
-      off_plan      = excluded.off_plan
+      off_plan      = excluded.off_plan,
+      tapped_at     = coalesce(excluded.tapped_at, gym_set.tapped_at)
     where ((coalesce(gym_set.fill_for, '') = coalesce(excluded.fill_for, '')
             and coalesce(gym_set.off_plan, false) = coalesce(excluded.off_plan, false))
            or (gym_set.reps is null and gym_set.weight is null))
@@ -239,6 +242,10 @@ export async function upsertSet(s: SetInput) {
            or (coalesce(gym_set.reps, 0) = 0 and gym_set.done is not true)
            /* the same numbers again: a retried write whose first attempt landed, not an overwrite */
            or (gym_set.weight is not distinct from excluded.weight and gym_set.reps is not distinct from excluded.reps))
+      /* THE LATEST TAP WINS, NOT THE LATEST ARRIVAL, since 2026-12-21. "60, no reps" sent on a bad signal could
+         arrive after the "60 x 8" he typed next, or wait in another tab, and it went over it. A row from before the
+         column is ranked by when it was logged. */
+      and (excluded.tapped_at is null or excluded.tapped_at >= coalesce(gym_set.tapped_at, gym_set.logged_at, '-infinity'::timestamptz))
     returning set_idx
   `;
   /* THE ONE COLLISION THE TWO CLIENT FILTERS CANNOT SEE: a fill set landing on a key that already
@@ -259,12 +266,12 @@ export async function upsertSet(s: SetInput) {
     /* What the row holds, so the client can show it instead of an empty box over a logged set
        (2026-12-03 adversary #9: a replayed write refused here left the box blank). */
     const held = await sql`
-      select weight, reps from gym_set where date = ${s.date} and exercise_id = ${s.exerciseId} and set_idx = ${s.setIdx}
+      select weight, reps, done from gym_set where date = ${s.date} and exercise_id = ${s.exerciseId} and set_idx = ${s.setIdx}
     `;
-    const h = held[0] as { weight: number | null; reps: number | null } | undefined;
+    const h = held[0] as { weight: number | null; reps: number | null; done: boolean | null } | undefined;
     throw new SetConflict(
       `${s.exerciseId} set ${s.setIdx} on ${s.date} already holds a set logged under a different card`,
-      h ? { weight: h.weight == null ? null : Number(h.weight), reps: h.reps == null ? null : Number(h.reps) } : null,
+      h ? { weight: h.weight == null ? null : Number(h.weight), reps: h.reps == null ? null : Number(h.reps), done: !!h.done } : null,
     );
   }
 }
@@ -272,7 +279,7 @@ export async function upsertSet(s: SetInput) {
 /** Thrown by upsertSet when a write would overwrite a set of a different kind. The route maps it to
  *  409 and the client drops the write rather than retrying it. */
 export class SetConflict extends Error {
-  constructor(message: string, readonly held: { weight: number | null; reps: number | null } | null = null) {
+  constructor(message: string, readonly held: { weight: number | null; reps: number | null; done: boolean } | null = null) {
     super(message); this.name = 'SetConflict';
   }
 }

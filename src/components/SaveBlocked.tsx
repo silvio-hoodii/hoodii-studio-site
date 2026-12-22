@@ -66,10 +66,11 @@ export default function SaveBlocked({
     : 'It stays on this screen until it saves.';
   const cls = `save-blocked${sticky ? ' stick' : ''}`;
   /* 'conflict-back' is a refusal whose numbers the page put back in the quick log box (GymClient
-     sendNow, since 2026-12-04); plain 'conflict' put nothing back, so it promises nothing. */
+     sendNow, since 2026-12-04), 'conflict-note' one it wrote in his notes; plain 'conflict' put nothing back, so
+     it promises nothing. */
   /* 'refused' is a 400: a number no set can have (under 0 or over 1000). Dropped, not retried
      (2026-12-20 adversary: a 400 sat in the queue and replayed forever). */
-  const conflict = err === 'conflict' || err === 'conflict-back' || err === 'refused';
+  const conflict = err === 'conflict' || err === 'conflict-back' || err === 'conflict-note' || err === 'refused';
 
   async function retry() {
     setBusy(true);
@@ -121,11 +122,13 @@ export default function SaveBlocked({
               : `The server refused it (${err}).`}{' '}
           {err === 'conflict-back'
             ? 'Your numbers are back in the quick log box: tap Log to add them as the next set.'
+            : err === 'conflict-note' ? 'Your numbers are in your notes for that day.'
             : err === 'conflict' || err === 'refused' ? 'This one was not kept: log it again if you still want it.' : held}{waiting}
         </p>
         <div className="row">
           <button type="button" className="primary" disabled={busy} onClick={() => void retry()}>
-            {busy ? 'Trying…' : 'Try again'}
+            {/* A refusal has nothing to try: the tap says he has read it. */}
+            {busy ? 'Trying…' : conflict ? 'OK' : 'Try again'}
           </button>
         </div>
       </div>

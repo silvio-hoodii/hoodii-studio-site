@@ -16,7 +16,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { neon } from '@neondatabase/serverless';
-import { databaseUrl } from './lib/db-url.mjs';
+import { liveDatabaseUrl } from './lib/db-url.mjs';
 
 /** What schema.sql adds to tables that already exist. Pure, for the selftest. */
 export function required(sqlText) {
@@ -41,7 +41,7 @@ if (process.argv.includes('--selftest')) {
   process.exit(ok ? 0 : 1);
 }
 
-const url = databaseUrl();
+const url = liveDatabaseUrl();
 if (!url) {
   console.log('guard-schema: SKIPPED. No DATABASE_URL here, so the live columns cannot be read. Not a pass.');
   process.exit(0);

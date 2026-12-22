@@ -54,7 +54,7 @@
  * It refuses to touch anything inside the live window.
  */
 import { neon } from '@neondatabase/serverless';
-import { databaseUrl } from './lib/db-url.mjs';
+import { liveDatabaseUrl } from './lib/db-url.mjs';
 /* THE LIVE WINDOW IS SHARED, since 2026-10-18. LIVE_HOURS was a private constant here; it moved to
  * src/lib/gym/session-end.mts so this guard, /gym, the log and the write path all mean the same thing
  * by "live". The age is now measured from his LAST ACTIVITY (latest set, or the start if none), not
@@ -103,7 +103,7 @@ if (process.argv.includes('--selftest')) {
 }
 
 const closeStranded = process.argv.includes('--close-stranded');
-const url = databaseUrl();
+const url = liveDatabaseUrl();
 if (!url) {
   console.log('guard-live-session: SKIPPED. No DATABASE_URL here, so whether a workout is open');
   console.log('guard-live-session: cannot be known from this machine. Not treating that as a pass.');

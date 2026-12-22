@@ -13,6 +13,11 @@ function loggedAtOf(v: unknown): string | undefined {
   const now = Date.now();
   return Number.isFinite(t) && t >= now - 6 * 3600e3 && t <= now + 5 * 60e3 ? new Date(t).toISOString() : undefined;
 }
+/** The same time as a rank between two taps on one set: any age, and never ahead of now for a phone set wrong. */
+function tappedAtOf(v: unknown): string | null {
+  const t = typeof v === 'string' ? Date.parse(v) : NaN;
+  return Number.isFinite(t) ? new Date(t <= Date.now() + 5 * 60e3 ? t : Date.now()).toISOString() : null;
+}
 /** One tap's key. A name he typed is part of it, so it is long at worst, never unbounded. */
 const keyOf = (v: unknown): string | null => (typeof v === 'string' && v && v.length <= 500 ? v : null);
 
@@ -96,6 +101,7 @@ export async function POST(req: Request) {
       estimated: b.estimated ?? null,
       ifEmpty: b.ifEmpty === true,
       loggedAt: loggedAtOf(b.loggedAt),
+      tappedAt: tappedAtOf(b.loggedAt),
       /* A SET DONE IN ANOTHER LIFT'S REST, on a partner he chose at the rack.
        *
        * It goes through this UPSERT and not through `appendOffPlanSet` above, and the difference is
