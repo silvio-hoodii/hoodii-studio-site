@@ -50,8 +50,16 @@ if (!url) throw new Error('HEALTH_DATABASE_URL (or GYM_DATABASE_URL / KITCHEN_DA
 const DRY = process.argv.includes('--dry-run');
 
 const db = new DatabaseSync(SQLITE_PATH, { readOnly: true });
-const client = new Client(url);
-await client.connect();
+/* EVERY STATEMENT HAS A TIME LIMIT, since 2026-12-23. The connection died 20 rows into the per-session step and this
+   waited on it for ever, as it had on 2026-09-23: no error, no failure row, and a daily run frozen until somebody looked.
+   Now it fails within a minute, says so, and run-health-sync.ps1 tries again. */
+async function connect() {
+  const c = new Client({ connectionString: url, query_timeout: 60_000, connectionTimeoutMillis: 20_000 });
+  c.on('error', () => {}); // a socket that drops is reported by the statement that was using it
+  await c.connect();
+  return c;
+}
+let client = await connect();
 
 /* Counted rather than assumed: a run that writes nothing because sqlite went missing must not look
    like a run that writes nothing because nothing changed. */
@@ -65,6 +73,28 @@ const before = DRY
   : null;
 
 const q = async (text, params) => (DRY ? null : client.query(text, params));
+
+/* 500 rows a statement. One statement per row was 2,450 trips from his laptop to Oregon, minutes long, and any of them could
+   be the one the connection died on. The rows go as JSON read back through the table's own column types, so a value that
+   does not fit its column still stops the run, as it did one row at a time. `undefined` would vanish from JSON: sqlite
+   gives null, never undefined. */
+async function upsertRows(table, key, rows) {
+  if (DRY || !rows.length) return rows.length;
+  const cols = Object.keys(rows[0]);
+  const set = cols.filter((c) => !key.includes(c)).map((c) => `${c} = excluded.${c}`).join(', ');
+  let done = 0;
+  for (let i = 0; i < rows.length; i += 500) {
+    const part = rows.slice(i, i + 500);
+    await client.query(
+      `insert into ${table} (${cols.join(', ')})
+       select ${cols.join(', ')} from jsonb_populate_recordset(null::${table}, $1::jsonb)
+       on conflict (${key.join(', ')}) do update set ${set}`,
+      [JSON.stringify(part)],
+    );
+    done += part.length;
+  }
+  return done;
+}
 
 /* Declared out here so the report below can still say how far it got when a run fails halfway,
    which is the run most worth reading. */
@@ -91,18 +121,7 @@ bodyComp = db.prepare(`
   select date, source, kg, bf_pct, fat_kg, lean_kg, skm_kg, water_kg, bmr_cal, bmi, logged_at
   from body_comp
 `).all();
-for (const r of bodyComp) {
-  await q(
-    `insert into health_body_comp (date, source, kg, bf_pct, fat_kg, lean_kg, skm_kg, water_kg, bmr_cal, bmi, logged_at)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-     on conflict (date, source) do update set
-       kg = excluded.kg, bf_pct = excluded.bf_pct, fat_kg = excluded.fat_kg, lean_kg = excluded.lean_kg,
-       skm_kg = excluded.skm_kg, water_kg = excluded.water_kg, bmr_cal = excluded.bmr_cal,
-       bmi = excluded.bmi, logged_at = excluded.logged_at`,
-    [r.date, r.source, r.kg, r.bf_pct, r.fat_kg, r.lean_kg, r.skm_kg, r.water_kg, r.bmr_cal, r.bmi, r.logged_at],
-  );
-  bcWritten++;
-}
+bcWritten = await upsertRows('health_body_comp', ['date', 'source'], bodyComp);
 
 /* A READING THAT MOVED DAYS MUST NOT EXIST TWICE.
  *
@@ -165,17 +184,7 @@ watchSessions = db.prepare(`
   select date, start_time, start_local, tz_offset, kind, minutes, calories, avg_hr
   from watch_sessions where kind <> 'walking'
 `).all();
-for (const r of watchSessions) {
-  await q(
-    `insert into health_watch_session (date, start_time, start_local, tz_offset, kind, minutes, calories, avg_hr)
-     values ($1,$2,$3,$4,$5,$6,$7,$8)
-     on conflict (start_time, kind) do update set
-       date = excluded.date, start_local = excluded.start_local, tz_offset = excluded.tz_offset,
-       minutes = excluded.minutes, calories = excluded.calories, avg_hr = excluded.avg_hr`,
-    [r.date, r.start_time, r.start_local, r.tz_offset, r.kind, r.minutes, r.calories, r.avg_hr],
-  );
-  wsWritten++;
-}
+wsWritten = await upsertRows('health_watch_session', ['start_time', 'kind'], watchSessions);
 
 /* A SESSION RENAMED IS A SESSION DUPLICATED, because the key is (start_time, kind) and an upsert
    under a new name inserts beside the old row rather than replacing it. Nothing here ever deleted,
@@ -281,28 +290,7 @@ if (hasDetail) {
     distance_m, calories,
     avg_hr, max_hr, min_hr, pct_easy, pool_length, lengths, avg_swolf, avg_cycles, stroke_rate,
     avg_cadence, max_cadence, detail, imported_at from session_detail`).all();
-  for (const r of rows) {
-    await q(
-      `insert into health_session_detail (uuid, date, kind, start_time, start_local, tz_offset,
-         minutes, distance_m,
-         calories, avg_hr, max_hr, min_hr, pct_easy, pool_length, lengths, avg_swolf, avg_cycles,
-         stroke_rate, avg_cadence, max_cadence, detail, imported_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21::jsonb,$22)
-       on conflict (uuid) do update set
-         date=excluded.date, start_local=excluded.start_local, tz_offset=excluded.tz_offset,
-         kind=excluded.kind, minutes=excluded.minutes,
-         distance_m=excluded.distance_m, calories=excluded.calories, avg_hr=excluded.avg_hr,
-         max_hr=excluded.max_hr, min_hr=excluded.min_hr, pct_easy=excluded.pct_easy,
-         pool_length=excluded.pool_length, lengths=excluded.lengths, avg_swolf=excluded.avg_swolf,
-         avg_cycles=excluded.avg_cycles, stroke_rate=excluded.stroke_rate,
-         avg_cadence=excluded.avg_cadence, max_cadence=excluded.max_cadence,
-         detail=excluded.detail, imported_at=excluded.imported_at`,
-      [r.uuid, r.date, r.kind, r.start_time, r.start_local, r.tz_offset, r.minutes, r.distance_m, r.calories, r.avg_hr,
-       r.max_hr, r.min_hr, r.pct_easy, r.pool_length, r.lengths, r.avg_swolf, r.avg_cycles,
-       r.stroke_rate, r.avg_cadence, r.max_cadence, r.detail, r.imported_at],
-    );
-    detailWritten++;
-  }
+  detailWritten = await upsertRows('health_session_detail', ['uuid'], rows.map((r) => ({ ...r, detail: r.detail == null ? null : JSON.parse(r.detail) })));
 } else {
   console.log('session_detail not in healthos.db yet: run HealthOS/server/import-session-detail.mjs');
 }
@@ -383,25 +371,14 @@ db.close();
 
 // --- swim sessions (session-level, from the already-enriched JSON, not the raw CSV) -------------
 swims = JSON.parse(readFileSync(SWIM_JSON_PATH, 'utf8'));
-for (const s of swims) {
-  if (!s.uuid || !s.date) continue;
-  const avgHr = s.liveHR?.avg ?? s.csvHR?.mean ?? null;
-  await q(
-    `insert into health_swim_session (uuid, date, start_local, duration_ms, distance_m, pace_per_100m_ms, moving_pace_per_100m_ms, avg_hr, total_lengths)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-     on conflict (uuid) do update set
-       date = excluded.date, start_local = excluded.start_local, duration_ms = excluded.duration_ms, distance_m = excluded.distance_m,
-       pace_per_100m_ms = excluded.pace_per_100m_ms,
-       moving_pace_per_100m_ms = excluded.moving_pace_per_100m_ms,
-       avg_hr = excluded.avg_hr, total_lengths = excluded.total_lengths`,
-    /* `?? null` rather than `|| null` on the two paces. `|| null` maps 0 to null, which is right for
-       a distance and wrong here in principle, and more to the point it hides the difference between
-       "not measured" and "measured as zero" on the exact column whose ambiguity is being fixed. */
-    [s.uuid, s.date, s.startLocal ?? null, s.durationMs || null, s.distanceM || null,
-     s.pacePer100mMs ?? null, s.movingPacePer100mMs ?? null, avgHr, s.totalLengths || null],
-  );
-  swWritten++;
-}
+/* `?? null` rather than `|| null` on the two paces. `|| null` maps 0 to null, which is right for a distance and wrong here in
+   principle, and more to the point it hides the difference between "not measured" and "measured as zero" on the exact column
+   whose ambiguity is being fixed. */
+swWritten = await upsertRows('health_swim_session', ['uuid'], swims.filter((s) => s.uuid && s.date).map((s) => ({
+  uuid: s.uuid, date: s.date, start_local: s.startLocal ?? null, duration_ms: s.durationMs || null, distance_m: s.distanceM || null,
+  pace_per_100m_ms: s.pacePer100mMs ?? null, moving_pace_per_100m_ms: s.movingPacePer100mMs ?? null,
+  avg_hr: s.liveHR?.avg ?? s.csvHR?.mean ?? null, total_lengths: s.totalLengths || null,
+})));
 
 /* --- every individual length, from swim-laps.json ---------------------------------------------
  *
@@ -503,6 +480,8 @@ if (cur?.generatedAt && cur?.targets?.protein_g != null) {
 
 } catch (err) {
   failure = err instanceof Error ? err.message : String(err);
+  // the connection may be what failed: the counts and the failure row below go over a new one
+  client = await connect();
 }
 
 console.log(`${DRY ? '[dry run] ' : ''}body_comp: ${bcWritten} rows (sqlite had ${bodyComp.length})`);

@@ -9,7 +9,10 @@ moved: 2026-10-18, verbatim from AGENTS.md, which now points here. Not re-audite
 ## THE GYM DATA PIPELINE, and what each activity actually holds
 
 Everything under `/gym` that is not a plan comes from the Samsung Health export on the laptop, via
-`healthos.db`, via `content/health/sync.mjs`, into Neon. No scheduled task runs this (the 07:15 task was removed 2026-09-04). An agent runs
+`healthos.db`, via `content/health/sync.mjs`, into Neon. **Since 2026-12-23 the phone app (`HealthOS/samsung-reader-android/`)
+fills in everything newer than the last export, and the Windows task `HOODII-Health-Daily` (07:15 and 21:30) runs the chain by itself
+when a new file arrives.** `sync.mjs` writes 500 rows a statement and gives up on a statement after a minute: it had waited for ever on a
+dead connection on 2026-09-23 and 2026-12-23. A null `rest_after_ms` means nobody could tell, never "did not stop". For an export, an agent runs
 `HealthOS/sync/run-health-sync.ps1` when Silvio says he uploaded a new export, and it runs the whole chain: pull the newest export from Drive, unzip
 it **and verify the unzip**, `parse-body-metrics.js` + `server/migrate-body-comp.mjs`,
 `import-watch-sessions.mjs`, `import-session-detail.mjs`, then the mirror.
