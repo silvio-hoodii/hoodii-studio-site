@@ -5,7 +5,7 @@ import SaveBlocked from '@/components/SaveBlocked';
 import { nextTarget } from '@/lib/gym/next.mts';
 import { dayAfter, type DayKey } from '@/lib/gym/rotation.mts';
 import {
-  counts, doneIn, fromSaved, isDone, lifts as liftsOf, merge, nextStep, num, restAfter, setsText, stepIn, weightNow,
+  counts, doneIn, fromSaved, isDone, lifts as liftsOf, low, merge, nextStep, num, restAfter, setsText, stepIn, weightNow,
   type DayState, type Mark, type Row, type Step,
 } from '@/lib/gym/session.mts';
 import type { Lift, PlanDay, PlanLift, SavedSet } from '@/lib/gym/types';
@@ -64,16 +64,19 @@ interface Sel { place: string; idx: number | null; extra: boolean }
 
 const uiKey = (d: string) => `gym:ui2:${d}`;
 const logKey = (d: string) => `gym:log2:${d}`;
+const saidKey = (d: string) => `gym:said2:${d}`;
+const DRAFT = 'gym:note2:';
 function readJson<T>(key: string): T | null { try { return JSON.parse(localStorage.getItem(key) ?? 'null') as T | null; } catch { return null; } }
 function writeJson(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* a private window: this page still has it */ } }
 /** Older days' copies go once their date is not today's. */
 function sweep(date: string) {
   try {
-    for (const k of Object.keys(localStorage)) if (/^gym:(ui2|log2):/.test(k) && !k.endsWith(date)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (/^gym:(ui2|log2|said2):/.test(k) && !k.endsWith(date)) localStorage.removeItem(k);
   } catch { /* nothing kept */ }
 }
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const nowMs = () => Date.now();
+const noteId = (date: string) => `note:${date}:${nowMs()}:${Math.random().toString(36).slice(2, 8)}`;
 const never = () => () => {};
 
 export default function GymApp(p: Props) {
@@ -106,6 +109,9 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
   const [notice, setNotice] = useState<string | null>(null);
   const [landed, setLanded] = useState<Record<string, boolean>>({});
   const [now, setNow] = useState(() => (ready ? nowMs() : 0));
+  const [draft, setDraft] = useState(() => (ready ? readJson<string>(DRAFT + date) ?? '' : ''));
+  /* Notes of today, saved or on their way. */
+  const [said, setSaid] = useState<{ id: string; text: string; ok: boolean }[]>(() => (ready ? readJson<string[]>(saidKey(date)) ?? [] : []).map((text, i) => ({ id: String(i), text, ok: true })));
 
   useEffect(() => { if (ready) sweep(date); }, [ready, date]);
 
@@ -134,6 +140,30 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
       : `${b.exerciseName ?? 'That set'}, set ${b.setIdx}, already had ${h?.reps ? setsText([{ w: h.weight, r: h.reps }]) : 'something'} saved from another screen, so that stayed. Tap the set to change it.`);
   }, [date, day, mark]);
   const { save, retry, drain, error, waiting, onPhone } = useSaves(onRefused, ready);
+
+  /* ---- a note ---- */
+  const typeNote = (t: string) => { setDraft(t); writeJson(DRAFT + date, t); };
+  async function sendNote() {
+    const text = draft.trim();
+    if (!text) return;
+    const id = noteId(date);
+    typeNote('');
+    setSaid((s) => [...s, { id, text, ok: false }]);
+    if (await save(id, '/gym/api/note', { date, day: key, dayTitle: day.title, body: text })) setSaid((s) => s.map((x) => (x.id === id ? { ...x, ok: true } : x)));
+  }
+  useEffect(() => { if (said.length) writeJson(saidKey(date), said.map((x) => x.text)); }, [said, date]);
+  /* Typed on another day and never sent: it goes out under that day, so nothing he wrote stays behind on the phone. */
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (!k.startsWith(DRAFT) || k === DRAFT + date) continue;
+        const d = k.slice(DRAFT.length), text = readJson<string>(k)?.trim();
+        localStorage.removeItem(k);
+        if (text && d < date) void save(`note:${d}:draft`, '/gym/api/note', { date: d, body: text });
+      }
+    } catch { /* a private window keeps none */ }
+  }, [ready, date, save]);
 
   /* Every lift by id: the plan's, the backups, and the rest of the gym. */
   const byId = useMemo(() => {
@@ -281,6 +311,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
     setAsking(false); setSel(null); startRest(0); setNotice(null);
     setFinished(true); setLookBack(false);
     window.scrollTo({ top: 0 });
+    void sendNote();
     await drain();
     await save(`finish:${date}:${key}`, '/gym/api/finish', { date, day: key, status: 'finished' });
   }
@@ -299,7 +330,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
 
   const banner = error ? (
     error === 'locked' || error.startsWith('failed') || !onPhone
-      ? <SaveBlocked err={error} noun="set" queued={waiting} onRetry={() => retry()} loginHref="/login?from=/gym" sticky kept={onPhone ? 'device' : 'screen'} />
+      ? <SaveBlocked err={error} noun="set" queued={waiting} onRetry={() => retry()} loginHref="/login?to=/gym" sticky kept={onPhone ? 'device' : 'screen'} />
       : <p className="gym-wait" role="status">No signal. {waiting === 1 ? '1 set is' : `${waiting} sets are`} kept on this phone and will save by {waiting === 1 ? 'itself' : 'themselves'}.</p>
   ) : null;
 
@@ -354,8 +385,8 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
             {plates && <p className="gym-small tnum">{plates}</p>}
             {plan && (l.id !== plan.id || before.length > 0) && (
               <p className="gym-small">
-                {l.id !== plan.id ? `Instead of ${plan.name.toLowerCase()}. ` : ''}
-                {[...new Set(before.map((m) => m.ex))].map((ex) => { const s = before.filter((m) => m.ex === ex); return `Already done: ${(plan.id === ex ? plan.name : s[0]!.name).toLowerCase()} ${setsText(s.map((m) => ({ w: m.w, r: m.r! })), l.seconds)}. `; })}
+                {l.id !== plan.id ? `Instead of ${low(plan.name)}. ` : ''}
+                {[...new Set(before.map((m) => m.ex))].map((ex) => { const s = before.filter((m) => m.ex === ex); return `Already done: ${low(plan.id === ex ? plan.name : s[0]!.name)} ${setsText(s.map((m) => ({ w: m.w, r: m.r! })), l.seconds)}. `; })}
               </p>
             )}
             {l.target.move === 'up' && l.target.w === w && !doneIn(row).length && <p className="gym-small live">Up from last time.</p>}
@@ -370,6 +401,15 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
       </div>
     );
   };
+
+  const note = (
+    <div className="gym-note">
+      <label htmlFor="gym-note">Anything to remember about today?</label>
+      <textarea id="gym-note" rows={2} maxLength={5000} value={draft} onChange={(e) => typeNote(e.target.value)} />
+      {draft.trim() !== '' && <button type="button" onClick={() => void sendNote()}>Save note</button>}
+      {said.map((x) => <p className="gym-small" role="status" key={x.id}>{x.ok || (!error && !waiting) ? 'Saved' : error ? 'Kept on this phone until it saves' : 'Saving'}: {x.text}</p>)}
+    </div>
+  );
 
   /* ---- after Finish ---- */
   if (shown) {
@@ -403,7 +443,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
             </div>
           ))}
         </div>
-        <Note date={date} day={key} title={day.title} save={save} />
+        {note}
         <p className="gym-next">{counted ? <>Next workout: <b>{after.title}</b>.</> : <>Under {countsFrom} sets, so <b>{after.title}</b> comes again next time.</>}</p>
         <button type="button" className="gym-link" onClick={() => setLookBack(true)}>Fix or add a set</button>
       </>
@@ -416,7 +456,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
   const warm = !doneIn(state.rows[first.id]).length ? warmupText(weightNow(firstLift, undefined, ui.weight[firstLift.id]), firstLift.kind, gear) : null;
   const stepLift = step ? liftAt(day.blocks[step.block]!.lifts[step.lift]!) : null;
   const stepW = step && stepLift ? weightNow(stepLift, state.rows[day.blocks[step.block]!.lifts[step.lift]!.id], ui.weight[stepLift.id]) : null;
-  const nextText = stepLift ? `${stepLift.name}, ${stepW != null ? `${num(stepW)} × ` : ''}${stepLift.target.r}${stepLift.seconds ? ' seconds' : ''}` : null;
+  const nextText = stepLift ? `${stepLift.name}, ${stepW != null ? `${num(stepW)}\u00a0×\u00a0` : ''}${stepLift.target.r}${stepLift.seconds ? ' seconds' : ''}` : null;
   const status = selMark ? (landed[`set:${date}:${selMark.ex}:${sel!.idx}`] === false ? (error ? 'kept on this phone' : 'saving') : 'saved') : null;
 
   return (
@@ -441,7 +481,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
                 <span className="gym-stop-n tnum">{over ? '✓' : i + 1}</span>
                 <span className="gym-stop-t">
                   <b>{b.place}</b>
-                  {!isOpen && <span>{names[0]} + {names[1]!.toLowerCase()}</span>}
+                  {!isOpen && <span>{names[0]} + {low(names[1]!)}</span>}
                 </span>
                 {did > 0 && !over && <span className="gym-stop-c tnum">{did}/{planned}</span>}
               </button>
@@ -467,7 +507,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
       <div className="gym-end">
         {asking ? (
           <div className="gym-ask" role="alertdialog" aria-label="Finish now?">
-            <p>{n.planned - n.done} {n.planned - n.done === 1 ? 'set is' : 'sets are'} not done.{n.done + n.extra < countsFrom ? ` With under ${countsFrom} sets, ${day.title.toLowerCase()} comes again next time.` : ''}</p>
+            <p>{n.planned - n.done} {n.planned - n.done === 1 ? 'set is' : 'sets are'} not done.{n.done + n.extra < countsFrom ? ` With under ${countsFrom} sets, ${low(day.title)} comes again next time.` : ''}</p>
             <div className="gym-two">
               <button type="button" className="primary" onClick={() => void finish()}>Finish anyway</button>
               <button type="button" onClick={() => setAsking(false)}>Keep going</button>
@@ -483,7 +523,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
           ))}</p>
         )}
       </div>
-      <Note date={date} day={key} title={day.title} save={save} />
+      {note}
 
       {(sel || step || started) && (
         <div className={`gym-bar${sel ? ' big' : ''}`} role="region" aria-label="This set">
@@ -563,31 +603,3 @@ function Weight({ value, unit, down: lower, up: higher, onSet }: { value: number
   );
 }
 const num2 = (v: number) => Math.round(v * 100) / 100;
-
-/** A note about today. Kept while he types, so a closed page does not lose it. */
-function Note({ date, day, title, save }: { date: string; day: string; title: string; save: (key: string, url: string, body: object) => Promise<boolean> }) {
-  const k = `gym:note2:${date}`;
-  const [text, setText] = useState(() => { try { return typeof localStorage === 'undefined' ? '' : localStorage.getItem(k) ?? ''; } catch { return ''; } });
-  const [said, setSaid] = useState<string | null>(null);
-  const id = useRef('');
-  const keepText = (t: string) => { setText(t); setSaid(null); try { if (t) localStorage.setItem(k, t); else localStorage.removeItem(k); } catch { /* it is still on the screen */ } };
-  async function go() {
-    const body = text.trim();
-    if (!body) return;
-    if (!id.current) id.current = `note:${date}:${nowMs()}:${Math.random().toString(36).slice(2, 8)}`;
-    const mine = id.current;
-    setSaid('Saving');
-    id.current = '';
-    keepText('');
-    const ok = await save(mine, '/gym/api/note', { date, day, dayTitle: title, body });
-    setSaid(ok ? `Saved: ${body}` : `Kept on this phone until it saves: ${body}`);
-  }
-  return (
-    <div className="gym-note">
-      <label htmlFor="gym-note">Anything to remember about today?</label>
-      <textarea id="gym-note" rows={2} maxLength={5000} value={text} onChange={(e) => keepText(e.target.value)} />
-      {text.trim() !== '' && <button type="button" onClick={() => void go()}>Save note</button>}
-      {said && <p className="gym-small" role="status">{said}</p>}
-    </div>
-  );
-}

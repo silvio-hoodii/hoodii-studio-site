@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { searchLifts } from '@/lib/gym/search.mts';
-import { num, setsText } from '@/lib/gym/session.mts';
+import { low, num, setsText } from '@/lib/gym/session.mts';
 import type { Lift, PlanLift } from '@/lib/gym/types';
 import { platesText, type Gear } from '@/lib/gym/weights.mts';
 
@@ -72,7 +72,7 @@ export function SwapSheet({ plan, current, gear, backupFree, onPick, onSkip, onC
   const b = plan.backup;
   const plates = platesText(b.target.w, b.kind, gear);
   return (
-    <Sheet title={`Instead of ${current.name.toLowerCase()}`} onClose={onClose}>
+    <Sheet title={`Instead of ${low(current.name)}`} onClose={onClose}>
       {current.id !== plan.id && <button type="button" className="gym-pick" data-pick="plan" onClick={() => onPick(plan.id)}><b>{plan.name}</b><span>back to the plan, {ask(plan)}</span></button>}
       {current.id !== b.id && backupFree && (
         <button type="button" className="gym-pick primary" data-pick="backup" onClick={() => onPick(b.id)}>
@@ -81,7 +81,7 @@ export function SwapSheet({ plan, current, gear, backupFree, onPick, onSkip, onC
         </button>
       )}
       <Find {...where} label="Or type what you are doing" onPick={onPick} />
-      <button type="button" className="gym-link" onClick={onSkip}>Skip {current.name.toLowerCase()} today</button>
+      <button type="button" className="gym-link" onClick={onSkip}>Skip {low(current.name)} today</button>
     </Sheet>
   );
 }

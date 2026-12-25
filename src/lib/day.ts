@@ -18,7 +18,7 @@ export const CALGARY = 'America/Edmonton';
 
 /* One formatter, built once. Three separate implementations of "what day is it" existed before
  * this file was consolidated on 2026-08-14: this one, `kitchenDay` in lib/kitchen/db.ts, and a
- * hand-rolled `getTimezoneOffset()` version inside GymClient that used the CLIENT's timezone and
+ * hand-rolled `getTimezoneOffset()` version inside the old gym page that used the CLIENT's timezone and
  * not Calgary at all. Two of them agreed by coincidence; the third stamped every workout with
  * whatever zone the phone happened to be in. */
 /* ALBERTA'S 2026 TIME CHANGE, AND WHY THE ZONE IS NOT JUST 'America/Edmonton' ANY MORE.

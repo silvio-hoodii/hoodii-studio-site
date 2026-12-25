@@ -24,7 +24,7 @@ one that matches the change before making it.
 |---|---|
 | Any text a page renders (captions, JSON fields that render, component defaults) | `docs/agents/page-text.md` |
 | The front page, or anything that brings back a section about him or the 3D room | `docs/agents/removed.md` |
-| `/gym`, `content/gym/`, `program.json`, `/gym/api`, the gym probe | `docs/agents/gym.md` |
+| `/gym`, `content/gym/`, `program.json`, `/gym/api`, the phone test, the look after each workout | `docs/agents/gym.md` |
 | The Samsung sync (`content/health/sync.mjs`), `health_*` tables, `gym_set` columns | `docs/agents/health-data.md` |
 | `content/swim/` quotes, or any claim from an outside source | `docs/agents/sources.md` |
 | The Spotify sync (`/api/music/sync`), `/callback` | `docs/agents/music.md` |
@@ -67,8 +67,9 @@ Every PAGE is public except `/prep` (since 2026-12-13). Only WRITES need the coo
 | Route | What | Writes gated |
 |---|---|---|
 | `/` | **307 to `/gym` since 2026-12-03** (`next.config.ts`). The static name page of 2026-11-02 is deleted; `docs/agents/removed.md` has both strips | n/a |
-| `/gym` | **In use** at Smart Fit Pizarro since 2026-11-18: five days (`lo1 up1 lo2 up2 lo3`) in rotation, the quick log at the top of each day, a note box. The full row, his binding rules and the history: `docs/agents/gym.md` | yes (`/gym/api/*`) |
-| `/gym/log` | The whole lifting record | no writes |
+| `/gym` | **Rebuilt 2026-12-24.** One program of 12 weeks (January 4 to March 26, 2027), three workouts in rotation at Smart Fit Pizarro, a set is one tap. The list of lifts is locked; the weights move by themselves; `scripts/gym-review.mjs` looks at each workout after it. His rules and how it is tested: `docs/agents/gym.md` | yes (`/gym/api/*`) |
+| `/gym/program` | The program to read: why each lift is there, the rules, the test, the calendar | no writes |
+| `/gym/log` | Past workouts | no writes |
 | `/bar` | **The home bar, built 2026-12-19** from the page made with him at his 12-18 party. A menu, each drink on one screen (steps tick, shake timers, 1 or 2 glasses), Tonight (checklist kept on the phone, "what did people like"), Bottles (have / low / out and two label questions; an out item strikes its drinks), How to. Recipes in `content/bar/bar.json`, copied word for word from that page except the lines assembled from it (the 1-glass sour, from its "Only 1 glass" line; the No goma / No egg / Perkins lines; the menu summaries): **agents never rewrite a recipe line or mark a bottle**; his notes change recipes. Note text reaches only a signed-in device (a note can name a guest). Probe: `node scripts/probe-bar.mjs <local url>` (writes stubbed). Read `node scripts/bar-notes.mjs` before touching it (`--handled <id>` after acting). State in Neon `bar_item`, `bar_fact`, `bar_pour` (`content/bar/schema.sql`, `node content/bar/migrate.mjs`). Reads public and noindex like the gym | yes (`/bar/api/*`, in `src/proxy.ts` prefix AND matcher, plus `isAuthed()` in each route) |
 | `/prep` | **Gated page (reads too).** A throwaway interview practice tool, 2026-12-13: speak or type an answer, then time, pace, fillers, keywords and warning words. All content lives in Neon `prep_*` rows (`content/prep/schema.sql`), loaded from the private job-search repo; this public repo holds none of it. Retire by setting `prep_set.active=false` or deleting the route | yes, 401 on `/prep/api/*` |
 | `/login` | **ONE login route since 2026-09-04.** The guard is `safeReturnTo` in `src/lib/return-to.ts`: same-origin, never `/login` itself, tested in `return-to.test.ts`. The old per-app login paths 307 here | public |
@@ -78,13 +79,13 @@ Every PAGE is public except `/prep` (since 2026-12-13). Only WRITES need the coo
 | `robots.txt`, `sitemap.xml`, `icon`, `apple-icon`, `opengraph-image`, `manifest` | Plumbing. The sitemap is empty since 2026-12-03 (`/` redirects, `/gym` is noindex); the manifest starts at `/gym` | n/a |
 | Retired routes | Every deleted route and where it 307s now: `docs/agents/retired-routes.md` | n/a |
 
-**Scripts used from OUTSIDE this repo, which must stay at these paths** (HealthOS, skills and silvioneyra-com call them): `scripts/read-source.mjs`, `scripts/walmart-price.mjs`, `scripts/check-ladder.mjs`, `scripts/revalidate.mjs` (a no-op that exits 0 since 2026-11-02, kept because two laptop scripts still call it), `content/health/sync.mjs` (the book's Swims read what it writes), `content/gym/program.json`. The tables they fill are read by HealthOS and silvioneyra-com, so **no table is dropped from here** (the 2026-12-02 Neon cleanup dropped the kitchen, curio-save, reading and french tables on his ruling; branch `snapshot-before-cleanup-2026-12-02` holds them).
+**Scripts used from OUTSIDE this repo, which must stay at these paths** (HealthOS, skills and silvioneyra-com call them): `scripts/read-source.mjs`, `scripts/walmart-price.mjs`, `scripts/check-ladder.mjs`, `scripts/revalidate.mjs` (a no-op that exits 0 since 2026-11-02, kept because two laptop scripts still call it), `scripts/gym-review.mjs` (the Windows task HOODII-Gym-Review, through `HealthOS/sync/gym-review.ps1`), `content/health/sync.mjs` (the book's Swims read what it writes), `content/gym/program.json`. The tables they fill are read by HealthOS and silvioneyra-com, so **no table is dropped from here** (the 2026-12-02 Neon cleanup dropped the kitchen, curio-save, reading and french tables on his ruling; branch `snapshot-before-cleanup-2026-12-02` holds them).
 ## How to ship
 
 Production deploys from `main`: `git push origin main` is the deploy, and there is no staging.
 
 1. Run `node scripts/verify.mjs` before pushing. It runs install `--frozen-lockfile`, typecheck, lint,
-   build (which runs `pnpm gates`), the validator regression suites and the gym gates, and prints ONE
+   the gym suites, the build (which runs `pnpm gates`) and the phone test, in about a minute, and prints ONE
    green-or-red line whose exit code agrees with it.
 2. If another session is working here, `git pull --rebase origin main` first: the hook checks the tree
    you push, so a red result may be a file you have not pulled.
@@ -96,7 +97,7 @@ Production deploys from `main`: `git push origin main` is the deploy, and there 
 4. Run `node scripts/wait-deploy.mjs --url <path> --expect "<text your change produces>"` in the
    background and carry on. Never a `curl` + `sleep` loop: the previous build serves 200 the whole time.
 
-**Probes need a server: run them against a local `pnpm start`, never the live domain** (firewall rule 4
+**`probe-taps` and `probe-bar` need a server (`probe-gym` starts its own): run them against a local `pnpm start`, never the live domain** (firewall rule 4
 challenges a burst, and a signed-in load counts as one of his opens). Detail: `docs/agents/probes.md`.
 
 **Gates in `pnpm build` that refuse by name** (each reason, incident and selftest: `docs/agents/ship.md`):

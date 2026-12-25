@@ -107,8 +107,7 @@ export interface SetInput {
  *  first write of a session wins: edit program.json mid-session and the row keeps what the day asked
  *  for when it started.
  *
- *  The 33 rows that predate the column stay NULL and the log prints them with no denominator. See
- *  content/gym/migrate-sets-prescribed.mjs for why they are not backfilled. */
+ *  The 33 rows that predate the column stay NULL. */
 export async function upsertSession(opts: {
   date: string;
   day?: string | null;
@@ -249,7 +248,7 @@ export class SetConflict extends Error {
 
 /* AN OFF-PLAN SET IS APPENDED, AND THE SERVER DECIDES WHERE. Added 2026-08-28 for 10-gym P0-1.
  *
- * THE DEFECT. `logExtra` in GymClient derived the set index from `extraLog`, a piece of React state
+ * THE DEFECT. `logExtra` in the old page derived the set index from `extraLog`, a piece of React state
  * that is never rehydrated: the hydrate effect reads /gym/api/session and writes only into `sets`.
  * So after a reload, or after the phone drops the tab, which is the documented reason the whole
  * queue-and-retry machinery exists, the counter restarted at 1. The write is an unconditional upsert

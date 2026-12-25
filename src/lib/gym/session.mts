@@ -111,3 +111,6 @@ export function setsText(sets: DoneSet[], seconds = false): string {
   }
   return groups.map((g) => (g.w != null && g.w > 0 ? `${num(g.w)} × ` : '') + g.r.map((r) => (seconds ? `${r} s` : r)).join(', ')).join(' · ');
 }
+
+/** A lift's name in the middle of a sentence: "Dumbbell curl" is "dumbbell curl", "EZ bar curl" and "Romanian deadlift" stay. */
+export const low = (name: string): string => (/^(?:[A-Z]{2,}|Romanian|Bulgarian|Copenhagen|Pallof|Smith)\b/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1));

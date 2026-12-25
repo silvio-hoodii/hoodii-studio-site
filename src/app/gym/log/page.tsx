@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { isAuthed } from '@/lib/auth-server';
 import { logDate, shortDate } from '@/lib/format';
 import { getNotesForDates } from '@/lib/gym/db';
-import { countCombinedLog, getCombinedLog, getSetsForDates } from '@/lib/gym/log';
+import { getPast, getSetsForDates } from '@/lib/gym/log';
 import { sayName } from '@/lib/gym/plan.mts';
 import { loadCatalogue, loadProgram } from '@/lib/gym/program';
 import { isDay } from '@/lib/gym/rotation.mts';
@@ -24,7 +24,7 @@ const FIRST = 40;
 
 export default async function PastPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const everything = (await searchParams).all !== undefined;
-  const [rows, total, program, catalogue] = await Promise.all([getCombinedLog(everything ? 1000 : FIRST), countCombinedLog(), loadProgram(), loadCatalogue()]);
+  const [{ rows, total }, program, catalogue] = await Promise.all([getPast(everything ? 1000 : FIRST), loadProgram(), loadCatalogue()]);
   const dates = rows.filter((r) => r.hasApp).map((r) => r.date);
   /* His notes are his: only a device that is signed in shows them. */
   const [sets, notes] = await Promise.all([getSetsForDates(dates), isAuthed().then((mine) => getNotesForDates(mine ? dates : []))]);
@@ -56,7 +56,7 @@ export default async function PastPage({ searchParams }: { searchParams: Promise
                 {[...by.entries()].map(([id, l]) => (
                   <div className="past-lift" key={id}>
                     <span>{sayName(l[0]!.exerciseName ?? id)}</span>
-                    <span>{l.some((s) => s.estimated) ? '~ ' : ''}{setsText(l.map((s) => ({ w: s.weight, r: s.reps ?? 0 })), seconds.has(id))}</span>
+                    <span>{l.some((s) => s.estimated) ? '~ ' : ''}{setsText(l.map((s) => ({ w: s.weight, r: s.reps })), seconds.has(id))}</span>
                   </div>
                 ))}
                 {(notes[r.date] ?? []).map((n, i) => <p className="past-note" key={i}>{n}</p>)}

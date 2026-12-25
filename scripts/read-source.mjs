@@ -23,7 +23,7 @@
  * So: before writing "this source cannot be checked", check it here. Before trusting a note ABOUT a
  * source, read the source.
  *
- * Requires Chrome on 127.0.0.1:9222 (same as scripts/run-probe-gym.mjs):
+ * Requires Chrome on 127.0.0.1:9222:
  *   chrome --remote-debugging-port=9222 --user-data-dir=<a scratch dir>
  *
  * Read-only. Opens its own tab, reads, closes it, and leaves every other tab alone.

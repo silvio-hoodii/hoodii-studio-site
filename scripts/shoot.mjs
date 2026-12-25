@@ -10,8 +10,7 @@
  * five-year list with no years, an em dash arriving from Postgres) was invisible to typecheck, lint,
  * build, the validator suite and all 25 probe checks. Reading the rendered screen is the only gate
  * that catches them, and the driver for it had been written from scratch and thrown away three times
- * in a single day. A gate nobody can run is not a gate. Same reasoning as run-probe-gym.mjs, which
- * is the sibling of this file and shares its CDP plumbing.
+ * in a single day. A gate nobody can run is not a gate.
  *
  * SCROLLING, NOT CLIPPING. Page.captureScreenshot's `clip` is in document space, not viewport space,
  * and got the coordinates wrong twice when the page had scrolled. So this scrolls the selector to the

@@ -10,11 +10,8 @@
 #
 # WHAT THIS DOES NOT DO, deliberately:
 #
-#   No probes. probe-taps, probe-kitchen and run-probe-gym need a real browser AND a server AND the
-#   Neon connection string, and run-probe-gym drives the actual training store. A CI job holding
-#   that secret to press buttons against his real log is a worse idea than the coverage is worth.
-#   They stay as the things a person runs against a local `pnpm start`, which is what AGENTS.md
-#   already says.
+#   No probes. They need a real browser and a built site. scripts/verify.mjs runs the gym one on the
+#   laptop before every push.
 #
 #   No deploy. Vercel owns that, from main, and a second thing that can deploy is a second thing
 #   that can deploy the wrong commit.

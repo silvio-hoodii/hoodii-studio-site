@@ -8,7 +8,7 @@
 -- upsert-by-(date, exercise_id, set_idx) key and the append-only session/set split are both real
 -- fixes already earned there (re-logging a set updates in place rather than duplicating; a set and
 -- its session are separate rows so a session can exist before any set is entered). Existing history
--- moves over via migrate-from-sqlite.mjs, nothing is re-derived or reset.
+-- moved over once, nothing re-derived or reset.
 
 create table if not exists gym_session (
   id          bigserial primary key,
@@ -56,7 +56,7 @@ create table if not exists gym_set (
   unique (date, exercise_id, set_idx)
 );
 alter table gym_set add column if not exists off_plan boolean not null default false;
--- kg since 2026-11-18 (Smart Fit Pizarro). content/gym/migrate-to-kg.mjs converted the lb history once,
+-- kg since 2026-11-18 (Smart Fit Pizarro). The lb history was converted once,
 -- kept the typed numbers in weight_lb / suggested_weight_lb, and constrained unit to 'kg'.
 alter table gym_set add column if not exists weight_lb real;
 alter table gym_set add column if not exists suggested_weight_lb real;
@@ -262,6 +262,8 @@ create table if not exists gym_review (
   line        text        not null,
   adjust      jsonb       not null default '[]'::jsonb,
   written_by  text        not null default 'agent',
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
 );
+alter table gym_review add column if not exists updated_at timestamptz not null default now();
 create unique index if not exists gym_review_one on gym_review (date, day);

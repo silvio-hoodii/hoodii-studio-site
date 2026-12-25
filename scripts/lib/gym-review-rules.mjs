@@ -4,7 +4,7 @@
  *  different weight or rep count, close to what the rule already asks, for the next time he does a lift. A change of
  *  lift is not in the shape at all. */
 import { down, up } from '../../src/lib/gym/weights.mts';
-import { setsText, num } from '../../src/lib/gym/session.mts';
+import { low, num, setsText } from '../../src/lib/gym/session.mts';
 
 const TENTH = 0.105;
 
@@ -101,5 +101,5 @@ export function plainLine(f) {
   const ups = f.lifts.filter((l) => l.move === 'up');
   const done = `${f.workout}: ${f.setsDone} of ${f.setsPlanned} sets.`;
   if (!ups.length) return done;
-  return `${done} Next time ${ups.slice(0, 2).map((l) => `${l.name.toLowerCase()} goes up to ${num(l.nextW)}`).join(' and ')}.`;
+  return `${done} Next time ${ups.slice(0, 2).map((l) => `${low(l.name)} goes up to ${num(l.nextW)}`).join(' and ')}.`;
 }

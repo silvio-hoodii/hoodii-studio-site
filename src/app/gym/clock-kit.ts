@@ -2,9 +2,7 @@
 
 import { useEffect } from 'react';
 
-/* WHAT EVERY CLOCK ON /gym NEEDS, in one place since 2026-12-21: the rest timer, the Home clock and the
- * Stations clock. The last two each carried a copy of the screen lock and the rest timer had none, so on
- * a gym day the phone went dark in the middle of a rest. */
+/* What the rest clock on /gym needs: the screen stays on, and the phone rings when the rest is over. */
 
 /** Keeps the screen on while `on`. A browser drops the lock when the page is hidden, so it is asked for
  *  again each time the page comes back. */

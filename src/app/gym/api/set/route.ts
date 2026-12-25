@@ -120,7 +120,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   } catch (e) {
     /* A refused overwrite is the client's to stop retrying, so it gets its own status. See
-       SetConflict in db.ts and the 409 branch of write() in GymClient. */
+       SetConflict in db.ts and the 409 branch of sendNow in use-saves.ts. */
     if (e instanceof SetConflict) return NextResponse.json({ ok: false, error: e.message, held: e.held }, { status: 409 });
     return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
   }

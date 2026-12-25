@@ -3,16 +3,17 @@
  * AFTER EACH WORKOUT, somebody looks at it. His ask, 2026-12-24: "every session or after maybe every session, something
  * could trigger and analyze what happened and then improve for the next time."
  *
- *   node scripts/gym-review.mjs                      every finished workout nobody has looked at yet (the task runs this)
+ *   node scripts/gym-review.mjs                      every finished workout nobody has looked at yet, or that has a newer
+ *                                                    note, or that got only the plain line in the last two days
  *   node scripts/gym-review.mjs --dry                the same, printed and not saved
  *   node scripts/gym-review.mjs --facts 2027-01-04   only what happened that day against what was asked, no answer
  *
- * The Windows task HOODII-Gym-Review runs it at 10:30 and 21:45 through scripts/gym-review.ps1. It compares the sets
+ * The Windows task HOODII-Gym-Review runs it at 10:30 and 21:45 through HealthOS/sync/gym-review.ps1. It compares the sets
  * with what the page asked, reads his notes of that day, asks `claude -p` (Sonnet, his login, no key, no tools) for one
  * line and at most two small changes of weight or reps, checks the answer (scripts/lib/gym-review-rules.mjs) and saves it
  * in gym_review. /gym shows the line before the next workout and uses the changes the next time he does those lifts.
  * The list of lifts is locked and this cannot touch it. No answer, or a bad one twice: a plain line of facts is saved,
- * so the page never waits on it. The third plain line in a row sends one email, because then something is broken. */
+ * so the page never waits on it, and the next run asks again. The third plain line in a row sends one email, because then something is broken. */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { buildPlan } from '../src/lib/gym/plan.mts';
@@ -38,7 +39,9 @@ const todo = only
              (select max(g.logged_at) from gym_set g where g.date = s.date and g.day = s.day) as last
         from gym_session s
        where s.day = any(${[...ROTATION]}) and s.date >= ${f.program.countFrom}
-         and not exists (select 1 from gym_review r where r.date = s.date and r.day = s.day)) t
+         and not exists (select 1 from gym_review r where r.date = s.date and r.day = s.day
+               and (r.written_by <> 'plain' or r.created_at < now() - interval '2 days')
+               and not exists (select 1 from gym_note n where n.date = r.date and n.created_at > r.updated_at))) t
      where sets > 0 and (finished_at is not null or last < now() - interval '3 hours')
      order by date limit 4`;
 if (!todo.length) { console.log('gym-review: no new workout.'); process.exit(0); }
@@ -71,7 +74,8 @@ for (const w of todo) {
   const by = got?.ok ? 'agent' : 'plain', line = got?.ok ? got.line : plainLine(facts), adjust = got?.ok ? got.adjust : [];
   console.log(`gym-review: ${date} ${facts.workout} (${by}) "${line}"${adjust.length ? ` changes ${JSON.stringify(adjust)}` : ''}`);
   if (dry) continue;
-  await sql`insert into gym_review (date, day, line, adjust, written_by) values (${date}, ${w.day}, ${line}, ${JSON.stringify(adjust)}::jsonb, ${by}) on conflict (date, day) do nothing`;
+  await sql`insert into gym_review (date, day, line, adjust, written_by) values (${date}, ${w.day}, ${line}, ${JSON.stringify(adjust)}::jsonb, ${by}) 
+    on conflict (date, day) do update set line = excluded.line, adjust = excluded.adjust, written_by = excluded.written_by, updated_at = now()`;
   if (by === 'plain') {
     const last = await sql`select written_by from gym_review order by date desc, id desc limit 4`;
     if (last.length >= 3 && last.slice(0, 3).every((x) => x.written_by === 'plain') && last[3]?.written_by !== 'plain') {

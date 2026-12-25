@@ -64,9 +64,8 @@ function answer(q) {
   if (/from gym_review/.test(q)) return table({ date: 'text', day: 'text', line: 'text', adjust: 'json' }, db.reviews);
   if (/swapped_from, day, coalesce\(tapped_at/.test(q)) return table({ exercise_id: 'text', exercise_name: 'text', set_idx: 'int', weight: 'real', reps: 'real', done: 'bool', swapped_from: 'text', day: 'text', at: 'time' }, db.saved);
   if (/s\.day = any\(/.test(q)) return table({ date: 'text', day: 'text', ended: 'bool', sets: 'int' }, db.workouts);
-  if (/with app as/.test(q)) return table({ date: 'text', day: 'text', day_title: 'text', sets_prescribed: 'int', sets_logged: 'int', extras_logged: 'int', away_logged: 'int', minutes: 'int', pct_easy: 'int', has_app: 'bool' }, db.log);
-  if (/count\(\*\)::int n from \(/.test(q)) return table({ n: 'int' }, [{ n: db.log.length }]);
-  if (/swapped_from, estimated/.test(q)) return table({ date: 'text', exercise_id: 'text', exercise_name: 'text', set_idx: 'int', weight: 'real', reps: 'real', swapped_from: 'text', estimated: 'bool' }, db.logSets);
+  if (/with app as/.test(q)) return table({ date: 'text', day: 'text', day_title: 'text', minutes: 'int', has_app: 'bool', total: 'int' }, db.log.map((r) => ({ ...r, total: db.log.length })));
+  if (/weight, reps, estimated/.test(q)) return table({ date: 'text', exercise_id: 'text', exercise_name: 'text', weight: 'real', reps: 'real', estimated: 'bool' }, db.logSets);
   if (/select date, body from gym_note/.test(q)) return table({ date: 'text', body: 'text' }, db.notes);
   if (/finished_at is not null/.test(q) && /gym_session/.test(q) && !/started_at </.test(q)) return table({ day: 'text', status: 'text' }, db.ended);
   return table({ none: 'text' }, []);
@@ -367,7 +366,7 @@ const tests = {
   },
   async 'his notes and the words about them show only on a device that is signed in'() {
     db.reviews = [{ date: daysAgo(1), day: 'w1', line: 'You wrote that your knee hurt.', adjust: [{ id: squat.id, w: 75, r: 8, why: 'Your knee hurt.' }] }];
-    db.log = [{ date: '2026-12-24', day: 'lo1', day_title: 'Lower 1', sets_logged: 1, minutes: 80, has_app: true }];
+    db.log = [{ date: '2026-12-24', day: 'lo1', day_title: 'Lower 1', minutes: 80, has_app: true }];
     db.logSets = [{ date: '2026-12-24', exercise_id: 'bb-back-squat', exercise_name: 'BB Back Squat', set_idx: 1, weight: 80, reps: 7 }];
     db.notes = [{ date: '2026-12-24', body: 'Knee hurt' }];
     signedIn = false;
@@ -403,7 +402,7 @@ const tests = {
     assert.deepEqual(p.errors, []);
   },
   async 'past workouts: a day opens to its sets and his note'() {
-    db.log = [{ date: '2026-12-24', day: 'lo1', day_title: 'Lower 1: squat', sets_logged: 2, extras_logged: 0, away_logged: 0, minutes: 80, has_app: true }, { date: '2026-07-01', minutes: 92, has_app: false }];
+    db.log = [{ date: '2026-12-24', day: 'lo1', day_title: 'Lower 1: squat', minutes: 80, has_app: true }, { date: '2026-07-01', minutes: 92, has_app: false }];
     db.logSets = [1, 2].map((i) => ({ date: '2026-12-24', exercise_id: 'bb-back-squat', exercise_name: 'BB Back Squat', set_idx: i, weight: 80, reps: 8 - i }));
     db.notes = [{ date: '2026-12-24', body: 'Felt good' }];
     await fresh('/gym/log');

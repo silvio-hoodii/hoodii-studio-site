@@ -32,8 +32,8 @@ moved: 2026-10-18, verbatim from AGENTS.md, which now points here. Not re-audite
   It uses the CLI's own login, so no token. It sets `MSYS_NO_PATHCONV=1` on the child itself rather
   than telling you to remember it.
 - Verification gate: **`pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm build`.**
-  All four, before any push. Or `node scripts/verify.mjs`, which runs all of them plus the two
-  validator regression suites and the two gym gates, and prints ONE green-or-red line.
+  All four, before any push. Or `node scripts/verify.mjs`, which runs all of them plus the
+  gym suites and the phone test, and prints ONE green-or-red line.
 - **THE AUTH COMPARISON IS WRITTEN ONCE, in `src/lib/auth.ts`, and it is fail-closed.** Added
   2026-08-28 after the security audit read `src/proxy.ts`: it compared the cookie with `===` against
   `process.env.KITCHEN_SESSION_SECRET`, so an unset env var made every anonymous request evaluate
@@ -93,4 +93,3 @@ moved: 2026-10-18, verbatim from AGENTS.md, which now points here. Not re-audite
   build, restart. Anything that has to be certain should be measured against `pnpm start`, which
   serves what actually deploys.
 - Renaming a root convention file leaves a stale Turbopack cache. `rm -rf .next/dev` and restart.
-

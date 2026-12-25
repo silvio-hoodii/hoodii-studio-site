@@ -5,7 +5,7 @@ import { bestSet } from '@/lib/gym/next.mts';
 import { buildPlan } from '@/lib/gym/plan.mts';
 import { loadCatalogue, loadEquipment, loadProgram } from '@/lib/gym/program';
 import { isDay, mondays, ROTATION, weekdays } from '@/lib/gym/rotation.mts';
-import { num, setsText } from '@/lib/gym/session.mts';
+import { low, num, setsText } from '@/lib/gym/session.mts';
 import type { Lift, PlanLift } from '@/lib/gym/types';
 import Tabs from '../Tabs';
 
@@ -62,7 +62,7 @@ export default async function ProgramPage() {
         {Object.values(days).map((d, n) => (
           <section key={d.key}>
             <h2>{n + 1}. {d.title}</h2>
-            <ol>{d.blocks.map((b, i) => <li key={i}>{b.lifts[0].name} + {b.lifts[1].name.toLowerCase()}</li>)}</ol>
+            <ol>{d.blocks.map((b, i) => <li key={i}>{b.lifts[0].name} + {low(b.lifts[1].name)}</li>)}</ol>
           </section>
         ))}
       </div>
@@ -80,7 +80,7 @@ export default async function ProgramPage() {
                   <div className="prog-lift" key={l.id}>
                     <div className="prog-lift-top"><h3>{l.name}</h3><span>{range(l)}{load(l) ? `, ${load(l)}` : ''}</span></div>
                     <p>{l.why}</p>
-                    <p className="gym-small">{BASIS[file.basis]}. If it is taken: {l.backup.name.toLowerCase()}.</p>
+                    <p className="gym-small">{BASIS[file.basis]}. If it is taken: {low(l.backup.name)}.</p>
                   </div>
                 );
               })}

@@ -29,7 +29,7 @@
  *   simply vanish off the right edge.
  *
  * READ-ONLY BY CONSTRUCTION. It navigates and measures. It clicks nothing and submits nothing, so
- * unlike `probe-gym.js` it needs no write stubs and cannot reach his data. Raw CDP over the global
+ * unlike `probe-gym.mjs` it needs no write stubs and cannot reach his data. Raw CDP over the global
  * WebSocket, no new dependency, same pattern as `scripts/probe-kitchen.mjs`.
  *
  * DECLARED EXCEPTIONS, and each one is a decision rather than a tolerance. See ALLOW below.

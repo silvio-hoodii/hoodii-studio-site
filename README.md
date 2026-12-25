@@ -1,8 +1,7 @@
 # hoodii-studio-site
 
-[hoodii.studio](https://hoodii.studio). A personal hub and the small apps behind it: a cookbook of
-dishes I chose with a shopping list for each, a lifting log filled in between sets, a swim tracker,
-French flashcards built only from book pages I have worked, and a reading queue.
+[hoodii.studio](https://hoodii.studio). A gym app that shows one 12-week program and writes down each
+set in one tap, and a home bar.
 
 [Home-cooked software](https://maggieappleton.com/home-cooked-software), built for an audience of
 one. That is the design brief rather than an apology: nothing here is meant to scale or generalise,
@@ -35,18 +34,17 @@ pnpm build        # runs every gate, then compiles
 node scripts/verify.mjs   # the above plus the test suites, one green or red line
 ```
 
-`verify.mjs` is what a pre-push hook runs. A red tree does not push.
+`verify.mjs` is what a pre-push hook runs. A red tree does not push. It ends with a phone-sized browser
+pressing every button of the gym page on a made-up database (`node scripts/probe-gym.mjs`).
 
-Some checks need a browser and a running server, so they are not in `verify.mjs`:
+This one needs a running server, so it is not in `verify.mjs`:
 
 ```bash
 pnpm start -p 3007
 node scripts/probe-taps.mjs http://localhost:3007      # 44px tap floor, overflow, nav chip rows
-node scripts/probe-kitchen.mjs http://localhost:3007   # the cook screen, rendered
-node scripts/run-probe-gym.mjs http://localhost:3007   # the only test here that presses a button
 ```
 
-Run those against a local server and never against the live domain: a full sweep trips the site's
+Run it against a local server and never against the live domain: a full sweep trips the site's
 own firewall rate limit, and the challenge page it would then measure is not this site.
 
 ## Where things are
