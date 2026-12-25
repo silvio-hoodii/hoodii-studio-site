@@ -143,7 +143,7 @@ const tests = {
   async 'one tap is one set, saved with everything in it'() {
     await fresh();
     await p.tap(setBtn(squat.id, 1)); await landedOnce(1);
-    const { loggedAt, ifEmptyAt, ...b } = sets()[0].body;
+    const { loggedAt, ifEmptyAt, sentAt, ...b } = sets()[0].body;
     assert.ok(Date.parse(ifEmptyAt) <= Date.parse(loggedAt), 'and since when this page saw it empty');
     assert.deepEqual(b, { date: DATE, day: 'w1', dayTitle: program.days.w1.title, exerciseId: squat.id, exerciseName: squat.name, setIdx: 1, weight: squat.start.w, reps: squat.start.r, done: true, swappedFrom: null, suggW: squat.start.w, suggR: squat.start.r });
     assert.ok(Math.abs(Date.now() - Date.parse(loggedAt)) < 20000);
@@ -284,6 +284,21 @@ const tests = {
     mode = 'ok'; posts = []; await p.eval("window.dispatchEvent(new Event('online')); 1");
     await p.until("!document.body.innerText.includes('No signal.')", 'the line goes away');
     assert.deepEqual(posts.map((x) => x.path), ['/gym/api/finish']);
+  },
+  async 'finish with sets still on the phone: the sets first, then the finish, and nothing false said'() {
+    await fresh(); mode = 'offline';
+    await p.tap('[data-next]'); await p.until("document.body.innerText.includes('1 set is kept')", 'kept');
+    await p.tap({ text: 'Finish workout' }); await p.tap({ text: 'Finish anyway' }); await p.until("document.querySelector('.gym-sum')", 'the summary'); await sleep(300);
+    assert.ok(!posts.some((x) => x.path === '/gym/api/finish'), 'it does not overtake the set');
+    mode = 'ok'; posts = []; await p.eval("window.dispatchEvent(new Event('online')); 1"); await p.until("!document.body.innerText.includes('No signal.')", 'the line goes away');
+    assert.deepEqual(posts.map((x) => x.path), ['/gym/api/set', '/gym/api/finish']); assert.ok(!(await p.text('body')).includes('nothing to finish'));
+  },
+  async 'yesterday\'s page while today is asked for: nothing to tap, and it gives up after four seconds'() {
+    await fresh();
+    await p.eval("(() => { const R = Date; window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + 864e5); } static now() { return R.now() + 864e5; } }; const f = window.fetch; window.fetch = (u, o) => (String(u).includes('manifest') ? new Promise((_, no) => o.signal.addEventListener('abort', () => no(o.signal.reason))) : f(u, o)); document.dispatchEvent(new Event('visibilitychange')); return 1; })()");
+    await p.until("document.body.innerText.includes('Opening today')", 'it says what it is doing');
+    assert.equal(await p.eval("document.querySelectorAll('[data-set], [data-next]').length"), 0);
+    await sleep(4200); await p.until("document.body.innerText.includes('this page is from')", 'it gives up');
   },
   async 'back to training after a Finish that never left: it is not sent'() {
     await fresh(); await p.tap('[data-next]'); await landedOnce(1); mode = 'offline';

@@ -42,7 +42,7 @@ Each has the thing that enforces it. A rule without one is only advice.
 
 `src/lib/gym/next.mts`, one rule, tested in `engine.test.ts`. Every set at the top of the range: the next weight that
 exists, back to the bottom of the range. Otherwise the same weight and one rep more than his lowest set. Two workouts in a
-row under the range: one weight down. Three without a gain, or two weeks away: about a tenth lighter. `weights.mts` knows
+row under the range, the second no better: one weight down. Three without a gain, or two weeks away: about a tenth lighter. `weights.mts` knows
 what exists: plates on a bar, the dumbbell rack, a machine loaded per side, pins he has used. A weight he sets himself
 always wins.
 
@@ -73,7 +73,7 @@ It reads what he did against what was asked, and his notes; asks `claude -p` (hi
 two changes of weight or reps; checks the answer (`scripts/lib/gym-review-rules.mjs`); and saves it in `gym_review`. It
 cannot change a lift: that is not in the shape of an answer. No answer: a plain line of facts, and the next run asks
 again. A workout is looked at again when he adds a note or a set of it changes within four days (`seen`). A number next to a
-lift's name has to be that lift's. Three plain lines in a row send him one email. The words show only on a device that is
+lift's name has to be that lift's, and "goes up to" has to be what the page will ask. Three plain lines in a row send him one email. The words show only on a device that is
 signed in, and only while they are about his last workout; the numbers are the same for everybody.
 
 `node scripts/gym-review.mjs --facts 2027-01-04` prints what it would be told. The logs are in `HealthOS/sync/logs`.

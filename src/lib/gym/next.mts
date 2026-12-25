@@ -2,7 +2,8 @@
  *
  *   Every set reached the top of the range  -> the next weight up, back to the bottom of the range.
  *   Otherwise                               -> the same weight, one more rep than the lowest set.
- *   Two workouts in a row under the range   -> one weight down.
+ *   Two workouts in a row under the range,
+ *   the second no better than the first     -> one weight down.
  *   Three workouts in a row without a gain  -> about a tenth lighter, then build again.
  *   Two weeks or more away from the lift    -> about a tenth lighter.
  *
@@ -22,7 +23,7 @@ export interface Rx {
   /** 's' when the number is seconds: it climbs in fives. */
   unit?: 's';
   start: { w: number | null; r: number };
-  /** The heaviest there is. At the top of the range it stays there. */
+  /** The one weight there is for this lift: only the reps or the seconds move. */
   cap?: number;
 }
 export interface Target { w: number | null; r: number; why: string; move: 'start' | 'up' | 'same' | 'down' }
@@ -61,28 +62,30 @@ export function nextTarget(rx: Rx, turns: Turn[], today: string, gear: Gear, kno
   const reps = judged(rx, last.sets, w);
   const low = reps.length ? reps[reps.length - 1]! : lo;
   const one = rx.unit === 's' ? 5 : 1;
+  const less = (x: number, step: typeof down) => (rx.cap != null ? x : step(x, rx.kind, gear, known));
   const inRange = (r: number) => Math.min(hi, Math.max(lo, r));
 
   const gap = daysBetween(last.date, today);
   if (gap >= 14 && w != null) {
-    const l = lighter(w, rx.kind, gear, known);
+    const l = less(w, lighter);
+    if (l === w && rx.cap != null) return { w, r: inRange(low), move: 'same', why: `${gap} days since the last time, so the same again.` };
     return { w: l, r: inRange(low), move: l < w ? 'down' : 'same', why: `${gap} days since the last time, so it starts a little lighter.` };
   }
 
   if (reps.length >= rx.sets && low >= hi) {
-    const u = w == null || (rx.cap != null && w >= rx.cap) ? null : up(w, rx.kind, gear, known);
+    const u = w == null || rx.cap != null ? null : up(w, rx.kind, gear, known);
     if (w != null && u != null && u > w) return { w: u, r: lo, move: 'up', why: `You did ${REP_WORD(hi, rx.unit)} in every set, so the weight goes up.` };
     return { w, r: hi, move: 'same', why: w == null ? `You are at the top. Make it harder: see How to.` : `You are at the heaviest one here. Slow the way down.` };
   }
 
   /* The workouts just before this one at the same weight, newest first. */
   const same = done.slice(0, 3).filter((t, i, all) => all.slice(0, i + 1).every((x) => weightOf(x) === w)).map((t) => judged(rx, t.sets, w));
-  if (w != null && low < lo && same.length >= 2 && same[1]!.length && same[1]![same[1]!.length - 1]! < lo) {
-    const d = down(w, rx.kind, gear, known);
-    if (d > 0 && d < w) return { w: d, r: rx.unit === 's' ? lo : inRange(worth(low, w, d) + 1), move: 'down', why: `Two workouts under ${REP_WORD(lo, rx.unit)}, so it goes one weight down and builds again.` };
+  if (w != null && low < lo && same.length >= 2 && same[1]!.length && same[1]![same[1]!.length - 1]! < lo && sum(same[0]!) <= sum(same[1]!)) {
+    const d = less(w, down);
+    if (d > 0 && d < w) return { w: d, r: rx.unit === 's' ? lo : inRange(worth(low, w, d) + 1), move: 'down', why: `Two workouts under ${REP_WORD(lo, rx.unit)} without a gain, so it goes one weight down and builds again.` };
   }
   if (w != null && same.length === 3 && same.every((t) => t.length >= rx.sets) && sum(same[0]!) <= sum(same[1]!) && sum(same[1]!) <= sum(same[2]!)) {
-    const l = lighter(w, rx.kind, gear, known);
+    const l = less(w, lighter);
     if (l < w) return { w: l, r: hi, move: 'down', why: 'Three workouts without a gain: a little lighter, more reps, then up again.' };
   }
 

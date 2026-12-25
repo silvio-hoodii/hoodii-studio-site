@@ -71,7 +71,7 @@ for (const w of todo) {
   let got = null;
   for (let i = 0; i < 2 && !got?.ok; i++) {
     const r = spawnSync('claude -p --model sonnet --tools "" --setting-sources "" --no-session-persistence --output-format text',
-      { input: prompt(facts), encoding: 'utf8', shell: true, cwd: tmpdir(), timeout: 240000, maxBuffer: 1 << 22 });
+      { input: prompt(facts, got?.why), encoding: 'utf8', shell: true, cwd: tmpdir(), timeout: 240000, maxBuffer: 1 << 22 });
     got = r.status === 0 ? accept(r.stdout, facts) : { ok: false, why: `claude ended with ${r.status}: ${(r.stderr || r.stdout || '').trim().slice(0, 200)}` };
     if (!got.ok) console.log(`gym-review: ${date} answer ${i + 1} refused: ${got.why}`);
   }

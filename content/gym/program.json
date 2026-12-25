@@ -1,5 +1,5 @@
 {
- "$comment": "THE PROGRAM. The app and /gym/program both read this file, and nothing else says what the workouts are. The list of lifts is locked until frozen.until: content/gym/validate.mjs refuses a change of lift, sets or rep range without his words. Weights are not in the lock: they move by themselves (src/lib/gym/next.mts) from what he logs. days[].blocks[].exercises[].sets is read by prescribedSetsFor in src/lib/gym/db.ts. load: body = no weight. unit: s = seconds. cap = the heaviest there is for that lift. A null start weight means nobody knows it yet: the app asks for it once.",
+ "$comment": "THE PROGRAM. The app and /gym/program both read this file, and nothing else says what the workouts are. The list of lifts is locked until frozen.until: content/gym/validate.mjs refuses a change of lift, sets or rep range without his words. Weights are not in the lock: they move by themselves (src/lib/gym/next.mts) from what he logs. days[].blocks[].exercises[].sets is read by prescribedSetsFor in src/lib/gym/db.ts. load: body = no weight. unit: s = seconds. cap = the one weight there is for that lift, so only the number moves. A null start weight means nobody knows it yet: the app asks for it once.",
  "name": "12 weeks",
  "start": "2027-01-04",
  "end": "2027-03-26",
@@ -832,7 +832,7 @@
   },
   {
    "title": "When the weight goes up",
-   "text": "Reach the top number of reps in all three sets and the next workout has the next weight up. Until then it asks for one more rep than your lowest set. Two workouts in a row under the lowest number and it goes one weight down. The app works it out from what you did."
+   "text": "Reach the top number of reps in all three sets and the next workout has the next weight up. Until then it asks for one more rep than your lowest set. Two workouts in a row under the lowest number, without a gain, and it goes one weight down. The app works it out from what you did."
   },
   {
    "title": "If you are short on time",

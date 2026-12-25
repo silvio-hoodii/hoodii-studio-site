@@ -113,8 +113,8 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const [review2, setLookBack] = useState(false);
   const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  /* Yesterday's page, with no signal to open today's. */
-  const [stale, setStale] = useState(false);
+  /* Yesterday's page: today's is being asked for, or there is no signal to open it. No set can be tapped in either. */
+  const [stale, setStale] = useState<false | 'asking' | 'offline'>(false);
   const [now, setNow] = useState(() => (ready ? nowMs() : 0));
   const [draft, setDraft] = useState(() => (ready ? readJson<string>(DRAFT + date) ?? '' : ''));
   /* Notes of today, saved or on their way. */
@@ -160,7 +160,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const onOld = useCallback(() => {
     if (![...Object.values(state.rows), ...Object.values(state.extras)].flat().some(isDone)) window.location.reload();
   }, [state]);
-  const { save, retry, drain, drop, error, waiting, owed, onPhone } = useSaves({ onRefused, onOld, date, on: ready });
+  const { save, retry, finish: saveFinish, drop, error, waiting, owed, onPhone } = useSaves({ onRefused, onOld, date, on: ready });
 
   /* ---- a note ---- */
   const typeNote = (t: string) => { setDraft(t); writeJson(DRAFT + date, t); };
@@ -335,8 +335,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     setFinished(true); setLookBack(false);
     window.scrollTo({ top: 0 });
     void sendNote();
-    await drain();
-    await save(`finish:${date}:${key}`, '/gym/api/finish', { date, day: key, status: 'finished' });
+    await saveFinish(`finish:${date}:${key}`, '/gym/api/finish', { date, day: key, status: 'finished' });
   }
 
   /* Left open overnight, the page starts over on the new day. Never in the middle of a workout, and only once something
@@ -349,8 +348,9 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     const d = new Date(nowMs() - 6 * 3600_000).toISOString().slice(0, 10);
     const marks = [...Object.values(state.rows), ...Object.values(state.extras)].flat().filter(isDone);
     if (d <= date || marks.some((m) => nowMs() - m.at < 3 * 3600_000)) return;
-    const answered = await fetch('/manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok, () => false);
-    if (answered) window.location.reload(); else setStale(true);
+    setStale('asking');
+    const answered = await fetch('/manifest.webmanifest', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(4000) }).then((r) => r.ok, () => false);
+    if (answered) window.location.reload(); else setStale('offline');
   }, [date, state]);
   useEffect(() => {
     const go = () => { void check(); };
@@ -365,6 +365,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
       : <p className="gym-wait" role="status">No signal. {waiting === 0 ? 'What you did is' : waiting === 1 ? '1 set is' : `${waiting} sets are`} kept on this phone and will save by {waiting > 1 ? 'themselves' : 'itself'}.</p>
   ) : null;
 
+  if (stale === 'asking') return <p className="gym-wait" role="status">Opening today&apos;s workout.</p>;
   if (stale) {
     return (
       <>

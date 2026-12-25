@@ -44,8 +44,10 @@ eq('two at the top and the last one heavier, inside the range: up', go(squat, [t
 eq('a fourth, tired set takes nothing away', go(squat, [turn('2027-01-07', [80, 10], [80, 10], [80, 10], [80, 6])]), [85, 6, 'up']);
 eq('a light first set does not either', go(squat, [turn('2027-01-07', [60, 10], [80, 8], [80, 8], [80, 8])]), [80, 9, 'same']);
 eq('the same good workout three times is not being stuck', go(squat, ['2027-01-10', '2027-01-07', '2027-01-05'].map((d) => turn(d, [80, 10], [80, 10], [85, 7]))), [85, 6, 'up']);
-eq('two workouts under the range: one weight down', go(squat, [turn('2027-01-10', [85, 5], [85, 5], [85, 5]), turn('2027-01-07', [85, 5], [85, 5], [85, 4])]), [80, 8, 'down']);
-eq('and the other way round', go(squat, [turn('2027-01-10', [85, 5], [85, 5], [85, 4]), turn('2027-01-07', [85, 5], [85, 5], [85, 5])]), [80, 7, 'down']);
+eq('two workouts under the range and no better: one weight down', go(squat, [turn('2027-01-10', [85, 5], [85, 5], [85, 5]), turn('2027-01-07', [85, 5], [85, 5], [85, 5])]), [80, 8, 'down']);
+eq('under it but better than the time before: he is getting there', go(squat, [turn('2027-01-10', [85, 6], [85, 6], [85, 5]), turn('2027-01-07', [85, 5], [85, 4], [85, 4])]), [85, 6, 'same']);
+eq('the same on the dumbbell rack, where a step is big', go({ ...curl, reps: [12, 20] }, [turn('2027-01-10', [12, 12], [12, 12], [12, 11]), turn('2027-01-07', [12, 11], [12, 10], [12, 9])]), [12, 12, 'same']);
+eq('and worse than the time before', go(squat, [turn('2027-01-10', [85, 5], [85, 5], [85, 4]), turn('2027-01-07', [85, 5], [85, 5], [85, 5])]), [80, 7, 'down']);
 eq('under it, then another weight, then under it again is not two in a row', go(squat, [turn('2027-01-10', [85, 5], [85, 5], [85, 5]), turn('2027-01-07', [80, 9], [80, 9], [80, 9]), turn('2027-01-05', [85, 5], [85, 5], [85, 5])]), [85, 6, 'same']);
 eq('under the bottom of the range: same weight, reach the bottom', go(squat, [turn('2027-01-07', [85, 5], [85, 5], [85, 4])]), [85, 6, 'same']);
 eq('under it for one workout does not drop the weight', go(squat, [turn('2027-01-07', [85, 5], [85, 5], [85, 4]), turn('2027-01-05', [80, 10], [80, 10], [80, 10])]), [85, 6, 'same']);
@@ -55,6 +57,12 @@ eq('two weeks away: lighter', go(squat, [turn('2026-12-24', [80, 8], [80, 7], [8
 eq('thirteen days is not two weeks', go(squat, [turn('2026-12-29', [80, 8], [80, 7], [80, 6])]), [80, 7, 'same']);
 eq('no weight: one more rep', go(push, [turn('2027-01-07', [null, 15], [null, 14], [null, 12])]), [null, 13, 'same']);
 eq('no weight at the top: stays', go(push, [turn('2027-01-07', [null, 20], [null, 20], [null, 20])]), [null, 20, 'same']);
+/* Two plates of 20 with handles and nothing else: 18 kg plates do not exist. */
+const only: Rx = { ...carry, kind: 'db', cap: 20 };
+eq('one weight only: two short carries keep it', go(only, [turn('2027-01-10', [20, 30], [20, 30], [20, 30]), turn('2027-01-07', [20, 30], [20, 30], [20, 30])]), [20, 40, 'same']);
+eq('one weight only: three without a gain keep it', go(only, ['2027-01-10', '2027-01-07', '2027-01-05'].map((d) => turn(d, [20, 45], [20, 45], [20, 45]))), [20, 50, 'same']);
+eq('one weight only: two weeks away keep it', go(only, [turn('2026-12-20', [20, 45], [20, 45], [20, 45])]), [20, 45, 'same']);
+eq('one weight only: the top keeps it', go(only, [turn('2027-01-07', [20, 60], [20, 60], [20, 60])]), [20, 60, 'same']);
 eq('seconds climb in fives', go(carry, [turn('2027-01-07', [20, 40], [20, 40], [20, 40])]), [20, 45, 'same']);
 eq('seconds at the top: a small plate more', go(carry, [turn('2027-01-07', [20, 60], [20, 60], [20, 60])]), [22.5, 40, 'up']);
 eq('a set with no reps is not a set', go(squat, [turn('2027-01-07', [80, 0])]), [80, 7, 'start']);

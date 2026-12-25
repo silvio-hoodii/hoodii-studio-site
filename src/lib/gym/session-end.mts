@@ -147,8 +147,9 @@ export function alreadyEndedSql(a: string): string {
 }
 
 /** What a finish write stamps: now() while the session is live, its last activity once it is not.
- *  So a Finish pressed hours after he left records when he left, not when he remembered. */
+ *  So a Finish pressed hours after he left records when he left, not when he remembered. One second after it, because an
+ *  ending exactly at the last set is one nobody pressed (getEndedDays in db.ts). */
 export function finishStampSql(a: string): string {
   const last = lastActivitySql(alias(a));
-  return `(case when ${last} <= now() - interval '${LIVE_HOURS} hours' then ${last} else now() end)`;
+  return `(case when ${last} <= now() - interval '${LIVE_HOURS} hours' then ${last} + interval '1 second' else now() end)`;
 }

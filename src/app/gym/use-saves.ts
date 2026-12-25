@@ -70,7 +70,7 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
         method: 'POST',
         signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(SEND_MS) : undefined,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(/^(extra|note):/.test(p.key) ? { ...(p.body as object), clientKey: p.key } : p.body),
+        body: JSON.stringify(/^(extra|note):/.test(p.key) ? { ...(p.body as object), clientKey: p.key } : p.key.startsWith('set:') ? { ...(p.body as object), sentAt: new Date().toISOString() } : p.body),
       });
       if (r.status === 409 || r.status === 400) {
         const newer = (pending.current.get(p.key)?.body ?? p.body) !== p.body;
@@ -154,6 +154,21 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
   /** Waits for whatever is on its way or owed, before a Finish. */
   const drain = useCallback(async () => { await Promise.all([...flying.current.values()]); return pending.current.size === 0 || retry(false); }, [retry]);
 
+  /** A Finish: on the phone at once, sent after every set. With sets still owed it waits for them (retry). */
+  const finish = useCallback(async (key: string, url: string, body: object) => {
+    const p = tapped(key, url, body);
+    pending.current.set(key, p);
+    owe(key, true);
+    setOnPhone(keep(p));
+    await drain();
+    /* Gone out already, or he went back to training meanwhile. */
+    if (!pending.current.has(key)) return;
+    if (![...pending.current.keys()].some((x) => /^(set|extra):/.test(x))) { await send(p); return; }
+    failed.current.add(key);
+    recount();
+    setError((e) => e ?? 'offline');
+  }, [drain, owe, recount, send]);
+
   /* What a closed page left owed, once. Any day's: each write carries its own date. */
   useEffect(() => {
     if (!on) return;
@@ -172,5 +187,5 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
     return () => { window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); clearInterval(every); };
   }, [error, retry]);
 
-  return { save, retry, drain, drop, error, waiting, owed, onPhone };
+  return { save, retry, finish, drop, error, waiting, owed, onPhone };
 }

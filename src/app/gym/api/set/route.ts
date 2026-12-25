@@ -19,6 +19,12 @@ function tappedAtOf(v: unknown): string | null {
   const t = typeof v === 'string' ? Date.parse(v) : NaN;
   return Number.isFinite(t) ? new Date(t <= Date.now() + 5 * 60e3 ? t : Date.now()).toISOString() : null;
 }
+/** Since when the page saw the set empty. Left out for a phone whose clock runs ahead: its first tap was cut to our time, so
+ *  this would read as later than his own set and refuse his correction (adversary, 2026-12-24). */
+function emptySince(b: { ifEmptyAt?: unknown; sentAt?: unknown }): string | null {
+  const t = Date.parse(String(b.ifEmptyAt ?? '')), sent = Date.parse(String(b.sentAt ?? '')), now = Date.now();
+  return Number.isFinite(t) && t <= now && !(sent > now + 60e3) ? new Date(t).toISOString() : null;
+}
 /** One tap's key. A name he typed is part of it, so it is long at worst, never unbounded. */
 const keyOf = (v: unknown): string | null => (typeof v === 'string' && v && v.length <= 500 ? v : null);
 
@@ -101,7 +107,7 @@ export async function POST(req: Request) {
       suggR: b.suggR,
       estimated: b.estimated ?? null,
       ifEmpty: b.ifEmpty === true,
-      ifEmptyAt: b.ifEmptyAt ? tappedAtOf(b.ifEmptyAt) : null,
+      ifEmptyAt: emptySince(b),
       loggedAt: loggedAtOf(b.loggedAt),
       tappedAt: tappedAtOf(b.loggedAt),
       /* A SET DONE IN ANOTHER LIFT'S REST, on a partner he chose at the rack.

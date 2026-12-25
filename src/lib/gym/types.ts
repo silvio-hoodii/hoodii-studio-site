@@ -14,7 +14,7 @@ export interface FileLift {
   load?: 'body';
   /** 's': the number is seconds. */
   unit?: 's';
-  /** The heaviest there is for this one. */
+  /** The one weight there is for this lift: only the reps or the seconds move. */
   cap?: number;
 }
 export interface FileDay { title: string; blocks: { place: string; rest: number; exercises: [FileLift, FileLift] }[] }
