@@ -502,6 +502,8 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const stepLift = step ? liftAt(day.blocks[step.block]!.lifts[step.lift]!) : null;
   const stepW = step && stepLift ? weightNow(stepLift, state.rows[day.blocks[step.block]!.lifts[step.lift]!.id], ui.weight[stepLift.id]) : null;
   const nextText = stepLift ? `${stepLift.name}, ${stepW != null ? `${num(stepW)}\u00a0×\u00a0` : ''}${stepLift.target.r}${stepLift.seconds ? ' seconds' : ''}` : null;
+  /* Which set the button logs: during a rest a first-time reader could not tell if it was the one just done. */
+  const which = step ? `set ${step.set} of ${day.blocks[step.block]!.lifts[step.lift]!.sets}` : '';
   const status = selMark ? (owed.has(`set:${date}:${selMark.ex}:${selMark.n ?? sel!.idx}`) ? (error ? 'Kept on this phone' : 'Saving') : 'Saved') : null;
 
   return (
@@ -532,7 +534,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
               </button>
               {isOpen && (
                 <div className="gym-stop-in">
-                  {i === 0 && warm && <p className="gym-small tnum">Warm up first: {warm}</p>}
+                  {i === 0 && warm && <p className="gym-small tnum">Warm up first: {warm}.</p>}
                   <p className="gym-small">One set of each, then rest {b.rest === 120 ? '2 minutes' : `${b.rest} seconds`}. Three rounds.</p>
                   {b.lifts.map((l, j) => card(l.id, liftAt(l), l.sets, state.rows[l.id], false, i, j, l))}
                 </div>
@@ -591,7 +593,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
           {nextText && (
             <div className="gym-now">
               <p className="tnum">
-                <span>{resting ? <>Rest <b className="live" role="timer">{clock(left)}</b>, then</> : rest ? 'Rest is over. Now' : 'Now'}</span>
+                <span>{resting ? <>Rest <b className="live" role="timer">{clock(left)}</b>, then {which}</> : rest ? `Rest is over. Now ${which}` : `Now, ${which}`}</span>
                 <b>{nextText}</b>
               </p>
               <button type="button" className={resting ? undefined : 'primary'} data-next onClick={doNext}>Set done</button>

@@ -72,7 +72,7 @@ export function SwapSheet({ plan, current, gear, backupFree, onPick, onSkip, onC
   const b = plan.backup;
   const plates = platesText(b.target.w, b.kind, gear);
   return (
-    <Sheet title={`Instead of ${low(current.name)}`} onClose={onClose}>
+    <Sheet title={`Today, instead of ${low(current.name)}`} onClose={onClose}>
       {current.id !== plan.id && <button type="button" className="gym-pick" data-pick="plan" onClick={() => onPick(plan.id)}><b>{plan.name}</b><span>back to the plan, {ask(plan)}</span></button>}
       {current.id !== b.id && backupFree && (
         <button type="button" className="gym-pick primary" data-pick="backup" onClick={() => onPick(b.id)}>

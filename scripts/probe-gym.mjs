@@ -137,7 +137,7 @@ const tests = {
     assert.equal(await p.eval("document.querySelectorAll('.gym-stop.open').length"), 1);
     const c = await card(squat.id);
     assert.match(c, new RegExp(`${squat.start.w} kg`)); assert.match(c, new RegExp(`${squat.start.r} reps`));
-    assert.match(await next(), new RegExp(`Now ${squat.name}, ${squat.start.w} × ${squat.start.r} Set done`));
+    assert.match(await next(), new RegExp(`Now, set 1 of 3 ${squat.name}, ${squat.start.w} × ${squat.start.r} Set done`));
     assert.deepEqual(p.errors, []);
   },
   async 'one tap is one set, saved with everything in it'() {
@@ -149,13 +149,13 @@ const tests = {
     assert.ok(Math.abs(Date.now() - Date.parse(loggedAt)) < 20000);
     assert.equal(sets().length, 1);
     await p.until("document.querySelector('.gym-fix-top')?.innerText.includes('Saved: ')", 'it says saved');
-    assert.match(await next(), new RegExp(`Now ${raise.name}`), 'the partner comes next, with no rest');
+    assert.match(await next(), new RegExp(`Now, set 1 of 3 ${raise.name}`), 'the partner comes next, with no rest');
     assert.ok(!(await next()).includes('Rest'));
   },
   async 'rest runs after both, and says what comes then'() {
     await fresh();
     await p.tap('[data-next]'); await sleep(950); await p.tap('[data-next]');
-    assert.match(await next(), new RegExp(`Rest (2:00|1:5\\d), then ${squat.name}`));
+    assert.match(await next(), new RegExp(`Rest (2:00|1:5\\d), then set 2 of 3 ${squat.name}`));
     await p.reload();
     assert.match(await next(), /Rest (2:00|1:\d\d), then/, 'the clock goes on after the page is opened again');
     assert.ok(await did(squat.id, 1)); assert.ok(await did(raise.id, 1));
@@ -213,7 +213,7 @@ const tests = {
     assert.deepEqual([last.setIdx, last.done, last.reps, last.weight], [1, false, null, null]);
     assert.ok(!(await did(squat.id, 1)));
     await p.reload(); assert.ok(!(await did(squat.id, 1)), 'and it stays back after opening the page again');
-    assert.match(await next(), new RegExp(`Now ${squat.name}`));
+    assert.match(await next(), new RegExp(`Now, set 1 of 3 ${squat.name}`));
   },
   async 'swap in one tap, with its own weight (notes 125 and 103)'() {
     await fresh();
@@ -349,9 +349,9 @@ const tests = {
   async 'skip a lift, and bring it back'() {
     await fresh();
     await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` }); await p.tap({ text: 'Skip back squat today' });
-    assert.match(await card(squat.id), /Skipped today/); assert.match(await next(), new RegExp(`Now ${raise.name}`));
+    assert.match(await card(squat.id), /Skipped today/); assert.match(await next(), new RegExp(`Now, set 1 of 3 ${raise.name}`));
     await p.tap({ text: 'Bring it back' });
-    assert.match(await next(), new RegExp(`Now ${squat.name}`));
+    assert.match(await next(), new RegExp(`Now, set 1 of 3 ${squat.name}`));
   },
   async 'add a lift: its weight is there, and a fourth set works (notes 124 and 126)'() {
     db.turns = [{ exercise_id: 'plate-chest-row', date: '2026-12-24', sets: [[30, 12], [30, 12], [30, 12]] }];
@@ -398,7 +398,7 @@ const tests = {
     db.workouts = [{ date: DATE, day: 'w1', ended: false, sets: 2 }];
     await fresh();
     assert.match(await p.text(setBtn(squat.id, 1)), /^6 85 kg/); assert.match(await card(raise.backup.id), new RegExp(raise.backup.name));
-    assert.match(await next(), new RegExp(`Now ${squat.name}, 85 ×`), 'and the weight he used stays');
+    assert.match(await next(), new RegExp(`Now, set 2 of 3 ${squat.name}, 85 ×`), 'and the weight he used stays');
   },
   async 'the workout after the last one, whatever the weekday, and a short one comes again'() {
     db.workouts = [{ date: daysAgo(1), day: 'w1', ended: true, sets: 20 }];

@@ -109,7 +109,13 @@ eq('plates for 140 on the leg press', platesText(140, 'total', gear), '3 × 20 +
 eq('plates for 70 a side', platesText(70, 'side', gear), '3 × 20 + 10 on each side');
 eq('the empty bar', platesText(20, 'bar', gear), 'just the bar');
 eq('no plates on a stack', platesText(54, 'pin', gear), null);
-eq('warm-up for 80', warmupText(80, 'bar', gear), '20 kg × 10, 40 × 6, 60 × 3');
+eq('warm-up for 80, in plates', warmupText(80, 'bar', gear), '10 reps with the empty bar, 6 with 10 on each side, 3 with 20 on each side');
+eq('warm-up for 85: no small plates', warmupText(85, 'bar', gear), '10 reps with the empty bar, 6 with 10 on each side, 3 with 20 on each side');
+for (let w = 25; w <= 200; w += 5) ok(`warm-up for ${w} is loadable, lighter than the lift, never in 2.5s`, !/2\.5|kg/.test(warmupText(w, 'bar', gear) ?? ''));
+eq('warm-up on a machine with plates', warmupText(35, 'side', gear), '10 reps with 10 + 5 on each side, 4 with 20 + 5 on each side');
+for (const kind of ['side', 'total'] as const) for (let w = 20; w <= 200; w += 5) ok(`warm-up for ${w} ${kind}: no small plates`, !/2\.5|kg/.test(warmupText(w, kind, gear) ?? ''));
+eq('nothing to warm up to with the empty bar', warmupText(20, 'bar', gear), null);
+eq('warm-up on a stack has no plates', warmupText(57, 'pin', gear), '10 reps with 30 kg, 4 with 45 kg');
 eq('one dumbbell or two', [unitText('heavy-goblet-squat', 'db'), unitText('bicep-curl', 'db')], ['kg', 'kg each']);
 
 /* ---- which workout ---- */

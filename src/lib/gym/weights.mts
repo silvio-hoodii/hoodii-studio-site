@@ -100,14 +100,18 @@ export function unitText(id: string, kind: Kind): string {
   return kind === 'body' ? '' : 'kg';
 }
 
-/** Two easy sets before the first heavy lift of the day, or null when there is nothing to warm up with. */
+/** The easy sets before the first heavy lift of the day, in plates where there are plates ("10 reps with the empty bar, 6 with 10 on
+ *  each side"): he loads plates, not totals. Null when there is nothing to warm up with. */
 export function warmupText(w: number | null, kind: Kind, gear: Gear): string | null {
   if (w == null || w <= 0 || kind === 'body' || kind === 'db') return null;
-  const round = (x: number) => { const s = stepOf(kind, gear) || 5; return tidy(Math.max(kind === 'bar' ? gear.bar : 0, Math.round(x / s) * s)); };
+  /* Nobody loads 2.5 kg plates to warm up: down to the nearest 5 a side. */
+  const whole = kind === 'side' ? 5 : 10, step = stepOf(kind, gear) || 5;
+  const round = (x: number) => (kind === 'pin' ? tidy(Math.round(x / step) * step) : Math.max(kind === 'bar' ? gear.bar : 0, Math.floor(x / whole) * whole));
   const sets = kind === 'bar'
     ? [{ w: gear.bar, r: 10 }, { w: round(w * 0.5), r: 6 }, { w: round(w * 0.75), r: 3 }]
     : [{ w: round(w * 0.5), r: 10 }, { w: round(w * 0.75), r: 4 }];
   const seen = new Set<number>();
   const list = sets.filter((s) => s.w > 0 && s.w < w && !seen.has(s.w) && seen.add(s.w));
-  return list.length ? list.map((s, i) => `${s.w}${i ? '' : ' kg'} × ${s.r}`).join(', ') : null;
+  const load = (x: number) => (kind === 'bar' && x === gear.bar ? 'the empty bar' : platesText(x, kind, gear)?.replace('the bar and ', '') ?? `${x} kg`);
+  return list.length ? list.map((s, i) => `${s.r}${i ? '' : ' reps'} with ${load(s.w)}`).join(', ') : null;
 }
