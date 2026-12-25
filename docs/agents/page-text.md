@@ -37,6 +37,9 @@ because he does not wear the watch to sleep). `/reading/about` is deleted and 30
 and list notes in Neon were rewritten (80 notes to 64, about 45,000 characters to 25,000); the rows before
 it are in `KitchenOS/_archive-2026-09-05/dish-table-before-text-audit-2026-09-15.json`.
 
+**One page may name studies: `/gym/program`, since 2026-12-24.** He asked for a program that is "grounded" and that he can read
+("ill have to see that program"). Each claim there says how many studies or people stand behind it, and what it does not show.
+
 **Mechanism: `scripts/lint-page-text.mjs`, in `pnpm build`.** It cannot judge usefulness. It refuses the
 five shapes that are decidable: a path or command, a typed ISO date or "used to", defence phrases, research
 citations, and plumbing ("watch readings", "the mirror behind"), in JSX text across src/app and

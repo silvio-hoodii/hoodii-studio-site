@@ -9,7 +9,7 @@
  * NOTHING IT DOES CAN REACH HIS LOG, twice over: the page it opens reads a made-up database on this computer
  * (GYM_SQL_ENDPOINT, src/lib/gym/db.ts), and every write is caught in the browser before it leaves. That also makes the
  * screen the same on every run, whatever he trained today. The writes themselves were tried on a scratch copy of the
- * real database (docs/agents/gym.md, "Testing real writes").
+ * real database (docs/agents/gym.md, "Real saves").
  *
  * Every test here is something that failed him once or that would lose a set. The note it answers is in its name.
  * scripts/lint-probe-routes.mjs reads WRITE_ROUTES: a new write route has to be named here. */

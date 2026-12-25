@@ -42,11 +42,29 @@ Each has the thing that enforces it. A rule without one is only advice.
 
 `src/lib/gym/next.mts`, one rule, tested in `engine.test.ts`. Every set at the top of the range: the next weight that
 exists, back to the bottom of the range. Otherwise the same weight and one rep more than his lowest set. Two workouts in a
-row under the range: one step down. Back after a long gap: lighter. `weights.mts` knows what exists: plates on a bar, the
-dumbbell rack, a machine loaded per side, pins he has used. A weight he sets himself always wins.
+row under the range: one weight down. Three without a gain, or two weeks away: about a tenth lighter. `weights.mts` knows
+what exists: plates on a bar, the dumbbell rack, a machine loaded per side, pins he has used. A weight he sets himself
+always wins.
+
+**Doing more is never answered with less.** He often puts a heavier set last (80 x 9, 9, then 100 x 5). The working weight is
+the middle one of his sets, a heavier set counts for at least what it is worth there, and of four sets the best three are
+judged. The test tries this on thousands of made-up workouts.
 
 `rotation.mts` picks the workout: the one after the last that counted (`COUNTS_FROM` sets, in `plan.mts`). Under that,
 the same one comes again. Five sets on Thursday means hip thrust day again on Friday.
+
+## What keeps his sets
+
+Each line is a set that was lost once, here or in the old app. The rules are in `outbox.ts`, `use-saves.ts` and `upsertSet`.
+
+- A tap is on the phone before it is sent, and goes out until the server answers. "Saved" is said only then.
+- The later tap wins, not the later arrival (`tapped_at`).
+- A set this page showed as empty is not written over numbers saved before he started on it (`ifEmptyAt`): the server
+  answers 409 with what it holds, the page shows that, and his next tap goes over it on purpose.
+- The same lift in a second place on one day is numbered from 11, in a third from 21 (`numberOf` in `session.mts`).
+- A set that arrives late keeps the time of its tap, so yesterday's workout does not reopen this morning.
+- A Finish goes after its sets, by itself when there was no signal, and not at all if he went back to training first.
+- A page from yesterday without signal shows no workout to log into.
 
 ## After each workout
 
@@ -54,7 +72,9 @@ the same one comes again. Five sets on Thursday means hip thrust day again on Fr
 It reads what he did against what was asked, and his notes; asks `claude -p` (his login, no key) for one line and at most
 two changes of weight or reps; checks the answer (`scripts/lib/gym-review-rules.mjs`); and saves it in `gym_review`. It
 cannot change a lift: that is not in the shape of an answer. No answer: a plain line of facts, and the next run asks
-again. The words show only on a device that is signed in; the numbers are the same for everybody.
+again. A workout is looked at again when he adds a note or a set of it changes within four days (`seen`). A number next to a
+lift's name has to be that lift's. Three plain lines in a row send him one email. The words show only on a device that is
+signed in, and only while they are about his last workout; the numbers are the same for everybody.
 
 `node scripts/gym-review.mjs --facts 2027-01-04` prints what it would be told. The logs are in `HealthOS/sync/logs`.
 
@@ -90,7 +110,8 @@ The phone test never touches his log. **A new POST route under `/gym/api` goes i
 For a change to a write route, `use-saves.ts` or `gym-review.mjs`, use a branch of the Neon project, never his database:
 make the branch, `GYM_DATABASE_URL=<branch> node content/gym/apply-schema.mjs`, `next start` with `GYM_DATABASE_URL`,
 `KITCHEN_DATABASE_URL` and `HEALTH_DATABASE_URL` set to it, sign in with the `kos` cookie, log a workout, read the rows, delete
-the branch. On 2026-12-24 two weeks were lived through that way, with a lost signal, a swap, an undo and a workout left early.
+the branch. The scripts that do it, and how to run them: `HOODII/_archive/gym-write-harness-2026-12-24/README.md` (`overwrites.mjs`
+for sets that must not go over each other, `two-weeks.mjs` for the rest).
 
 ## Correcting his log by hand
 
