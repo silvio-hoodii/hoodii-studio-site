@@ -1,6 +1,6 @@
 /* THE PROGRAM WITH TODAY'S NUMBERS IN IT: content/gym/program.json, plus what he did, gives what the page shows.
  * Pure, so the whole page can be checked without a database (plan.test.ts). */
-import { nextTarget, type Target, type Turn } from './next.mts';
+import { nextTarget, workWeight, type Rx, type Target, type Turn } from './next.mts';
 import { kindOf, type Gear, type Kind, unitText } from './weights.mts';
 import type { DayKey } from './rotation.mts';
 import type { FileBackup, FileLift, Lift, PlanDay, PlanLift, Program } from './types';
@@ -54,12 +54,16 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
     return r && !list.some((t) => t.date > r.date) ? r.adjust.find((a) => a.id === id) : undefined;
   };
 
-  const lift = (f: FileLift | FileBackup, sets: number, reps: [number, number], { seconds, cap }: { seconds?: boolean; cap?: number }): Lift & { note?: string } => {
+  const lift = (f: FileLift | FileBackup, sets: number, reps: [number, number], { seconds, cap }: { seconds?: boolean; cap?: number }): Lift & { note?: string; rx: Rx } => {
     const k = kind(f.id, f.load), list = mine(f.id, program.countFrom), kn = known.get(f.id) ?? [];
-    let target: Target = nextTarget({ sets, reps, kind: k, unit: seconds ? 's' : undefined, start: f.start, cap }, list, date, gear, kn);
+    const rx: Rx = { sets, reps, kind: k, unit: seconds ? 's' : undefined, start: f.start, cap };
+    let target: Target = nextTarget(rx, list, date, gear, kn);
     const a = adjustOf(f.id, list);
-    if (a) target = { w: a.w !== undefined && k !== 'body' ? a.w : target.w, r: a.r ?? target.r, why: a.why, move: target.move };
-    return { id: f.id, name: f.name, kind: k, unit: unitText(f.id, k), ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(f.id) ? { perSide: true } : {}), how: f.how, reps, target, turns: list, known: kn, ...(a ? { note: a.why } : {}) };
+    if (a) {
+      const w = a.w !== undefined && k !== 'body' ? a.w : target.w, before = list[0] ? workWeight(list[0].sets) : null;
+      target = { w, r: a.r ?? target.r, why: a.why, move: w == null || before == null || w === before ? 'same' : w > before ? 'up' : 'down' };
+    }
+    return { id: f.id, name: f.name, kind: k, unit: unitText(f.id, k), ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(f.id) ? { perSide: true } : {}), how: f.how, reps, target, turns: list, known: kn, rx, ...(a ? { note: a.why } : {}) };
   };
 
   const days = Object.fromEntries(Object.entries(program.days).map(([key, d]) => [key, {

@@ -13,7 +13,7 @@ export default function SiteHeader() {
     <header className="site-header">
       <nav className="site-header-in" aria-label="Home">
         <Link href="/" className="home">Silvio Neyra</Link>
-        <Link href="/bar">Bar</Link>
+        <Link href="/bar">Home bar</Link>
       </nav>
     </header>
   );

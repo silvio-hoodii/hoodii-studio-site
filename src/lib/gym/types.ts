@@ -1,5 +1,5 @@
 import type { Kind } from './weights.mts';
-import type { Target, Turn } from './next.mts';
+import type { Rx, Target, Turn } from './next.mts';
 import type { DayKey } from './rotation.mts';
 
 /* ---- content/gym/program.json, as it is on disk. Its checks are content/gym/validate.mjs. ---- */
@@ -41,7 +41,9 @@ export interface Lift {
   /** Every weight he has used on it here, for the pins nobody wrote down. */
   known: number[];
 }
-export interface PlanLift extends Lift { sets: number; why: string; backup: Lift; note?: string }
+/** `note`: why the numbers were changed for this once, after his last workout. `rx`: what the next weight is worked out from,
+ *  so the summary after Finish and the next day's page cannot disagree. */
+export interface PlanLift extends Lift { sets: number; why: string; backup: Lift; note?: string; rx: Rx }
 export interface PlanBlock { place: string; rest: number; lifts: [PlanLift, PlanLift] }
 export interface PlanDay { key: DayKey; title: string; blocks: PlanBlock[] }
 

@@ -4,7 +4,7 @@ import { getKnownWeights, getReviews, getSetsOf, getTurns, getWorkouts } from '@
 import { bestSet } from '@/lib/gym/next.mts';
 import { buildPlan } from '@/lib/gym/plan.mts';
 import { loadCatalogue, loadEquipment, loadProgram } from '@/lib/gym/program';
-import { isDay, mondays, ROTATION, weekdays } from '@/lib/gym/rotation.mts';
+import { isDay, mondays, ROTATION, weekdays, weekOf } from '@/lib/gym/rotation.mts';
 import { low, num, setsText } from '@/lib/gym/session.mts';
 import type { Lift, PlanLift } from '@/lib/gym/types';
 import Tabs from '../Tabs';
@@ -44,11 +44,11 @@ export default async function ProgramPage() {
   const starts = mondays(program.start, program.end);
   const lastWeek = starts[starts.length - 1]!;
 
-  /* His best set on the first day he did it in the program, and on the latest one. */
+  /* His best set in the first week he did it, and in the latest one. */
   const table = program.tests.map((id) => {
-    const mine = tested.filter((s) => s.id === id), dates = [...new Set(mine.map((s) => s.date))];
-    const best = (date: string | undefined) => { const b = bestSet(mine.filter((s) => s.date === date).map((s) => ({ w: s.w, r: s.r }))); return b ? setsText([b]) : '-'; };
-    return { id, name: all.find((l) => l.id === id)?.name ?? id, first: best(dates[0]), latest: dates.length > 1 ? best(dates[dates.length - 1]) : '-', done: dates.length };
+    const mine = tested.filter((s) => s.id === id), wk = (s: { date: string }) => weekOf(s.date, program.start, program.end), all12 = [...new Set(mine.map(wk))].sort((a, b) => a - b);
+    const best = (week: number | undefined) => { const b = bestSet(mine.filter((s) => wk(s) === week).map((s) => ({ w: s.w, r: s.r }))); return b ? setsText([b]) : '-'; };
+    return { id, name: all.find((l) => l.id === id)?.name ?? id, first: best(all12[0]), latest: all12.length > 1 ? best(all12[all12.length - 1]) : '-', done: all12.length };
   });
 
   return (
@@ -98,7 +98,7 @@ export default async function ProgramPage() {
       <p className="prog-lede">Your best set of each main lift in the first week, against your best set in the last one. The last week is Monday to Wednesday, {long(lastWeek)} to {long(weekdays(lastWeek)[2]!).split(' ')[1]}, one of each workout, because Thursday and Friday are Holy Week.</p>
       {table.some((t) => t.done) ? (
         <table className="prog-table">
-          <thead><tr><th scope="col">Best set, kilos × reps</th><th scope="col">First time</th><th scope="col">Latest</th></tr></thead>
+          <thead><tr><th scope="col">Best set, kilos × reps</th><th scope="col">First week</th><th scope="col">Latest week</th></tr></thead>
           <tbody>{table.map((t) => <tr key={t.id}><td>{t.name}</td><td>{t.first}</td><td>{t.latest}</td></tr>)}</tbody>
         </table>
       ) : (

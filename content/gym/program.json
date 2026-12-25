@@ -444,9 +444,9 @@
        "sets": 3,
        "reps": [6, 10],
        "start": {
-        "w": 90,
-        "r": 6,
-        "from": "80 kg × 9 and 100 kg × 5 on December 17"
+        "w": 80,
+        "r": 8,
+        "from": "80 kg × 7, three sets, on December 24"
        },
        "basis": "research",
        "why": "Back of the thighs and glutes, trained while stretched, which builds a different part of the thigh than the leg curl does. That is why the program has both.",
@@ -832,7 +832,7 @@
   },
   {
    "title": "When the weight goes up",
-   "text": "Reach the top number of reps in all three sets and the next workout has the next weight up. Until then it asks for one more rep than your lowest set. The app works it out from what you did."
+   "text": "Reach the top number of reps in all three sets and the next workout has the next weight up. Until then it asks for one more rep than your lowest set. Two workouts in a row under the lowest number and it goes one weight down. The app works it out from what you did."
   },
   {
    "title": "If you are short on time",
@@ -857,8 +857,8 @@
    "url": "https://pubmed.ncbi.nlm.nih.gov/41343037/"
   },
   {
-   "claim": "Supersets take about a third less time. Pairs that work opposite muscles lose no work, pairs that work the same muscle do.",
-   "limit": "19 studies, 313 people, but only 3 studies ran for weeks.",
+   "claim": "Supersets get the same reps done in less time. Pairs that work opposite muscles lose no work, pairs that work the same muscle do.",
+   "limit": "19 studies, 313 people. They also feel harder while you do them.",
    "name": "Zhang 2025",
    "url": "https://pubmed.ncbi.nlm.nih.gov/39903375/"
   },
@@ -876,13 +876,13 @@
   },
   {
    "claim": "Adding reps works as well as adding weight.",
-   "limit": "38 people, 8 weeks, legs only.",
+   "limit": "43 people, 8 weeks, legs only.",
    "name": "Plotkin 2022",
    "url": "https://pubmed.ncbi.nlm.nih.gov/36199287/"
   },
   {
-   "claim": "Going until you fail built no more muscle than stopping short of it.",
-   "limit": "15 studies. How short is the best is not settled, so one or two reps is a middle choice.",
+   "claim": "Going until you fail builds little or nothing more than stopping just short of it.",
+   "limit": "15 studies. Counted one way failure had a trivial edge, counted another way none. How short is best is not settled, so one or two reps is a middle choice.",
    "name": "Refalo 2023",
    "url": "https://pubmed.ncbi.nlm.nih.gov/36334240/"
   },

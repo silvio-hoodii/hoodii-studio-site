@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { buildPlan } from '../src/lib/gym/plan.mts';
 import { files } from './lib/gym-data.mjs';
-import { accept, factsOf, near, plainLine, prompt } from './lib/gym-review-rules.mjs';
+import { accept, factsOf, near, plainLine, prompt, tellHim } from './lib/gym-review-rules.mjs';
 
 let n = 0;
 const ok = (name, f) => { try { f(); n++; } catch (e) { console.error(`FAIL  ${name}\n${e.message}`); process.exitCode = 1; } };
@@ -44,6 +44,14 @@ for (const [name, o, why] of [
   ['a dash', { line: 'Squat went up \u2014 good.', adjust: [] }, 'punctuation'],
   ['talk about itself', { line: 'The AI made the squat lighter.', adjust: [] }, 'plumbing'],
 ]) ok(`refused: ${name}`, () => { const a = say(o); assert.equal(a.ok, false); assert.match(a.why, new RegExp(why)); });
+for (const line of ['Your back squat goes up to 140 next time.', 'Leg press stays at 140 and the back squat goes up to 140.', 'You did 80 on the leg press.', 'The squat went well. It goes up to 140.'])
+  ok(`refused, the number of another lift: ${line}`, () => { const a = say({ line, adjust: [] }); assert.equal(a.ok, false); assert.match(a.why, /another lift/); });
+for (const line of ['Your back squat goes up to 85 next time.', 'Squat goes up to 85 and the leg press waits at 140.', 'You did 4 of 24 sets, so squat day comes again.', 'The squat went well. It goes up to 85.', 'You did the hack squat machine at 35 for the leg press.'])
+  ok(`taken: ${line}`, () => { const a = say({ line, adjust: [] }); assert.equal(a.ok, true, a.why); });
+ok('three workouts nobody read: one email, not one for each workout after it', () => {
+  const p = (m) => ({ written_by: 'plain', mailed_at: m });
+  assert.deepEqual([tellHim([p(), p()]), tellHim([p(), p(), p()]), tellHim([p(), p('x'), p(), p()]), tellHim([p(), p(), p(), p()])], [false, true, false, true]);
+});
 ok('no answer at all is refused', () => assert.equal(accept('Credit balance is too low', facts).ok, false));
 ok('the plain line is made of facts', () => assert.equal(plainLine(facts), 'Squat day: 4 of 24 sets. Next time back squat goes up to 85.'));
 ok('his note goes to the reader, the inner fields do not', () => { const p = prompt(facts); assert.ok(p.includes('Left knee hurt')); assert.ok(!p.includes('nextW')); });

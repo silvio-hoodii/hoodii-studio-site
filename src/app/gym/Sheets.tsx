@@ -77,10 +77,10 @@ export function SwapSheet({ plan, current, gear, backupFree, onPick, onSkip, onC
       {current.id !== b.id && backupFree && (
         <button type="button" className="gym-pick primary" data-pick="backup" onClick={() => onPick(b.id)}>
           <b>{b.name}</b>
-          <span className="tnum">{ask(b)}{plates ? `, ${plates}` : ''}</span>
+          <span className="tnum">{ask(b)}{plates ? `, ${plates}` : b.target.w == null && b.kind !== 'body' ? ', you set the weight' : ''}</span>
         </button>
       )}
-      <Find {...where} label="Or type what you are doing" onPick={onPick} />
+      <Find {...where} label="Or type another one" onPick={onPick} />
       <button type="button" className="gym-link" onClick={onSkip}>Skip {low(current.name)} today</button>
     </Sheet>
   );

@@ -54,7 +54,7 @@ export const prompt = (f) => `You look at one gym workout of one man, right afte
 
 Answer with JSON only: {"line": string, "adjust": [{"id": string, "w": number or null, "r": number, "why": string}]}
 
-"line" is what he reads before his next workout. One or two short sentences, at most 170 characters, plain words, speaking to him as "you". If he wrote a note, answer it: say what you did with it. If he asked for a different lift, say it is written down for the end of March. Without a note, say the one thing worth knowing: a lift that went up, or what slowed him down. Use only numbers from the facts. No praise, no exclamation marks, no dashes as punctuation, nothing about his health beyond his own words.
+"line" is what he reads before his next workout. One or two short sentences, at most 170 characters, plain words, speaking to him as "you". Call a lift by its name in the facts, and next to it use only its own numbers. If he wrote a note, answer it: say what you did with it. If he asked for a different lift, say it is written down for the end of March. Without a note, say the one thing worth knowing: a lift that went up, or what slowed him down. Use only numbers from the facts. No praise, no exclamation marks, no dashes as punctuation, nothing about his health beyond his own words.
 
 "adjust" changes one lift for its next time only, and is usually []. Use it when there is a reason the app's rule cannot see: he wrote that something hurt, that a weight was too heavy or too easy, that he was ill; or he fell far under the range in every set. At most two. "w" has to be one of that lift's "canUse" numbers (null when canUse is empty), "r" has to be inside its range. "why" is one short sentence he will read under the lift, for example "Your shoulder hurt on Monday, so it is lighter." A machine that was taken, a skipped lift or a swap is no reason: those need nothing.
 
@@ -65,6 +65,30 @@ ${JSON.stringify({ ...f, lifts: f.lifts.map(({ nextW, nextR, reps, move, ...l })
 
 const DASH = /[\u2013\u2014]/;
 const numbers = (s) => (s.match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => Number(x.replace(',', '.')));
+
+/** A number that belongs to another lift, or null. "Your back squat goes up to 140" is made of facts, and false: 140 is the
+ *  leg press. So each piece of a sentence is held to the lifts it names, or to the ones named just before it. */
+function strayNumber(text, f, adjust, about = null) {
+  const words = (s) => s.toLowerCase().match(/[a-z]{3,}/g) ?? [];
+  const lifts = f.lifts.map((l) => {
+    const a = adjust.find((x) => x?.id === l.id), { canUse, ...said } = l;
+    return { names: [l.name, l.didInstead?.replace(/ [\d(].*$/, '')].filter(Boolean).map((x) => x.toLowerCase()), nums: new Set([...numbers(JSON.stringify(said)), Number(a?.w), Number(a?.r)]) };
+  });
+  const { lifts: _, ...rest } = f, open = new Set(numbers(JSON.stringify(rest)));
+  let here = about ? lifts.filter((_x, i) => f.lifts[i].id === about) : [];
+  for (const part of text.split(/[;:]|[.,](?!\d)|\b(?:and|but|while|then)\b/i)) {
+    /* The whole name first, then a word of the planned lift's name, then a word of what he did instead. */
+    const p = part.toLowerCase(), said = words(p), word = (x) => words(x).some((t) => said.some((v) => v === t || v === `${t}s`));
+    const named = [(l) => l.names.some((x) => p.includes(x)), (l) => word(l.names[0]), (l) => l.names.some(word)].map((test) => lifts.filter(test)).find((x) => x.length);
+    if (named) here = named;
+    if (!here.length) continue;
+    for (const n of numbers(part)) if (!open.has(n) && !here.some((l) => l.nums.has(n))) return n;
+  }
+  return null;
+}
+
+/** Email him now? `run`: the newest reviews in a row that nobody wrote. Three workouts, and one email for the whole run. */
+export const tellHim = (run) => run.length >= 3 && !run.some((x) => x.mailed_at);
 
 /** The answer, checked. { ok, line, adjust } or { ok: false, why }. Anything odd refuses the whole answer. */
 export function accept(raw, f) {
@@ -82,6 +106,10 @@ export function accept(raw, f) {
   }
   const own = new Set(adjust.flatMap((x) => [Number(x?.w), Number(x?.r)]));
   for (const t of texts) for (const n of numbers(t)) if (!facts.has(n) && !own.has(n)) return { ok: false, why: `${n} is in no fact: "${t}"` };
+  for (const [t, about] of [[line, null], ...adjust.map((x) => [String(x?.why ?? ''), x?.id])]) {
+    const n = strayNumber(t, f, adjust, about);
+    if (n != null) return { ok: false, why: `${n} belongs to another lift: "${t}"` };
+  }
   const out = [];
   for (const x of adjust) {
     const l = f.lifts.find((y) => y.id === x?.id);

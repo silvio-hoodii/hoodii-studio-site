@@ -266,4 +266,8 @@ create table if not exists gym_review (
   updated_at  timestamptz not null default now()
 );
 alter table gym_review add column if not exists updated_at timestamptz not null default now();
+-- seen: a fingerprint of the sets the line is about, so a set corrected or received later is looked at again.
+-- mailed_at: the email about three lines in a row that nobody wrote went out, once.
+alter table gym_review add column if not exists seen text;
+alter table gym_review add column if not exists mailed_at timestamptz;
 create unique index if not exists gym_review_one on gym_review (date, day);

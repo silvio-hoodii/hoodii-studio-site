@@ -82,6 +82,10 @@ export interface SetInput {
    *  device's state: a set logged on another device (or a stale tab) is not in that state, and without
    *  this flag the quick log's set 1 overwrote it (2026-12-03 adversary). Refused as a SetConflict. */
   ifEmpty?: boolean;
+  /** THE PAGE SHOWED THIS SET EMPTY UNTIL THIS MOMENT, and he started on it then. A row somebody else filled before that is
+   *  refused (SetConflict): a tab opened before the workout wrote 80 x 7 over his 85 x 8. A row filled since is this
+   *  phone's own first try, whose answer was lost, so his correction goes through. */
+  ifEmptyAt?: string | null;
   /** THE LEAD LIFT WHOSE REST THIS SET WAS DONE IN, when he filled that rest himself at the rack.
    *
    *  Null on every prescribed set and on every set appended through the off-plan box. Set only by
@@ -113,6 +117,8 @@ export async function upsertSession(opts: {
   day?: string | null;
   dayTitle?: string | null;
   setsPrescribed?: number | null;
+  /** When the set that opens it was done; the arrival time when absent. */
+  at?: string;
 }) {
   /* A NEW SESSION CLOSES ANY ABANDONED ONE, since 2026-10-18. Every reader already treats an open
      row past the live window as ended at its last activity (src/lib/gym/session-end.mts); this
@@ -130,10 +136,11 @@ export async function upsertSession(opts: {
       returning s.id
     )
     insert into gym_session (date, day, day_title, started_at, status, sets_prescribed)
-    values (${opts.date}, ${opts.day ?? null}, ${opts.dayTitle ?? null}, now(), 'active',
+    values (${opts.date}, ${opts.day ?? null}, ${opts.dayTitle ?? null}, coalesce(${opts.at ?? null}::timestamptz, now()), 'active',
             ${opts.setsPrescribed ?? null})
     on conflict (date, day) do update set
       day_title = coalesce(excluded.day_title, gym_session.day_title),
+      started_at = least(gym_session.started_at, excluded.started_at),
       sets_prescribed = coalesce(gym_session.sets_prescribed, excluded.sets_prescribed)
   `;
 }
@@ -156,6 +163,7 @@ export async function upsertSet(s: SetInput) {
          knows the number, and accepting it would let a stale tab or a replayed queued write stamp a
          prescription that no version of the file ever had. */
       setsPrescribed: await prescribedSetsFor(s.day),
+      at: s.loggedAt,
     });
   }
   const rows = await sql`
@@ -204,6 +212,10 @@ export async function upsertSet(s: SetInput) {
            or (coalesce(gym_set.reps, 0) = 0 and gym_set.done is not true)
            /* the same numbers again: a retried write whose first attempt landed, not an overwrite */
            or (gym_set.weight is not distinct from excluded.weight and gym_set.reps is not distinct from excluded.reps))
+      and (${s.ifEmptyAt ?? null}::timestamptz is null
+           or (coalesce(gym_set.reps, 0) = 0 and gym_set.done is not true)
+           or (gym_set.weight is not distinct from excluded.weight and gym_set.reps is not distinct from excluded.reps)
+           or coalesce(gym_set.tapped_at, gym_set.logged_at) >= ${s.ifEmptyAt ?? null}::timestamptz)
       /* THE LATEST TAP WINS, NOT THE LATEST ARRIVAL, since 2026-12-21. "60, no reps" sent on a bad signal could
          arrive after the "60 x 8" he typed next, or wait in another tab, and it went over it. A row from before the
          column is ranked by when it was logged. */
@@ -299,7 +311,7 @@ export async function appendOffPlanSet(s: {
      performed set (upsertSet above), a session of nothing but off-plan work would have had none, and
      Finish would have been refused with "nothing logged". An off-plan set with reps is a set he did. */
   if (s.date && (num(s.reps) ?? 0) > 0) {
-    await upsertSession({ date: s.date, day: s.day, dayTitle: s.dayTitle, setsPrescribed: await prescribedSetsFor(s.day) });
+    await upsertSession({ date: s.date, day: s.day, dayTitle: s.dayTitle, setsPrescribed: await prescribedSetsFor(s.day), at: s.loggedAt });
   }
   for (let attempt = 1; ; attempt++) {
     try {

@@ -77,7 +77,7 @@ export function lighter(w: number, kind: Kind, gear: Gear, known: number[] = [])
   return v;
 }
 
-/** "20 + 10 a side", "just the bar", or null where there are no plates to work out. */
+/** "the bar and 20 + 10 on each side", "just the bar", or null where there are no plates to work out. */
 export function platesText(w: number | null, kind: Kind, gear: Gear): string | null {
   if (w == null) return null;
   const perSide = kind === 'bar' ? (w - gear.bar) / 2 : kind === 'side' ? w : kind === 'total' ? w / 2 : null;
@@ -91,7 +91,7 @@ export function platesText(w: number | null, kind: Kind, gear: Gear): string | n
     left -= n * p;
   }
   if (left > 0.01) return null;
-  return `${out.join(' + ')} on each side`;
+  return `${kind === 'bar' ? 'the bar and ' : ''}${out.join(' + ')} on each side`;
 }
 
 export function unitText(id: string, kind: Kind): string {
@@ -109,5 +109,5 @@ export function warmupText(w: number | null, kind: Kind, gear: Gear): string | n
     : [{ w: round(w * 0.5), r: 10 }, { w: round(w * 0.75), r: 4 }];
   const seen = new Set<number>();
   const list = sets.filter((s) => s.w > 0 && s.w < w && !seen.has(s.w) && seen.add(s.w));
-  return list.length ? list.map((s) => `${s.w} × ${s.r}`).join(', ') : null;
+  return list.length ? list.map((s, i) => `${s.w}${i ? '' : ' kg'} × ${s.r}`).join(', ') : null;
 }

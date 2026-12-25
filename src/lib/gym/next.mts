@@ -2,12 +2,15 @@
  *
  *   Every set reached the top of the range  -> the next weight up, back to the bottom of the range.
  *   Otherwise                               -> the same weight, one more rep than the lowest set.
+ *   Two workouts in a row under the range   -> one weight down.
  *   Three workouts in a row without a gain  -> about a tenth lighter, then build again.
  *   Two weeks or more away from the lift    -> about a tenth lighter.
  *
  * It reads the weight he USED, never the weight it asked for: he corrects a number once and everything after
- * it follows. Pure, no database and no clock, so every line of it is tested (next.test.ts). */
-import { lighter, up, type Gear, type Kind } from './weights.mts';
+ * it follows. DOING MORE NEVER COSTS HIM: a heavier last set counts for at least what it is worth at the working weight, and
+ * of four sets the best three are judged. (Until 2026-12-24 night "80 x 9, 9, then 100 x 5" asked for 80 x 6.)
+ * Pure, no database and no clock, so every line of it is tested (engine.test.ts). */
+import { down, lighter, up, type Gear, type Kind } from './weights.mts';
 
 export interface DoneSet { w: number | null; r: number }
 /** One workout's sets of one lift. Newest first wherever a list of these is passed. */
@@ -27,18 +30,25 @@ export interface Target { w: number | null; r: number; why: string; move: 'start
 const REP_WORD = (n: number, unit?: 's') => (unit === 's' ? `${n} seconds` : `${n} ${n === 1 ? 'rep' : 'reps'}`);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
 
-/** The weight most of the sets were done at; a tie goes to the heavier one. */
+/** The weight he worked at: the middle one of his sets, the heavier of the two in the middle when they are even. One light
+ *  first set or one heavy last set does not move it. */
 export function workWeight(sets: DoneSet[]): number | null {
-  const n = new Map<number, number>();
-  for (const s of sets) if (s.w != null) n.set(s.w, (n.get(s.w) ?? 0) + 1);
-  let best: number | null = null;
-  for (const [w, c] of n) if (best == null || c > n.get(best)! || (c === n.get(best)! && w > best)) best = w;
-  return best;
+  const w = sets.flatMap((s) => (s.w == null ? [] : [s.w])).sort((a, b) => a - b);
+  return w.length ? w[Math.floor(w.length / 2)]! : null;
 }
 
-/** The sets that count for the step: at the working weight or heavier. */
-const atWork = (t: Turn, w: number | null) => t.sets.filter((s) => (w == null ? true : (s.w ?? 0) >= w));
-const total = (t: Turn, w: number | null) => atWork(t, w).reduce((a, s) => a + s.r, 0);
+/** What `r` reps at `from` are worth at the lighter weight `to`. */
+const worth = (r: number, from: number, to: number) => Math.floor(30 * ((from / to) * (1 + r / 30) - 1) + 1e-6);
+
+/** The reps that count for the step, best first and at most as many as the program asks: the sets at the working weight, and
+ *  a heavier one for what it is worth there. A heavier set inside the range has passed the top already. */
+function judged(rx: Rx, sets: DoneSet[], w: number | null): number[] {
+  const hi = rx.reps[1];
+  return sets.filter((s) => w == null || (s.w ?? 0) >= w)
+    .map((s) => (w == null || w <= 0 || (s.w ?? 0) <= w ? s.r : s.r >= rx.reps[0] ? Math.max(hi, s.r) : rx.unit === 's' ? s.r : Math.max(s.r, Math.min(hi, worth(s.r, s.w!, w)))))
+    .sort((a, b) => b - a).slice(0, rx.sets);
+}
+const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
 export function nextTarget(rx: Rx, turns: Turn[], today: string, gear: Gear, known: number[] = []): Target {
   const [lo, hi] = rx.reps;
@@ -46,34 +56,38 @@ export function nextTarget(rx: Rx, turns: Turn[], today: string, gear: Gear, kno
   const last = done[0];
   if (!last) return { w: rx.start.w, r: rx.start.r, move: 'start', why: 'Your starting weight.' };
 
-  const w = rx.kind === 'body' ? null : workWeight(last.sets) ?? rx.start.w;
-  const sets = atWork(last, w);
-  const low = sets.length ? Math.min(...sets.map((s) => s.r)) : lo;
+  const weightOf = (t: Turn) => (rx.kind === 'body' ? null : workWeight(t.sets));
+  const w = rx.kind === 'body' ? null : weightOf(last) ?? rx.start.w;
+  const reps = judged(rx, last.sets, w);
+  const low = reps.length ? reps[reps.length - 1]! : lo;
   const one = rx.unit === 's' ? 5 : 1;
-  const more = Math.min(hi, Math.max(lo, low + one));
+  const inRange = (r: number) => Math.min(hi, Math.max(lo, r));
 
   const gap = daysBetween(last.date, today);
   if (gap >= 14 && w != null) {
     const l = lighter(w, rx.kind, gear, known);
-    return { w: l, r: Math.min(hi, Math.max(lo, low)), move: l < w ? 'down' : 'same', why: `${gap} days since the last time, so it starts a little lighter.` };
+    return { w: l, r: inRange(low), move: l < w ? 'down' : 'same', why: `${gap} days since the last time, so it starts a little lighter.` };
   }
 
-  if (sets.length >= rx.sets && low >= hi) {
+  if (reps.length >= rx.sets && low >= hi) {
     const u = w == null || (rx.cap != null && w >= rx.cap) ? null : up(w, rx.kind, gear, known);
     if (w != null && u != null && u > w) return { w: u, r: lo, move: 'up', why: `You did ${REP_WORD(hi, rx.unit)} in every set, so the weight goes up.` };
     return { w, r: hi, move: 'same', why: w == null ? `You are at the top. Make it harder: see How to.` : `You are at the heaviest one here. Slow the way down.` };
   }
 
-  /* Stuck: the newest workout is no better than either of the two before it, at the same weight. */
-  const same = done.slice(0, 3).filter((t) => (rx.kind === 'body' ? true : workWeight(t.sets) === w));
-  if (w != null && same.length === 3 && done.length >= 3 && same.every((t) => atWork(t, w).length >= rx.sets)
-    && total(same[0]!, w) <= total(same[1]!, w) && total(same[1]!, w) <= total(same[2]!, w)) {
+  /* The workouts just before this one at the same weight, newest first. */
+  const same = done.slice(0, 3).filter((t, i, all) => all.slice(0, i + 1).every((x) => weightOf(x) === w)).map((t) => judged(rx, t.sets, w));
+  if (w != null && low < lo && same.length >= 2 && same[1]!.length && same[1]![same[1]!.length - 1]! < lo) {
+    const d = down(w, rx.kind, gear, known);
+    if (d > 0 && d < w) return { w: d, r: rx.unit === 's' ? lo : inRange(worth(low, w, d) + 1), move: 'down', why: `Two workouts under ${REP_WORD(lo, rx.unit)}, so it goes one weight down and builds again.` };
+  }
+  if (w != null && same.length === 3 && same.every((t) => t.length >= rx.sets) && sum(same[0]!) <= sum(same[1]!) && sum(same[1]!) <= sum(same[2]!)) {
     const l = lighter(w, rx.kind, gear, known);
     if (l < w) return { w: l, r: hi, move: 'down', why: 'Three workouts without a gain: a little lighter, more reps, then up again.' };
   }
 
   if (low < lo) return { w, r: lo, move: 'same', why: `Same weight. Get every set to ${REP_WORD(lo, rx.unit)} first.` };
-  return { w, r: more, move: 'same', why: sets.length < rx.sets && low >= hi ? `Same weight, this time in all ${rx.sets} sets.` : `Your lowest set was ${low}, so this time ${more}.` };
+  return { w, r: inRange(low + one), move: 'same', why: reps.length < rx.sets && low >= hi ? `Same weight, this time in all ${rx.sets} sets.` : `Your lowest set was ${low}, so this time ${inRange(low + one)}.` };
 }
 
 /** A rough one-rep strength number, only ever used to compare him with himself. */

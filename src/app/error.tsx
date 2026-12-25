@@ -43,7 +43,7 @@ export default function Error({
             is rendering because something under it already failed; the way out should not depend on
             the client router it may have failed inside. This does a real page load. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/">Back to the index</a>
+        <a href="/">Go to the first page</a>
       </div>
     </div>
   );

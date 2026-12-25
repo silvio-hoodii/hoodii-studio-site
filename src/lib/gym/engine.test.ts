@@ -37,7 +37,16 @@ eq('two sets only, both at the top: all three first', go(squat, [turn('2027-01-0
 eq('more than the top still goes up', go(curl, [turn('2027-01-07', [20, 14], [20, 12], [20, 12])]), [22, 8, 'up']);
 eq('dumbbells follow the rack: 10 then 12', go({ ...curl, reps: [12, 20] }, [turn('2027-01-07', [10, 20], [10, 20], [10, 20])]), [12, 12, 'up']);
 eq('he went heavier than asked: it follows him', go(squat, [turn('2027-01-07', [90, 6], [90, 6], [90, 6])]), [90, 7, 'same']);
-eq('one heavy last set does not move the working weight', go(squat, [turn('2027-01-07', [80, 9], [80, 9], [100, 5])]), [80, 6, 'same']);
+eq('one heavy last set does not move the working weight, and does not count against him', go(squat, [turn('2027-01-07', [80, 9], [80, 9], [100, 5])]), [80, 10, 'same']);
+eq('his leg press of December 24', go({ ...squat, reps: [8, 12], kind: 'total' }, [turn('2027-01-07', [140, 9], [140, 9], [160, 7])]), [140, 10, 'same']);
+eq('his row of December 16', go({ ...squat, reps: [8, 12] }, [turn('2027-01-07', [75, 8], [75, 8], [80, 6])]), [75, 9, 'same']);
+eq('two at the top and the last one heavier, inside the range: up', go(squat, [turn('2027-01-07', [80, 10], [80, 10], [85, 7])]), [85, 6, 'up']);
+eq('a fourth, tired set takes nothing away', go(squat, [turn('2027-01-07', [80, 10], [80, 10], [80, 10], [80, 6])]), [85, 6, 'up']);
+eq('a light first set does not either', go(squat, [turn('2027-01-07', [60, 10], [80, 8], [80, 8], [80, 8])]), [80, 9, 'same']);
+eq('the same good workout three times is not being stuck', go(squat, ['2027-01-10', '2027-01-07', '2027-01-05'].map((d) => turn(d, [80, 10], [80, 10], [85, 7]))), [85, 6, 'up']);
+eq('two workouts under the range: one weight down', go(squat, [turn('2027-01-10', [85, 5], [85, 5], [85, 5]), turn('2027-01-07', [85, 5], [85, 5], [85, 4])]), [80, 8, 'down']);
+eq('and the other way round', go(squat, [turn('2027-01-10', [85, 5], [85, 5], [85, 4]), turn('2027-01-07', [85, 5], [85, 5], [85, 5])]), [80, 7, 'down']);
+eq('under it, then another weight, then under it again is not two in a row', go(squat, [turn('2027-01-10', [85, 5], [85, 5], [85, 5]), turn('2027-01-07', [80, 9], [80, 9], [80, 9]), turn('2027-01-05', [85, 5], [85, 5], [85, 5])]), [85, 6, 'same']);
 eq('under the bottom of the range: same weight, reach the bottom', go(squat, [turn('2027-01-07', [85, 5], [85, 5], [85, 4])]), [85, 6, 'same']);
 eq('under it for one workout does not drop the weight', go(squat, [turn('2027-01-07', [85, 5], [85, 5], [85, 4]), turn('2027-01-05', [80, 10], [80, 10], [80, 10])]), [85, 6, 'same']);
 eq('three workouts without a gain: lighter', go(squat, [turn('2027-01-10', [80, 7], [80, 7], [80, 7]), turn('2027-01-07', [80, 7], [80, 7], [80, 7]), turn('2027-01-05', [80, 7], [80, 7], [80, 7])]), [70, 10, 'down']);
@@ -52,6 +61,28 @@ eq('a set with no reps is not a set', go(squat, [turn('2027-01-07', [80, 0])]), 
 eq('the heaviest dumbbells: stays', go(curl, [turn('2027-01-07', [36, 12], [36, 12], [36, 12])]), [36, 12, 'same']);
 eq('a pin he has used before beats an invented one', go({ ...curl, kind: 'pin' }, [turn('2027-01-07', [93, 12], [93, 12], [93, 12])], T, [93, 100]), [100, 8, 'up']);
 eq('a tie goes to the heavier weight', workWeight([{ w: 80, r: 8 }, { w: 90, r: 6 }]), 90);
+eq('three different weights: the one in the middle', workWeight([{ w: 60, r: 9 }, { w: 70, r: 8 }, { w: 80, r: 5 }]), 70);
+/* Doing more is never answered with less: a set added, a set heavier, a rep more. Thousands of made-up workouts. */
+for (const rx of [squat, curl]) for (let i = 0; i < 4000; i++) {
+  const ws = [50, 60, 70, 80, 90].map((x) => (rx.kind === 'db' ? x / 5 : x)), rnd = (k: number) => Math.floor(((i * 7919 + k * 104729) % 9973) / 9973 * 1000);
+  const w = ws[rnd(1) % 5]!, sets: [number, number][] = [0, 1, 2].map((k) => [w, 1 + (rnd(k + 2) % 14)]);
+  const heavier = up(w, rx.kind, gear), a = nextTarget(rx, [turn('2027-01-07', ...sets)], T, gear);
+  const more = [
+    nextTarget(rx, [turn('2027-01-07', ...sets, [w, 1 + (rnd(9) % 14)])], T, gear),
+    nextTarget(rx, [turn('2027-01-07', sets[0]!, sets[1]!, [heavier, sets[2]![1]])], T, gear),
+    nextTarget(rx, [turn('2027-01-07', sets[0]!, sets[1]!, [w, sets[2]![1] + 1])], T, gear),
+  ];
+  for (const [j, b] of more.entries()) { n++; if ((b.w ?? 0) < (a.w ?? 0) || (b.w === a.w && b.r < a.r)) { failed++; if (failed < 6) console.log('FAIL more work asked for less', rx.kind, j, JSON.stringify(sets), a, b); } }
+}
+/* And the weight can never be stuck: whoever always does what he is asked goes up, whoever never can goes down. */
+{
+  let ts: Turn[] = [], w = 80;
+  for (let i = 0; i < 8; i++) { const t = nextTarget(squat, ts, '2027-01-07', gear); w = t.w!; ts = [turn('2027-01-07', [w, t.r], [w, t.r], [w, t.r]), ...ts].slice(0, 3); }
+  ok(`eight workouts done as asked end heavier (${w})`, w > 80);
+  ts = [];
+  for (let i = 0; i < 8; i++) { const t = nextTarget(squat, ts, '2027-01-07', gear); w = t.w!; ts = [turn('2027-01-07', [w, 5], [w, 5], [w, i % 2 ? 4 : 5]), ...ts].slice(0, 3); }
+  ok(`eight workouts under the range end lighter (${w})`, w < 80);
+}
 /* It must never ask for less than he did, nor outside the range, whatever he did. */
 for (const rx of [squat, curl, push, carry]) for (let a = 1; a <= 70; a += 3) for (let b = 1; b <= 70; b += 7) {
   const w = rx.kind === 'body' ? null : 20;
@@ -64,13 +95,13 @@ eq('bar up by the smallest pair', up(80, 'bar', gear), 85);
 eq('a side up by the smallest plate', up(40, 'side', gear), 42.5);
 eq('never under the empty bar', down(20, 'bar', gear), 20);
 eq('a tenth lighter on dumbbells', lighter(30, 'db', gear), 26);
-eq('plates for 80', platesText(80, 'bar', gear), '20 + 10 on each side');
-eq('plates for 85', platesText(85, 'bar', gear), '20 + 10 + 2.5 on each side');
+eq('plates for 80', platesText(80, 'bar', gear), 'the bar and 20 + 10 on each side');
+eq('plates for 85', platesText(85, 'bar', gear), 'the bar and 20 + 10 + 2.5 on each side');
 eq('plates for 140 on the leg press', platesText(140, 'total', gear), '3 × 20 + 10 on each side');
 eq('plates for 70 a side', platesText(70, 'side', gear), '3 × 20 + 10 on each side');
 eq('the empty bar', platesText(20, 'bar', gear), 'just the bar');
 eq('no plates on a stack', platesText(54, 'pin', gear), null);
-eq('warm-up for 80', warmupText(80, 'bar', gear), '20 × 10, 40 × 6, 60 × 3');
+eq('warm-up for 80', warmupText(80, 'bar', gear), '20 kg × 10, 40 × 6, 60 × 3');
 eq('one dumbbell or two', [unitText('heavy-goblet-squat', 'db'), unitText('bicep-curl', 'db')], ['kg', 'kg each']);
 
 /* ---- which workout ---- */

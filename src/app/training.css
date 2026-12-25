@@ -46,7 +46,7 @@
 .gym-stop-t b { font-size: 17px; font-weight: 600; }
 .gym-stop-t span { font-size: 14.5px; line-height: 1.4; color: var(--muted-foreground); }
 .gym-stop.over:not(.open) .gym-stop-t b { color: var(--muted-foreground); font-weight: 500; }
-.gym-stop-c { font-size: 14.5px; color: var(--muted-foreground); }
+.gym-stop-c { flex: 0 0 auto; font-size: 14.5px; color: var(--muted-foreground); }
 .gym-stop-in { padding: 0 0 18px; }
 .gym-small { font-size: 14px; color: var(--muted-foreground); }
 .gym-small.live { color: var(--signal); }
@@ -97,7 +97,7 @@
 .gym-now p > span { font-size: 14.5px; color: var(--muted-foreground); }
 .gym-now p > b { font-weight: 600; }
 .gym-now b.live { font-size: 17px; }
-.training .gym-now button { flex: 0 0 104px; min-height: 54px; font-size: 18px; font-weight: 600; }
+.training .gym-now button { flex: 0 0 112px; min-height: 54px; padding: 0 8px; font-size: 18px; font-weight: 600; }
 .gym-fix-top { display: flex; align-items: center; gap: 16px; }
 .gym-fix-top > span { flex: 1 1 auto; font-size: 15px; line-height: 1.35; }
 .gym-fix-top em { font-style: normal; color: var(--muted-foreground); }

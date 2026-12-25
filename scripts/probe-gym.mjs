@@ -137,13 +137,14 @@ const tests = {
     assert.equal(await p.eval("document.querySelectorAll('.gym-stop.open').length"), 1);
     const c = await card(squat.id);
     assert.match(c, new RegExp(`${squat.start.w} kg`)); assert.match(c, new RegExp(`${squat.start.r} reps`));
-    assert.match(await next(), new RegExp(`Now ${squat.name}, ${squat.start.w} × ${squat.start.r} Done`));
+    assert.match(await next(), new RegExp(`Now ${squat.name}, ${squat.start.w} × ${squat.start.r} Set done`));
     assert.deepEqual(p.errors, []);
   },
   async 'one tap is one set, saved with everything in it'() {
     await fresh();
     await p.tap(setBtn(squat.id, 1)); await landedOnce(1);
-    const { loggedAt, ...b } = sets()[0].body;
+    const { loggedAt, ifEmptyAt, ...b } = sets()[0].body;
+    assert.ok(Date.parse(ifEmptyAt) <= Date.parse(loggedAt), 'and since when this page saw it empty');
     assert.deepEqual(b, { date: DATE, day: 'w1', dayTitle: program.days.w1.title, exerciseId: squat.id, exerciseName: squat.name, setIdx: 1, weight: squat.start.w, reps: squat.start.r, done: true, swappedFrom: null, suggW: squat.start.w, suggR: squat.start.r });
     assert.ok(Math.abs(Date.now() - Date.parse(loggedAt)) < 20000);
     assert.equal(sets().length, 1);
@@ -217,7 +218,7 @@ const tests = {
   async 'swap in one tap, with its own weight (notes 125 and 103)'() {
     await fresh();
     await p.tap(setBtn(squat.id, 1));
-    await p.tap({ text: 'Do something else', in: `[data-lift="${squat.id}"]` }); await p.tap('[data-pick="backup"]');
+    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` }); await p.tap('[data-pick="backup"]');
     const c = await card(squat.backup.id);
     assert.match(c, new RegExp(squat.backup.name)); assert.match(c, new RegExp(`${squat.backup.start.w} kg a side`));
     assert.match(c, new RegExp(`Instead of ${squat.name.toLowerCase()}. Already done: ${squat.name.toLowerCase()} ${squat.start.w} × ${squat.start.r}`));
@@ -227,13 +228,13 @@ const tests = {
     assert.deepEqual([b.exerciseId, b.setIdx, b.swappedFrom, b.weight, b.reps], [squat.backup.id, 2, squat.id, squat.backup.start.w, squat.backup.start.r]);
     await p.reload();
     assert.match(await card(squat.backup.id), new RegExp(squat.backup.name), 'the swap is still there after opening the page again');
-    await p.tap({ text: 'Do something else', in: `[data-lift="${squat.backup.id}"]` }); await p.tap('[data-pick="plan"]');
+    await p.tap({ text: 'Swap', in: `[data-lift="${squat.backup.id}"]` }); await p.tap('[data-pick="plan"]');
     assert.match(await card(squat.id), new RegExp(`${squat.start.w} kg`));
   },
   async 'swap to anything by typing, with the weight from the last time (notes 108 and 124)'() {
     db.turns = [{ exercise_id: 'lat-pulldown', date: '2026-12-24', sets: [[100, 5], [100, 4], [100, 4]] }];
     await fresh();
-    await p.tap({ text: 'Do something else', in: `[data-lift="${squat.id}"]` });
+    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` });
     await p.tap('#gym-find'); await p.type('lat pull');
     assert.match(await p.text('[data-hit="lat-pulldown"]'), /100 kg × 5/);
     await p.tap('[data-hit="lat-pulldown"]'); await p.tap(setBtn(squat.id, 1)); await landedOnce(1);
@@ -241,7 +242,7 @@ const tests = {
   },
   async 'a lift of today found in the search leads to its stop, not to a second copy'() {
     await fresh();
-    await p.tap({ text: 'Do something else', in: `[data-lift="${squat.id}"]` });
+    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` });
     await p.tap('#gym-find'); await p.type('leg press');
     assert.match(await p.text('[data-hit="leg-press"]'), /stop 4 today/);
     await p.tap('[data-hit="leg-press"]');
@@ -249,7 +250,7 @@ const tests = {
   },
   async 'a lift nobody listed goes in with the name he typed, and asks for its weight'() {
     await fresh();
-    await p.tap({ text: 'Do something else', in: `[data-lift="${squat.id}"]` });
+    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` });
     await p.tap('#gym-find'); await p.type('Zercher thing'); await p.tap('[data-hit="own"]');
     await p.tap(setBtn(squat.id, 1)); await landedOnce(1);
     assert.deepEqual([landed()[0].body.exerciseId, landed()[0].body.exerciseName, landed()[0].body.weight], ['own-zercher-thing', 'Zercher thing', null]);
@@ -257,9 +258,67 @@ const tests = {
     await p.tap('.gym-kg input'); await p.type('45'); await p.key('Enter'); await landedOnce(2);
     assert.deepEqual([landed().at(-1).body.setIdx, landed().at(-1).body.weight], [1, 45]);
   },
+  async 'the same lift twice in a day: the second time never lands on the first'() {
+    await fresh();
+    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` }); await p.tap('[data-pick="backup"]'); await p.tap(setBtn(squat.id, 1));
+    await p.tap({ text: 'Swap', in: `[data-lift="${squat.backup.id}"]` }); await p.tap('[data-pick="plan"]');
+    await p.tap({ text: 'Add a lift' }); await p.tap('#gym-find'); await p.type(squat.backup.name.slice(0, 10)); await p.tap(`[data-hit="${squat.backup.id}"]`);
+    await p.tap(setBtn(squat.backup.id, 1)); await landedOnce(2);
+    const keys = landed().map((x) => `${x.body.exerciseId}:${x.body.setIdx}`);
+    assert.deepEqual(keys, [`${squat.backup.id}:1`, `${squat.backup.id}:11`]);
+    await p.tap({ text: '9', in: '.gym-reps', exact: true }); await landedOnce(3); assert.equal(landed().at(-1).body.setIdx, 11, 'and correcting it stays on it');
+    db.saved = landed().slice(-2).concat(landed()[0]).slice(1).map((x) => ({ exercise_id: x.body.exerciseId, exercise_name: x.body.exerciseName, set_idx: x.body.setIdx, weight: x.body.weight, reps: x.body.reps, done: true, swapped_from: x.body.swappedFrom, day: 'w1', at: x.body.loggedAt }));
+    await fresh(); assert.match(await p.text('.gym-count'), /1 of 24 sets, plus 1/, 'both are there on another phone');
+  },
+  async 'a page left open while another tab trained: it shows those sets, and says so to the server'() {
+    await fresh();
+    await p.eval(`localStorage.setItem('gym:log2:${DATE}', JSON.stringify({ rows: { '${squat.id}': [{ ex: '${squat.id}', name: 'Back squat', w: 85, r: 8, done: true, at: Date.now(), n: 1 }] }, extras: {} })); document.dispatchEvent(new Event('visibilitychange')); 1`);
+    await p.until(`document.querySelector('${setBtn(squat.id, 1)}').classList.contains('did')`, 'the set of the other tab');
+    await p.tap(setBtn(raise.id, 1)); await landedOnce(1); assert.ok(landed()[0].body.ifEmptyAt);
+    await p.reload(); assert.ok(await did(squat.id, 1)); assert.ok(await did(raise.id, 1), 'neither tab wrote over the other on the phone');
+  },
+  async 'finish without signal: kept, said, and sent by itself'() {
+    await fresh(); await p.tap('[data-next]'); await landedOnce(1); mode = 'offline';
+    await p.tap({ text: 'Finish workout' }); await p.tap({ text: 'Finish anyway' });
+    await p.until("document.body.innerText.includes('No signal. What you did is kept')", 'the no-signal line');
+    mode = 'ok'; posts = []; await p.eval("window.dispatchEvent(new Event('online')); 1");
+    await p.until("!document.body.innerText.includes('No signal.')", 'the line goes away');
+    assert.deepEqual(posts.map((x) => x.path), ['/gym/api/finish']);
+  },
+  async 'back to training after a Finish that never left: it is not sent'() {
+    await fresh(); await p.tap('[data-next]'); await landedOnce(1); mode = 'offline';
+    await p.tap({ text: 'Finish workout' }); await p.tap({ text: 'Finish anyway' }); await p.until("document.body.innerText.includes('No signal.')", 'the no-signal line');
+    await p.tap({ text: 'Fix or add a set' }); await p.tap(setBtn(raise.id, 1)); mode = 'ok'; posts = [];
+    await p.eval("window.dispatchEvent(new Event('online')); 1"); await landedOnce(1); await sleep(300);
+    assert.deepEqual(posts.map((x) => x.path), ['/gym/api/set']);
+  },
+  async 'a note says saved only when it is'() {
+    await fresh(); mode = 'offline';
+    await p.tap('#gym-note'); await p.type('Knee fine'); await p.tap({ text: 'Save note' });
+    await p.until("document.querySelector('.gym-note').innerText.includes('Kept on this phone until it saves: Knee fine')", 'kept');
+    await p.reload(); assert.ok(!(await p.text('.gym-note')).includes('Saved'), 'nor after opening the page again');
+    mode = 'ok'; await p.eval("window.dispatchEvent(new Event('online')); 1");
+    await p.until("document.querySelector('.gym-note').innerText.includes('Saved: Knee fine')", 'saved');
+  },
+  async 'yesterday\'s page: today opens with signal, and without it no set goes under yesterday'() {
+    await fresh();
+    await p.eval("(() => { const R = Date; window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + 864e5); } static now() { return R.now() + 864e5; } }; window.realFetch = window.fetch; window.fetch = (u, o) => (String(u).includes('manifest') ? Promise.reject(new TypeError('offline')) : window.realFetch(u, o)); document.dispatchEvent(new Event('visibilitychange')); window.stamp = 1; return 1; })()");
+    await p.until("document.body.innerText.includes('this page is from')", 'it says so');
+    assert.equal(await p.eval("document.querySelectorAll('[data-set], [data-next]').length"), 0);
+    await p.eval('window.fetch = window.realFetch; 1'); await p.tap({ text: 'Try again' });
+    await p.until("window.stamp === undefined && !!document.querySelector('[data-next]')", 'the page opened again');
+  },
+  async 'a set of an earlier day still on the phone goes out, and today is worked out again'() {
+    await p.open(`${URL_}/manifest.webmanifest`);
+    await p.eval(`localStorage.clear(); localStorage.setItem('gym:out:set:old', ${JSON.stringify(JSON.stringify({ key: 'set:old', url: '/gym/api/set', at: 5, n: 1, body: { date: daysAgo(1), day: 'w1', exerciseId: squat.id, setIdx: 1, weight: 80, reps: 7, done: true } }))}); 1`);
+    posts = []; mode = 'slow'; await p.open(`${URL_}/gym`);
+    db.workouts = [{ date: daysAgo(1), day: 'w1', ended: false, sets: 24 }];
+    await p.until(`document.querySelector('h1')?.innerText === ${JSON.stringify(program.days.w2.title)}`, 'the next workout, without him doing anything');
+    assert.equal(sets().length, 1);
+  },
   async 'skip a lift, and bring it back'() {
     await fresh();
-    await p.tap({ text: 'Do something else', in: `[data-lift="${squat.id}"]` }); await p.tap({ text: 'Skip back squat today' });
+    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` }); await p.tap({ text: 'Skip back squat today' });
     assert.match(await card(squat.id), /Skipped today/); assert.match(await next(), new RegExp(`Now ${raise.name}`));
     await p.tap({ text: 'Bring it back' });
     assert.match(await next(), new RegExp(`Now ${squat.name}`));
@@ -316,6 +375,10 @@ const tests = {
     await fresh(); assert.equal(await p.text('h1'), program.days.w2.title);
     db.workouts = [{ date: daysAgo(1), day: 'w1', ended: true, sets: 5 }];
     await fresh(); assert.equal(await p.text('h1'), program.days.w1.title);
+    /* Another one picked and left early: what was due is still due, and it says so. */
+    await p.tap({ text: program.days.w2.title, in: '.gym-other' }); await p.tap('[data-next]'); await landedOnce(1);
+    await p.tap({ text: 'Finish workout' }); assert.match(await p.text('.gym-ask'), /squat day still comes next/); await p.tap({ text: 'Finish anyway' });
+    await p.until("document.querySelector('.gym-sum')", 'the summary'); assert.match(await p.text('.gym-next'), new RegExp(`${program.days.w1.title} comes next`));
   },
   async 'what he did last time sets today, and says why'() {
     db.turns = [{ exercise_id: squat.id, date: daysAgo(4) < program.countFrom ? program.countFrom : daysAgo(4), sets: [[80, 10], [80, 10], [80, 10]] }];
@@ -360,11 +423,15 @@ const tests = {
     assert.equal(notes.length, 1); assert.equal(notes[0].body.body, 'Left knee a bit stiff'); assert.match(notes[0].body.clientKey, /^note:/); assert.equal(notes[0].body.day, 'w1');
   },
   async 'the line about the last workout shows before the first set and then gets out of the way'() {
+    db.workouts = [{ date: daysAgo(1), day: 'w1', ended: true, sets: 24 }];
+    db.reviews = [{ date: daysAgo(3), day: 'w3', line: 'An old line.', adjust: [] }];
+    await fresh(); assert.equal(await p.eval("!!document.querySelector('.gym-review')"), false, 'an older line is not shown as news');
     db.reviews = [{ date: daysAgo(1), day: 'w1', line: 'Your row went up two reps.', adjust: [] }];
     await fresh(); assert.match(await p.text('.gym-review'), /two reps/);
     await p.tap('[data-next]'); assert.equal(await p.eval("!!document.querySelector('.gym-review')"), false);
   },
   async 'his notes and the words about them show only on a device that is signed in'() {
+    db.workouts = [{ date: daysAgo(1), day: 'w1', ended: true, sets: 5 }];
     db.reviews = [{ date: daysAgo(1), day: 'w1', line: 'You wrote that your knee hurt.', adjust: [{ id: squat.id, w: 75, r: 8, why: 'Your knee hurt.' }] }];
     db.log = [{ date: '2026-12-24', day: 'lo1', day_title: 'Lower 1', minutes: 80, has_app: true }];
     db.logSets = [{ date: '2026-12-24', exercise_id: 'bb-back-squat', exercise_name: 'BB Back Squat', set_idx: 1, weight: 80, reps: 7 }];
@@ -376,7 +443,7 @@ const tests = {
       await fresh('/gym/log'); await p.tap('.past summary'); assert.match(await p.text('.past'), /80 × 7/);
       assert.ok(!/knee hurt/i.test(await p.eval('document.documentElement.outerHTML')));
     } finally { signedIn = true; }
-    await fresh(); assert.match(await p.text('.gym-review'), /your knee hurt/);
+    await fresh(); assert.match(await p.text('.gym-review'), /your knee hurt/); assert.match(await card(squat.id), /Your knee hurt\./, 'and the reason is under the weight');
     await p.tap({ text: 'How to', in: `[data-lift="${squat.id}"]` }); assert.match(await p.text('dialog'), /Your knee hurt/);
   },
   async 'a set still waiting from the page before this one goes out'() {
@@ -435,7 +502,7 @@ const tests = {
       await fresh();
       for (let i = 0; i < 4; i++) { if (i) await p.tap(`#stop-${i} .gym-stop-head`); await look(`${d} stop ${i + 1}`); }
       await p.tap(setBtn(lifts(d).at(-2).id, 1)); await look(`${d} with the bar open`);
-      await p.tap({ text: 'Do something else' }); await p.tap('#gym-find'); await p.type('press'); await look(`${d} swap`); await p.key('Escape');
+      await p.tap({ text: 'Swap' }); await p.tap('#gym-find'); await p.type('press'); await look(`${d} swap`); await p.key('Escape');
     }
     await fresh('/gym/program'); await look('program');
   },

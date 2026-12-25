@@ -5,13 +5,14 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /* WHEN HE LOGGED IT, from the phone (2026-12-04). A set that waited in the offline queue was stamped when it
-   finally arrived, later than a swap he tapped after doing it, and the card followed the stale set. Taken only
-   inside the last six hours and not in the future (five minutes of clock slack); anything else is the arrival
-   time. Added sets too since 2026-12-21: one that waited past a Finish read as work done after it. */
+   finally arrived, later than a swap he tapped after doing it, and the card followed the stale set. Not in the future
+   (five minutes of clock slack) and two weeks back at most; anything else is the arrival time. It was six hours until
+   2026-12-24: a set sent the next morning read as done that morning, and the page went back to yesterday's workout.
+   Added sets too since 2026-12-21: one that waited past a Finish read as work done after it. */
 function loggedAtOf(v: unknown): string | undefined {
   const t = typeof v === 'string' ? Date.parse(v) : NaN;
   const now = Date.now();
-  return Number.isFinite(t) && t >= now - 6 * 3600e3 && t <= now + 5 * 60e3 ? new Date(t).toISOString() : undefined;
+  return Number.isFinite(t) && t >= now - 14 * 86400e3 && t <= now + 5 * 60e3 ? new Date(t).toISOString() : undefined;
 }
 /** The same time as a rank between two taps on one set: any age, and never ahead of now for a phone set wrong. */
 function tappedAtOf(v: unknown): string | null {
@@ -100,6 +101,7 @@ export async function POST(req: Request) {
       suggR: b.suggR,
       estimated: b.estimated ?? null,
       ifEmpty: b.ifEmpty === true,
+      ifEmptyAt: b.ifEmptyAt ? tappedAtOf(b.ifEmptyAt) : null,
       loggedAt: loggedAtOf(b.loggedAt),
       tappedAt: tappedAtOf(b.loggedAt),
       /* A SET DONE IN ANOTHER LIFT'S REST, on a partner he chose at the rack.

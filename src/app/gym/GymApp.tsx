@@ -5,7 +5,7 @@ import SaveBlocked from '@/components/SaveBlocked';
 import { nextTarget } from '@/lib/gym/next.mts';
 import { dayAfter, type DayKey } from '@/lib/gym/rotation.mts';
 import {
-  counts, doneIn, fromSaved, isDone, lifts as liftsOf, low, merge, nextStep, num, restAfter, setsText, stepIn, weightNow,
+  counts, doneIn, fromSaved, isDone, lifts as liftsOf, low, merge, nextStep, num, numberOf, posOf, restAfter, setsOf, setsText, stepIn, weightNow,
   type DayState, type Mark, type Row, type Step,
 } from '@/lib/gym/session.mts';
 import type { Lift, PlanDay, PlanLift, SavedSet } from '@/lib/gym/types';
@@ -32,6 +32,8 @@ export interface Props {
   dateText: string;
   /** Today's workout, or the next one. */
   dayKey: DayKey;
+  /** The one that comes after the last one that counted, whatever he does today. */
+  due: DayKey;
   saved: SavedSet[];
   /** He pressed Finish on it already. */
   ended: boolean;
@@ -56,9 +58,13 @@ interface Ui {
   /** Names of lifts that are in no list, by id. */
   own: Record<string, string>;
   rest: { until: number; total: number } | null;
+  /** When this phone first wrote on a set, by its key; 0 for one it already saw saved. The server uses it to refuse a set
+   *  over numbers this page never showed him (another tab, another phone). */
+  first: Record<string, number>;
   day?: DayKey;
 }
-const EMPTY_UI: Ui = { swap: {}, skip: {}, extra: [], weight: {}, more: {}, own: {}, rest: null };
+const EMPTY_UI: Ui = { swap: {}, skip: {}, extra: [], weight: {}, more: {}, own: {}, rest: null, first: {} };
+const NOTHING: DayState = { rows: {}, extras: {} };
 /** One set on the screen: which place, which number. `extra` when it is a lift he added. */
 interface Sel { place: string; idx: number | null; extra: boolean }
 
@@ -85,7 +91,7 @@ export default function GymApp(p: Props) {
   return <Workout key={ready ? 'phone' : 'server'} {...p} ready={ready} />;
 }
 
-function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved, ended: endedAtLoad, weekText, countsFrom, review, ready }: Props & { ready: boolean }) {
+function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, saved, ended: endedAtLoad, weekText, countsFrom, review, ready }: Props & { ready: boolean }) {
   const [ui, setUiState] = useState<Ui>(() => ({ ...EMPTY_UI, ...(ready ? readJson<Ui>(uiKey(date)) ?? {} : {}) }));
   const setUi = useCallback((f: (u: Ui) => Ui) => setUiState((u) => { const n = f(u); writeJson(uiKey(date), n); return n; }), [date]);
 
@@ -95,7 +101,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
 
   const [state, setState] = useState<DayState>(() => {
     const server = fromSaved(day, saved);
-    return ready ? merge(server, readJson<DayState>(logKey(date)) ?? { rows: {}, extras: {} }) : server;
+    return ready ? merge(server, readJson<DayState>(logKey(date)) ?? NOTHING) : server;
   });
   const [open, setOpen] = useState(() => {
     const i = day.blocks.findIndex((_, n) => stepIn(day, n, state.rows, ui.skip));
@@ -107,16 +113,19 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
   const [review2, setLookBack] = useState(false);
   const [asking, setAsking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [landed, setLanded] = useState<Record<string, boolean>>({});
+  /* Yesterday's page, with no signal to open today's. */
+  const [stale, setStale] = useState(false);
   const [now, setNow] = useState(() => (ready ? nowMs() : 0));
   const [draft, setDraft] = useState(() => (ready ? readJson<string>(DRAFT + date) ?? '' : ''));
   /* Notes of today, saved or on their way. */
-  const [said, setSaid] = useState<{ id: string; text: string; ok: boolean }[]>(() => (ready ? readJson<string[]>(saidKey(date)) ?? [] : []).map((text, i) => ({ id: String(i), text, ok: true })));
+  const [said, setSaid] = useState<{ id: string; text: string }[]>(() => (ready ? readJson<{ id: string; text: string }[]>(saidKey(date)) ?? [] : []));
 
   useEffect(() => { if (ready) sweep(date); }, [ready, date]);
 
   const mark = useCallback((place: string, idx: number, m: Mark, extra: boolean) => {
-    setState((s) => {
+    setState((now) => {
+      /* What another tab of this phone wrote since is kept. */
+      const s = merge(now, readJson<DayState>(logKey(date)) ?? NOTHING);
       const side = extra ? 'extras' : 'rows';
       const row: Row = [...(s[side][place] ?? [])];
       while (row.length < idx) row.push(null);
@@ -131,15 +140,27 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
   const onRefused = useCallback((r: Refused) => {
     const b = r.body as { date?: string; exerciseId?: string; exerciseName?: string; setIdx?: number; swappedFrom?: string | null };
     if (r.key.startsWith('finish:')) { setFinished(false); setNotice('There is no set saved for today yet, so there is nothing to finish.'); return; }
+    if (r.key.startsWith('note:')) {
+      const text = String((r.body as { body?: unknown }).body ?? '');
+      setSaid((s) => s.filter((x) => x.id !== r.key));
+      if (b.date === date) setDraft((d) => d || text);
+      setNotice('The note was not saved. It is back in the box.');
+      return;
+    }
     if (b.date !== date || !b.exerciseId || !b.setIdx) return;
     const inPlan = liftsOf(day).some((l) => l.id === (b.swappedFrom ?? b.exerciseId));
     const h = r.held;
-    mark(b.swappedFrom && inPlan ? b.swappedFrom : b.exerciseId, b.setIdx,
-      { ex: b.exerciseId, name: b.exerciseName ?? b.exerciseId, w: h?.weight ?? null, r: h?.reps ?? null, done: !!h && ((h.reps ?? 0) > 0 || !!h.done), at: nowMs() }, !inPlan);
+    mark(b.swappedFrom && inPlan ? b.swappedFrom : b.exerciseId, posOf(b.setIdx),
+      { ex: b.exerciseId, name: b.exerciseName ?? b.exerciseId, w: h?.weight ?? null, r: h?.reps ?? null, done: !!h && ((h.reps ?? 0) > 0 || !!h.done), at: nowMs(), n: b.setIdx }, !inPlan);
+    setUi((u) => ({ ...u, first: { ...u.first, [r.key]: 0 } }));
     setNotice(r.status === 400 ? 'That number is not possible for a set, so it was not saved. Try again.'
-      : `${b.exerciseName ?? 'That set'}, set ${b.setIdx}, already had ${h?.reps ? setsText([{ w: h.weight, r: h.reps }]) : 'something'} saved from another screen, so that stayed. Tap the set to change it.`);
-  }, [date, day, mark]);
-  const { save, retry, drain, error, waiting, onPhone } = useSaves(onRefused, ready);
+      : `${b.exerciseName ?? 'That set'}, set ${posOf(b.setIdx)}, already had ${h?.reps ? setsText([{ w: h.weight, r: h.reps }]) : 'something'} saved from another screen, so that stayed. Tap the set to change it.`);
+  }, [date, day, mark, setUi]);
+  /* Sets of an earlier day just went out: which workout comes today may be another one now. Never once he has started. */
+  const onOld = useCallback(() => {
+    if (![...Object.values(state.rows), ...Object.values(state.extras)].flat().some(isDone)) window.location.reload();
+  }, [state]);
+  const { save, retry, drain, drop, error, waiting, owed, onPhone } = useSaves({ onRefused, onOld, date, on: ready });
 
   /* ---- a note ---- */
   const typeNote = (t: string) => { setDraft(t); writeJson(DRAFT + date, t); };
@@ -148,10 +169,10 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
     if (!text) return;
     const id = noteId(date);
     typeNote('');
-    setSaid((s) => [...s, { id, text, ok: false }]);
-    if (await save(id, '/gym/api/note', { date, day: key, dayTitle: day.title, body: text })) setSaid((s) => s.map((x) => (x.id === id ? { ...x, ok: true } : x)));
+    setSaid((s) => [...s, { id, text }]);
+    await save(id, '/gym/api/note', { date, day: key, dayTitle: day.title, body: text });
   }
-  useEffect(() => { if (said.length) writeJson(saidKey(date), said.map((x) => x.text)); }, [said, date]);
+  useEffect(() => { if (said.length) writeJson(saidKey(date), said); }, [said, date]);
   /* Typed on another day and never sent: it goes out under that day, so nothing he wrote stays behind on the phone. */
   useEffect(() => {
     if (!ready) return;
@@ -207,14 +228,16 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
 
   /* ---- a set ---- */
   function post(place: string, idx: number, l: Lift, w: number | null, r: number | null, done: boolean, extra: boolean) {
-    const at = nowMs();
-    mark(place, idx, { ex: l.id, name: l.name, w, r, done, at }, extra);
-    const k = `set:${date}:${l.id}:${idx}`;
-    setLanded((x) => ({ ...x, [k]: false }));
+    const at = nowMs(), n = numberOf(state, place, extra, idx, l.id), k = `set:${date}:${l.id}:${n}`;
+    const cur = (extra ? state.extras : state.rows)[place]?.[idx - 1];
+    const first = ui.first[k] ?? (isDone(cur) && cur.ex === l.id ? 0 : at);
+    if (ui.first[k] == null) setUi((u) => ({ ...u, first: { ...u.first, [k]: first } }));
+    mark(place, idx, { ex: l.id, name: l.name, w, r, done, at, n }, extra);
     void save(k, '/gym/api/set', {
-      date, day: key, dayTitle: day.title, exerciseId: l.id, exerciseName: l.name, setIdx: idx, weight: w, reps: r, done,
+      date, day: key, dayTitle: day.title, exerciseId: l.id, exerciseName: l.name, setIdx: n, weight: w, reps: r, done,
       swappedFrom: !extra && place !== l.id ? place : null, suggW: l.target.w, suggR: l.target.r,
-    }).then((ok) => { if (ok) setLanded((x) => ({ ...x, [k]: true })); });
+      ...(first ? { ifEmptyAt: new Date(first).toISOString() } : {}),
+    });
   }
 
   function tap(place: string, idx: number, l: Lift, row: Row | undefined, extra: boolean, at: Step | null) {
@@ -224,7 +247,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
     const w = weightNow(l, row, ui.weight[l.id]);
     post(place, idx, l, w, l.target.r, true, extra);
     setSel({ place, idx, extra });
-    if (finished) { setFinished(false); setLookBack(false); }
+    if (finished) { setFinished(false); setLookBack(false); drop(`finish:${date}:${key}`); }
     if (extra || !at) { startRest(extra ? 90 : 0); return; }
     /* What comes after this one, with it already counted. */
     const rows = { ...state.rows, [place]: Object.assign([...(row ?? [])], { [idx - 1]: { ex: l.id, name: l.name, w, r: l.target.r, done: true, at: 0 } }) };
@@ -316,23 +339,40 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
     await save(`finish:${date}:${key}`, '/gym/api/finish', { date, day: key, status: 'finished' });
   }
 
-  /* Left open overnight, the page starts over on the new day. Never in the middle of a workout. */
-  useEffect(() => {
-    const check = () => {
-      if (document.visibilityState !== 'visible') return;
-      const d = new Date(nowMs() - 6 * 3600_000).toISOString().slice(0, 10);
-      const marks = [...Object.values(state.rows), ...Object.values(state.extras)].flat().filter(isDone);
-      if (d > date && !marks.some((m) => nowMs() - m.at < 3 * 3600_000)) window.location.reload();
-    };
-    document.addEventListener('visibilitychange', check);
-    return () => document.removeEventListener('visibilitychange', check);
+  /* Left open overnight, the page starts over on the new day. Never in the middle of a workout, and only once something
+     answers: a reload without signal is the browser's own error page. Until then it shows no workout to log into. */
+  const check = useCallback(async () => {
+    if (document.visibilityState !== 'visible') return;
+    /* What he did meanwhile in another tab of this phone. */
+    const there = readJson<DayState>(logKey(date));
+    if (there) setState((s) => merge(s, there));
+    const d = new Date(nowMs() - 6 * 3600_000).toISOString().slice(0, 10);
+    const marks = [...Object.values(state.rows), ...Object.values(state.extras)].flat().filter(isDone);
+    if (d <= date || marks.some((m) => nowMs() - m.at < 3 * 3600_000)) return;
+    const answered = await fetch('/manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok, () => false);
+    if (answered) window.location.reload(); else setStale(true);
   }, [date, state]);
+  useEffect(() => {
+    const go = () => { void check(); };
+    document.addEventListener('visibilitychange', go);
+    window.addEventListener('online', go);
+    return () => { document.removeEventListener('visibilitychange', go); window.removeEventListener('online', go); };
+  }, [check]);
 
   const banner = error ? (
     error === 'locked' || error.startsWith('failed') || !onPhone
       ? <SaveBlocked err={error} noun="set" queued={waiting} onRetry={() => retry()} loginHref="/login?to=/gym" sticky kept={onPhone ? 'device' : 'screen'} />
-      : <p className="gym-wait" role="status">No signal. {waiting === 1 ? '1 set is' : `${waiting} sets are`} kept on this phone and will save by {waiting === 1 ? 'itself' : 'themselves'}.</p>
+      : <p className="gym-wait" role="status">No signal. {waiting === 0 ? 'What you did is' : waiting === 1 ? '1 set is' : `${waiting} sets are`} kept on this phone and will save by {waiting > 1 ? 'themselves' : 'itself'}.</p>
   ) : null;
+
+  if (stale) {
+    return (
+      <>
+        <p className="gym-wait" role="alert">No signal, and this page is from {dateText}. Today&apos;s opens as soon as there is signal.</p>
+        <button type="button" className="gym-finish" onClick={() => void check()}>Try again</button>
+      </>
+    );
+  }
 
   const rowOf = (place: string, l: Lift, planned: number, row: Row | undefined, extra: boolean, block: number, liftIdx: number) => {
     const total = Math.max(planned + (ui.more[place] ?? 0), row?.length ?? 0);
@@ -382,18 +422,18 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
           <p className="gym-small">Skipped today. <button type="button" className="gym-link" onClick={() => skip(place, false)}>Bring it back</button></p>
         ) : (
           <>
-            {plates && <p className="gym-small tnum">{plates}</p>}
+            {plates && <p className="gym-small tnum">{plates.charAt(0).toUpperCase() + plates.slice(1)}</p>}
             {plan && (l.id !== plan.id || before.length > 0) && (
               <p className="gym-small">
                 {l.id !== plan.id ? `Instead of ${low(plan.name)}. ` : ''}
                 {[...new Set(before.map((m) => m.ex))].map((ex) => { const s = before.filter((m) => m.ex === ex); return `Already done: ${low(plan.id === ex ? plan.name : s[0]!.name)} ${setsText(s.map((m) => ({ w: m.w, r: m.r! })), l.seconds)}. `; })}
               </p>
             )}
-            {l.target.move === 'up' && l.target.w === w && !doneIn(row).length && <p className="gym-small live">Up from last time.</p>}
+            {l.target.w === w && !doneIn(row).length && (plan?.note && l.id === plan.id ? <p className="gym-small">{plan.note}</p> : l.target.move === 'up' ? <p className="gym-small live">Up from last time.</p> : null)}
             {rowOf(place, l, planned, row, extra, block, liftIdx)}
             <div className="gym-lift-links">
               {plan && <button type="button" className="gym-link" onClick={() => setSheet({ kind: 'how', place })}>How to</button>}
-              {plan && doneIn(row).length < planned && <button type="button" className="gym-link" onClick={() => setSheet({ kind: 'swap', place })}>Do something else</button>}
+              {plan && doneIn(row).length < planned && <button type="button" className="gym-link" onClick={() => setSheet({ kind: 'swap', place })}>Swap</button>}
               {extra && !doneIn(row).length && <button type="button" className="gym-link" onClick={() => setUi((u) => ({ ...u, extra: u.extra.filter((x) => x !== place) }))}>Remove</button>}
             </div>
           </>
@@ -407,7 +447,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
       <label htmlFor="gym-note">Anything to remember about today?</label>
       <textarea id="gym-note" rows={2} maxLength={5000} value={draft} onChange={(e) => typeNote(e.target.value)} />
       {draft.trim() !== '' && <button type="button" onClick={() => void sendNote()}>Save note</button>}
-      {said.map((x) => <p className="gym-small" role="status" key={x.id}>{x.ok || (!error && !waiting) ? 'Saved' : error ? 'Kept on this phone until it saves' : 'Saving'}: {x.text}</p>)}
+      {said.map((x) => <p className="gym-small" role="status" key={x.id}>{!owed.has(x.id) ? 'Saved' : error ? 'Kept on this phone until it saves' : 'Saving'}: {x.text}</p>)}
     </div>
   );
 
@@ -422,12 +462,12 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
         const lift = l && ex === l.id ? l : l && ex === l.backup.id ? l.backup : own(ex, did.find((m) => m.ex === ex)!.name);
         const sets = did.filter((m) => m.ex === ex).map((m) => ({ w: m.w, r: m.r! }));
         const next = l && ex === l.id
-          ? nextTarget({ sets: l.sets, reps: l.reps, kind: l.kind, unit: l.seconds ? 's' : undefined, start: { w: l.target.w, r: l.target.r } }, [{ date, sets }, ...l.turns], date, gear, l.known) : null;
+          ? nextTarget(l.rx, [{ date, sets: setsOf(state, ex) }, ...l.turns], date, gear, [...l.known, ...sets.flatMap((s) => (s.w ? [s.w] : []))]) : null;
         return { lift, sets, next };
       });
     });
     const counted = n.done + n.extra >= countsFrom;
-    const after = days[counted ? dayAfter(key) : key];
+    const after = days[counted ? dayAfter(key) : due];
     return (
       <>
         {banner}
@@ -444,7 +484,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
           ))}
         </div>
         {note}
-        <p className="gym-next">{counted ? <>Next workout: <b>{after.title}</b>.</> : <>Under {countsFrom} sets, so <b>{after.title}</b> comes again next time.</>}</p>
+        <p className="gym-next">{counted ? <>Next workout: <b>{after.title}</b>.</> : <>Under {countsFrom} sets, so <b>{after.title}</b> {due === key ? 'comes again next time' : 'comes next'}.</>}</p>
         <button type="button" className="gym-link" onClick={() => setLookBack(true)}>Fix or add a set</button>
       </>
     );
@@ -457,7 +497,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
   const stepLift = step ? liftAt(day.blocks[step.block]!.lifts[step.lift]!) : null;
   const stepW = step && stepLift ? weightNow(stepLift, state.rows[day.blocks[step.block]!.lifts[step.lift]!.id], ui.weight[stepLift.id]) : null;
   const nextText = stepLift ? `${stepLift.name}, ${stepW != null ? `${num(stepW)}\u00a0×\u00a0` : ''}${stepLift.target.r}${stepLift.seconds ? ' seconds' : ''}` : null;
-  const status = selMark ? (landed[`set:${date}:${selMark.ex}:${sel!.idx}`] === false ? (error ? 'kept on this phone' : 'saving') : 'saved') : null;
+  const status = selMark ? (owed.has(`set:${date}:${selMark.ex}:${selMark.n ?? sel!.idx}`) ? (error ? 'kept on this phone' : 'saving') : 'saved') : null;
 
   return (
     <>
@@ -483,7 +523,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
                   <b>{b.place}</b>
                   {!isOpen && <span>{names[0]} + {low(names[1]!)}</span>}
                 </span>
-                {did > 0 && !over && <span className="gym-stop-c tnum">{did}/{planned}</span>}
+                {did > 0 && !over && <span className="gym-stop-c tnum">{did} of {planned} sets</span>}
               </button>
               {isOpen && (
                 <div className="gym-stop-in">
@@ -507,7 +547,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
       <div className="gym-end">
         {asking ? (
           <div className="gym-ask" role="alertdialog" aria-label="Finish now?">
-            <p>{n.planned - n.done} {n.planned - n.done === 1 ? 'set is' : 'sets are'} not done.{n.done + n.extra < countsFrom ? ` With under ${countsFrom} sets, ${low(day.title)} comes again next time.` : ''}</p>
+            <p>{n.planned - n.done} {n.planned - n.done === 1 ? 'set is' : 'sets are'} not done.{n.done + n.extra < countsFrom ? ` With under ${countsFrom} sets, ${due === key ? `${low(day.title)} comes again next time` : `${low(days[due].title)} still comes next`}.` : ''}</p>
             <div className="gym-two">
               <button type="button" className="primary" onClick={() => void finish()}>Finish anyway</button>
               <button type="button" onClick={() => setAsking(false)}>Keep going</button>
@@ -532,7 +572,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
               <div className="gym-fix-top">
                 <span><b>{selLift.name}</b>{sel.idx != null ? `, set ${sel.idx}` : ''}{status ? <em> {status}</em> : null}</span>
                 {selMark && <button type="button" className="gym-link" onClick={undo}>Undo</button>}
-                <button type="button" className="gym-link" onClick={() => setSel(null)}>Close</button>
+                <button type="button" className="gym-link" onClick={() => setSel(null)}>OK</button>
               </div>
               {selW == null && selLift.kind !== 'body' && <p className="gym-small">What weight? It is remembered for the next time.</p>}
               {selMark && <Reps value={selMark.r ?? 0} target={selLift.target.r} step={selLift.seconds ? 5 : 1} key={`r:${sel.place}:${sel.idx}`} onPick={setReps} />}
@@ -548,7 +588,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, saved,
                 <span>{resting ? <>Rest <b className="live" role="timer">{clock(left)}</b>, then</> : rest ? 'Rest is over. Now' : 'Now'}</span>
                 <b>{nextText}</b>
               </p>
-              <button type="button" className="primary" data-next onClick={doNext}>Done</button>
+              <button type="button" className={resting ? undefined : 'primary'} data-next onClick={doNext}>Set done</button>
             </div>
           )}
           {started && !step && <button type="button" className="gym-finish primary" onClick={() => void finish()}>Every set is done. Finish</button>}

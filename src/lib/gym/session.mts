@@ -5,8 +5,8 @@
 import type { Lift, PlanDay, PlanLift, SavedSet } from './types';
 import type { DoneSet } from './next.mts';
 
-/** One set as he left it. `ex` is the lift he actually did. */
-export interface Mark { ex: string; name: string; w: number | null; r: number | null; done: boolean; at: number }
+/** One set as he left it. `ex` is the lift he actually did, `n` the number it is saved under (see numberOf). */
+export interface Mark { ex: string; name: string; w: number | null; r: number | null; done: boolean; at: number; n?: number }
 export type Row = (Mark | null)[];
 /** Plan places by the planned lift's id, then lifts he added by their own id. */
 export interface DayState { rows: Record<string, Row>; extras: Record<string, Row> }
@@ -14,6 +14,23 @@ export interface DayState { rows: Record<string, Row>; extras: Record<string, Ro
 export const isDone = (m: Mark | null | undefined): m is Mark => !!m && m.done && (m.r ?? 0) > 0;
 export const doneIn = (row: Row | undefined): Mark[] => (row ?? []).filter(isDone);
 export const lifts = (day: PlanDay): PlanLift[] => day.blocks.flatMap((b) => b.lifts);
+
+/* ONE LIFT IN TWO PLACES ON ONE DAY. The database holds one row for a date, a lift and a number. A set on the hack squat
+ * while the rack was taken, then the hack squat again at the end, was the same row twice, and the first set was gone. So
+ * the second place he does a lift in is numbered from 11, the third from 21, and the place in the row is read back from it. */
+export const posOf = (n: number): number => ((n - 1) % 10) + 1;
+export function numberOf(s: DayState, place: string, extra: boolean, idx: number, ex: string): number {
+  const mine = extra ? 'extras' : 'rows', cur = s[mine][place]?.[idx - 1];
+  if (isDone(cur) && cur.ex === ex) return cur.n ?? idx;
+  const used = new Set<number>();
+  for (const side of ['rows', 'extras'] as const) for (const row of Object.values(s[side])) row.forEach((m, i) => { if (isDone(m) && m.ex === ex) used.add(m.n ?? i + 1); });
+  let n = idx;
+  while (used.has(n)) n += 10;
+  return n;
+}
+/** Every set of one lift today, wherever he did it: what the next page will count. */
+export const setsOf = (s: DayState, ex: string): DoneSet[] => [...Object.values(s.rows), ...Object.values(s.extras)].flat()
+  .filter((m): m is Mark => isDone(m) && m.ex === ex).sort((a, b) => (a.n ?? 0) - (b.n ?? 0)).map((m) => ({ w: m.w, r: m.r! }));
 
 const put = (rows: Record<string, Row>, key: string, idx: number, m: Mark) => {
   const row = [...(rows[key] ?? [])];
@@ -30,10 +47,10 @@ export function fromSaved(day: PlanDay, saved: SavedSet[]): DayState {
   const slots = new Set(lifts(day).map((l) => l.id));
   const out: DayState = { rows: {}, extras: {} };
   for (const s of saved) {
-    const m: Mark = { ex: s.exerciseId, name: s.name, w: s.w, r: s.r, done: s.done || (s.r ?? 0) > 0, at: s.at };
+    const m: Mark = { ex: s.exerciseId, name: s.name, w: s.w, r: s.r, done: s.done || (s.r ?? 0) > 0, at: s.at, n: s.idx };
     const slot = s.swappedFrom && slots.has(s.swappedFrom) ? s.swappedFrom : slots.has(s.exerciseId) ? s.exerciseId : null;
-    if (slot) put(out.rows, slot, s.idx, m);
-    else if (isDone(m)) put(out.extras, s.exerciseId, s.idx, m);
+    if (slot) put(out.rows, slot, posOf(s.idx), m);
+    else if (isDone(m)) put(out.extras, s.exerciseId, posOf(s.idx), m);
   }
   return out;
 }

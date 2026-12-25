@@ -4,7 +4,7 @@
  * could trigger and analyze what happened and then improve for the next time."
  *
  *   node scripts/gym-review.mjs                      every finished workout nobody has looked at yet, or that has a newer
- *                                                    note, or that got only the plain line in the last two days
+ *                                                    note or other sets since, or that got only the plain line in the last two days
  *   node scripts/gym-review.mjs --dry                the same, printed and not saved
  *   node scripts/gym-review.mjs --facts 2027-01-04   only what happened that day against what was asked, no answer
  *
@@ -13,13 +13,13 @@
  * line and at most two small changes of weight or reps, checks the answer (scripts/lib/gym-review-rules.mjs) and saves it
  * in gym_review. /gym shows the line before the next workout and uses the changes the next time he does those lifts.
  * The list of lifts is locked and this cannot touch it. No answer, or a bad one twice: a plain line of facts is saved,
- * so the page never waits on it, and the next run asks again. The third plain line in a row sends one email, because then something is broken. */
+ * so the page never waits on it, and the next run asks again. Three plain lines in a row send one email (mailed_at), because then something is broken. */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { buildPlan } from '../src/lib/gym/plan.mts';
 import { ROTATION } from '../src/lib/gym/rotation.mts';
 import { connect, files, knownOf, reviewsOf, siteDay, turnsOf } from './lib/gym-data.mjs';
-import { accept, factsOf, plainLine, prompt } from './lib/gym-review-rules.mjs';
+import { accept, factsOf, plainLine, prompt, tellHim } from './lib/gym-review-rules.mjs';
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
@@ -29,6 +29,9 @@ if (!sql) { console.error('gym-review: no database address in .env.local'); proc
 const f = files();
 const dayAfter = (d) => new Date(Date.parse(`${d}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
 
+/* The sets of one workout in a few letters: another number, a set more or a set less changes it. */
+const SETS = `(select md5(string_agg(concat_ws(':', f.exercise_id, f.set_idx, f.weight, f.reps), ',' order by f.exercise_id, f.set_idx))
+  from gym_set f where f.date = s.date and f.day = s.day and f.reps > 0)`;
 /* Finished by him, or left alone for three hours. */
 const todo = only
   ? await sql`select date, day from gym_session where date = ${only} and day = any(${[...ROTATION]})`
@@ -36,12 +39,13 @@ const todo = only
     select * from (
       select s.date, s.day, s.finished_at,
              (select count(*)::int from gym_set g where g.date = s.date and g.day = s.day and g.reps > 0) as sets,
-             (select max(g.logged_at) from gym_set g where g.date = s.date and g.day = s.day) as last
+             (select max(g.logged_at) from gym_set g where g.date = s.date and g.day = s.day) as last, ${sql.unsafe(SETS)} as seen
         from gym_session s
        where s.day = any(${[...ROTATION]}) and s.date >= ${f.program.countFrom}
          and not exists (select 1 from gym_review r where r.date = s.date and r.day = s.day
                and (r.written_by <> 'plain' or r.created_at < now() - interval '2 days')
-               and not exists (select 1 from gym_note n where n.date = r.date and n.created_at > r.updated_at))) t
+               and not exists (select 1 from gym_note n where n.date = r.date and n.created_at > r.updated_at)
+               and (r.seen is null or r.seen = ${sql.unsafe(SETS)} or r.created_at < now() - interval '4 days'))) t
      where sets > 0 and (finished_at is not null or last < now() - interval '3 hours')
      order by date limit 4`;
 if (!todo.length) { console.log('gym-review: no new workout.'); process.exit(0); }
@@ -74,13 +78,15 @@ for (const w of todo) {
   const by = got?.ok ? 'agent' : 'plain', line = got?.ok ? got.line : plainLine(facts), adjust = got?.ok ? got.adjust : [];
   console.log(`gym-review: ${date} ${facts.workout} (${by}) "${line}"${adjust.length ? ` changes ${JSON.stringify(adjust)}` : ''}`);
   if (dry) continue;
-  await sql`insert into gym_review (date, day, line, adjust, written_by) values (${date}, ${w.day}, ${line}, ${JSON.stringify(adjust)}::jsonb, ${by}) 
-    on conflict (date, day) do update set line = excluded.line, adjust = excluded.adjust, written_by = excluded.written_by, updated_at = now()`;
+  await sql`insert into gym_review (date, day, line, adjust, written_by, seen) values (${date}, ${w.day}, ${line}, ${JSON.stringify(adjust)}::jsonb, ${by}, ${w.seen})
+    on conflict (date, day) do update set line = excluded.line, adjust = excluded.adjust, written_by = excluded.written_by, seen = excluded.seen, updated_at = now()`;
   if (by === 'plain') {
-    const last = await sql`select written_by from gym_review order by date desc, id desc limit 4`;
-    if (last.length >= 3 && last.slice(0, 3).every((x) => x.written_by === 'plain') && last[3]?.written_by !== 'plain') {
+    const last = await sql`select id, written_by, mailed_at from gym_review order by date desc, id desc limit 40`;
+    const run = last.slice(0, last.findIndex((x) => x.written_by !== 'plain') < 0 ? last.length : last.findIndex((x) => x.written_by !== 'plain'));
+    if (tellHim(run)) {
       execFileSync(process.execPath, ['C:/Users/sneyr/Desktop/HOODII/StudioOS/pipeline/outreach/send-email.mjs', '--to', 'silvio@hoodii.studio', '--subject', 'Gym: the look after each workout stopped',
         '--body', 'The last three workouts were saved and the weights still move, but nobody read your notes: the review job got no answer three times in a row. Log: C:/Users/sneyr/Desktop/HOODII/HealthOS/sync/logs (gym-review files).'], { stdio: 'inherit' });
+      await sql`update gym_review set mailed_at = now() where id = ${run[0].id}`;
     }
   }
 }

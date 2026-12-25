@@ -30,7 +30,9 @@ export default async function GymToday() {
 
   const todays = workouts.find((w) => w.date === date && w.sets > 0)?.day;
   const last = workouts.find((w) => w.date < date && w.sets >= COUNTS_FROM)?.day;
-  const dayKey = isDay(todays) ? todays : dayAfter(last);
+  const due = dayAfter(last), dayKey = isDay(todays) ? todays : due;
+  /* The line is about his last workout or it is not shown: an old one would read as news. */
+  const lastDate = workouts.find((w) => w.date < date && w.sets > 0)?.date;
 
   const plan = buildPlan({ program, catalogue, equipment, turns, known, reviews, date });
   const w = weekOf(date, program.start, program.end), all = weeks(program.start, program.end);
@@ -43,9 +45,9 @@ export default async function GymToday() {
       <GymApp
         key={date}
         days={plan.days} others={plan.others} gear={plan.gear}
-        date={date} dateText={longDate(date)} dayKey={dayKey} weekText={weekText} countsFrom={COUNTS_FROM}
+        date={date} dateText={longDate(date)} dayKey={dayKey} due={due} weekText={weekText} countsFrom={COUNTS_FROM}
         ended={ended.some((e) => e.day === dayKey)}
-        review={newest && newest.date < date && newest.line ? newest.line : null}
+        review={newest && newest.date === lastDate && newest.line ? newest.line : null}
         saved={(saved as unknown as Record<string, unknown>[]).filter((r) => isDay(r.day)).map((r): SavedSet => ({
           exerciseId: String(r.exercise_id), name: String(r.exercise_name ?? r.exercise_id), idx: Number(r.set_idx),
           w: r.weight == null ? null : Number(r.weight), r: r.reps == null ? null : Number(r.reps), done: !!r.done,

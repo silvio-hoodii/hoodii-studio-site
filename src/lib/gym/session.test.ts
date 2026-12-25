@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildPlan, sayName, type Adjust, type Catalogue, type Equipment } from './plan.mts';
 import type { Turn } from './next.mts';
-import { counts, doneIn, fromSaved, lifts, merge, nextStep, restAfter, setsText, stepIn, weightNow, type DayState, type Mark } from './session.mts';
+import { counts, doneIn, fromSaved, lifts, merge, nextStep, numberOf, posOf, restAfter, setsOf, setsText, stepIn, weightNow, type DayState, type Mark } from './session.mts';
 import type { Program, SavedSet } from './types.ts';
 
 const read = <T,>(f: string): T => JSON.parse(readFileSync(new URL(`../../../content/gym/${f}`, import.meta.url), 'utf8')) as T;
@@ -47,7 +47,10 @@ ok('the farmer carry never asks for a plate that does not exist', () => {
 ok('a review changes one lift, once, until he does it again', () => {
   const reviews = [{ date: '2027-01-04', adjust: [{ id: 'bb-back-squat', w: 75, why: 'Your knee hurt on Monday.' }] }];
   const a = plan({}, { reviews, date: '2027-01-07' }).days.w1.blocks[0]!.lifts[0].target;
-  assert.deepEqual([a.w, a.why], [75, 'Your knee hurt on Monday.']);
+  assert.deepEqual([a.w, a.why, a.move], [75, 'Your knee hurt on Monday.', 'same']);
+  /* Made lighter after a workout that had earned more: it never says "up". */
+  const c = plan({ 'bb-back-squat': [{ date: '2027-01-04', sets: [10, 10, 10].map((r) => ({ w: 80, r })) }] }, { reviews, date: '2027-01-07' }).days.w1.blocks[0]!.lifts[0].target;
+  assert.deepEqual([c.w, c.move], [75, 'down']);
   const b = plan({ 'bb-back-squat': [{ date: '2027-01-07', sets: [8, 8, 8].map((r) => ({ w: 75, r })) }] }, { reviews, date: '2027-01-12' }).days.w1.blocks[0]!.lifts[0].target;
   assert.deepEqual([b.w, b.r], [75, 9]);
 });
@@ -98,6 +101,16 @@ ok('a set done with another lift sits in the place it replaced', () => {
   const s = fromSaved(w1, [sv(squat.id, 1, 80, 7), sv('hack-squat', 2, 35, 8, { swappedFrom: squat.id })]);
   assert.deepEqual(doneIn(s.rows[squat.id]).map((x) => x.ex), [squat.id, 'hack-squat']);
   assert.deepEqual(s.extras, {});
+});
+ok('one lift in two places on one day never shares a number, and comes back where it was', () => {
+  const s: DayState = { rows: { [squat.id]: [{ ...m('hack-squat', 35, 8), n: 1 }, m(squat.id, 80, 7)] }, extras: {} };
+  assert.deepEqual([1, 2].map((i) => numberOf(s, 'hack-squat', true, i, 'hack-squat')), [11, 2]);
+  assert.equal(numberOf(s, squat.id, false, 1, 'hack-squat'), 1, 'correcting a set keeps its number');
+  assert.equal(numberOf({ rows: { [squat.id]: [m('hack-squat', null, null, 1, false)] }, extras: {} }, 'hack-squat', true, 1, 'hack-squat'), 1, 'a set taken back frees it');
+  const back = fromSaved(w1, [sv('hack-squat', 1, 35, 8, { swappedFrom: squat.id }), sv(squat.id, 2, 80, 7), sv('hack-squat', 11, 40, 6)]);
+  assert.deepEqual([back.rows[squat.id]!.map((x) => x?.w), back.extras['hack-squat']!.map((x) => x?.w)], [[35, 80], [40]]);
+  assert.deepEqual(setsOf(back, 'hack-squat'), [{ w: 35, r: 8 }, { w: 40, r: 6 }]);
+  assert.deepEqual([1, 8, 11, 18, 23].map(posOf), [1, 8, 1, 8, 3]);
 });
 ok('a lift that is in no place of the plan is one he added', () => {
   assert.deepEqual(Object.keys(fromSaved(w1, [sv('dip', 1, null, 5)]).extras), ['dip']);

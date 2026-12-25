@@ -4,10 +4,13 @@ import { sql } from './db';
 /* PAST WORKOUTS, for /gym/log. One row per date: what the app holds, and the watch's minutes. A date only the watch saw
  * is a row too, because he trained that day and nothing was written down (his ruling, 2026-08-27: one table, not two). */
 
-/* Home and free sets once opened a session row of their own ('free'): it shows only on a date with no gym session. */
+/* One line per date, named after the workout with the most sets: a set tapped by mistake and taken back, then another
+   workout, leaves two sessions. Home and free sets had a session of their own ('free'), which names a date only when
+   nothing else does. */
 const APP = sql.unsafe(
-  `(select g.date, g.day, g.day_title from gym_session g
-     where not (g.day is not distinct from 'free' and exists (select 1 from gym_session o where o.date = g.date and o.day is distinct from 'free')))`,
+  `(select distinct on (g.date) g.date, g.day, g.day_title from gym_session g
+     order by g.date, (g.day is not distinct from 'free'),
+              (select count(*) from gym_set x where x.date = g.date and x.day is not distinct from g.day and x.reps > 0) desc, g.id)`,
 );
 /* First set to last, for a date the watch has no reading for. Under ten minutes was typed in at the end and over four
    hours is a set added that night: neither is a length. */

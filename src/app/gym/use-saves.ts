@@ -11,7 +11,9 @@ import { keep, keptAll, letGo, newerElsewhere, tapped, type PendingWrite } from 
  *   No signal: it waits, and goes out by itself when the signal is back, when he returns to the page, or within a minute.
  *   The server said no for good (409: that set already holds other numbers; 400: a number no set can have): dropped, and
  *   the page is told, so it never shows a number that is not saved.
- *   A Finish goes last, after the sets it closes, and only when he presses it. */
+ *   A Finish goes last, after the sets it closes. Pressed without signal it goes out by itself too, unless he went back to
+ *   training first (drop).
+ *   "Saved" is said only of a write that is not owed any more (`owed`). */
 
 export type SaveError = null | 'offline' | 'slow' | 'locked' | string;
 export interface Refused { key: string; body: Record<string, unknown>; held: { weight: number | null; reps: number | null; done?: boolean } | null; status: 400 | 409 }
@@ -20,20 +22,30 @@ const SEND_MS = 15_000;
 /** No use trying the rest of the line after one of these. */
 const STOPPED = ['offline', 'slow', 'locked'];
 
-/** `on`: false on the first frame, which the server drew; it hands over to the phone's own at once. */
-export function useSaves(onRefused: (r: Refused) => void, on: boolean) {
+/** `on`: false on the first frame, which the server drew; it hands over to the phone's own at once. `date`: the page's day;
+ *  `onOld` runs once when the last write from an earlier day is off this phone, because the page was drawn without it. */
+export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refused) => void; onOld: () => void; date: string; on: boolean }) {
   const pending = useRef(new Map<string, PendingWrite>());
   const flying = useRef(new Map<string, Promise<boolean>>());
   const failed = useRef(new Set<string>());
   const lastFail = useRef<SaveError>(null);
   const refused = useRef(onRefused);
-  useEffect(() => { refused.current = onRefused; }, [onRefused]);
+  const old = useRef(new Set<string>());
+  const oldGone = useRef(onOld);
+  useEffect(() => { refused.current = onRefused; oldGone.current = onOld; }, [onRefused, onOld]);
 
   const [error, setError] = useState<SaveError>(null);
   const [waiting, setWaiting] = useState(0);
   const [onPhone, setOnPhone] = useState(true);
+  const [owed, setOwed] = useState<ReadonlySet<string>>(() => new Set(on ? keptAll().map((p) => p.key) : []));
+  const owe = useCallback((key: string, yes: boolean) => setOwed((s) => {
+    if (s.has(key) === yes) return s;
+    const n = new Set(s);
+    if (yes) n.add(key); else n.delete(key);
+    return n;
+  }), []);
 
-  const recount = useCallback(() => setWaiting([...failed.current].filter((k) => !k.startsWith('finish:')).length), []);
+  const recount = useCallback(() => setWaiting([...failed.current].filter((k) => /^(set|extra):/.test(k)).length), []);
 
   const settle = useCallback((sent: PendingWrite) => {
     const cur = pending.current.get(sent.key);
@@ -42,9 +54,11 @@ export function useSaves(onRefused: (r: Refused) => void, on: boolean) {
     pending.current.delete(sent.key);
     failed.current.delete(sent.key);
     letGo(sent.key, sent);
+    owe(sent.key, false);
     recount();
     if (failed.current.size === 0) setError(null);
-  }, [recount]);
+    if (old.current.delete(sent.key) && old.current.size === 0) oldGone.current();
+  }, [owe, recount]);
 
   const sendNow = useCallback(async (p: PendingWrite): Promise<boolean> => {
     const fail = (why: string) => {
@@ -78,6 +92,7 @@ export function useSaves(onRefused: (r: Refused) => void, on: boolean) {
   /* One at a time per key; a write that waited its turn sends whatever is newest by then. */
   const send = useCallback((p: PendingWrite): Promise<boolean> => {
     pending.current.set(p.key, p);
+    owe(p.key, true);
     setOnPhone(keep(p));
     const before = flying.current.get(p.key);
     const link = (async () => {
@@ -91,7 +106,7 @@ export function useSaves(onRefused: (r: Refused) => void, on: boolean) {
     flying.current.set(p.key, link);
     void link.finally(() => { if (flying.current.get(p.key) === link) flying.current.delete(p.key); });
     return link;
-  }, [sendNow]);
+  }, [owe, sendNow]);
 
   /** A tap. Resolves true once the server has it. */
   const save = useCallback((key: string, url: string, body: object) => send(tapped(key, url, body)), [send]);
@@ -109,6 +124,8 @@ export function useSaves(onRefused: (r: Refused) => void, on: boolean) {
         if (now) { if (!(await now)) all = false; continue; }
         const p = pending.current.get(k);
         if (!p) continue;
+        /* A Finish never overtakes a set. */
+        if (k.startsWith('finish:') && [...pending.current.keys()].some((x) => /^(set|extra):/.test(x))) { all = false; continue; }
         if (await send(p)) continue;
         all = false;
         if (STOPPED.includes(lastFail.current ?? '')) {
@@ -124,6 +141,16 @@ export function useSaves(onRefused: (r: Refused) => void, on: boolean) {
     return run;
   }, [recount, send]);
 
+  /** He does not mean it any more: a Finish that never left, when he goes back to training. */
+  const drop = useCallback((key: string) => {
+    if (!pending.current.delete(key)) return;
+    failed.current.delete(key);
+    letGo(key);
+    owe(key, false);
+    recount();
+    if (failed.current.size === 0) setError(null);
+  }, [owe, recount]);
+
   /** Waits for whatever is on its way or owed, before a Finish. */
   const drain = useCallback(async () => { await Promise.all([...flying.current.values()]); return pending.current.size === 0 || retry(false); }, [retry]);
 
@@ -132,17 +159,18 @@ export function useSaves(onRefused: (r: Refused) => void, on: boolean) {
     if (!on) return;
     const left = keptAll();
     for (const p of left) if (!pending.current.has(p.key)) pending.current.set(p.key, p);
+    for (const p of left) if (/^(set|extra):/.test(p.key) && String((p.body as { date?: unknown } | null)?.date ?? date) < date) old.current.add(p.key);
     if (left.length) void retry();
-  }, [on, retry]);
+  }, [on, retry, date]);
 
   useEffect(() => {
     if (!error || error === 'locked') return;
-    const again = () => { if (document.visibilityState === 'visible') void retry(false); };
+    const again = () => { if (document.visibilityState === 'visible') void retry(); };
     window.addEventListener('online', again);
     document.addEventListener('visibilitychange', again);
     const every = setInterval(again, 60_000);
     return () => { window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); clearInterval(every); };
   }, [error, retry]);
 
-  return { save, retry, drain, error, waiting, onPhone };
+  return { save, retry, drain, drop, error, waiting, owed, onPhone };
 }
