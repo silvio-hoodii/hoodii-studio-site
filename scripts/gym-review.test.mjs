@@ -57,9 +57,12 @@ for (const line of ['Your back squat goes up to 85 next time.', 'Squat goes up t
   ok('the carry offers no plate that does not exist', () => assert.deepEqual(sore.lifts.find((l) => l.id === 'farmer-carry').canUse, [20]));
 }
 const knee = (w, r) => [{ id: 'bb-back-squat', w, r, why: 'Your knee hurt on the squats, so it is lighter.' }];
-for (const [line, adjust] of [['Your back squat goes up to 85 next time.', knee(80, 8)], ['Back squat goes down to 80 because you missed reps.', []], ['Leg press goes up to 61 next time.', []], ['Back squat drops to 85 next time.', []]])
+for (const [line, adjust] of [['Your back squat goes up to 85 next time.', knee(80, 8)], ['Back squat goes down to 80 because you missed reps.', []], ['Leg press goes up to 61 next time.', []], ['Back squat drops to 85 next time.', []],
+  ['Your knee hurt, so the back squat stays at 80 next time.', []], ['Your knee hurt, so the back squat is lighter next time.', []], ['Your knee hurt, so the reps drop to 5 on the back squat.', knee(80, 8)]])
   ok(`refused, not what the page will ask: ${line}`, () => { const a = say({ line, adjust }); assert.equal(a.ok, false, line); });
-for (const [line, adjust] of [['Your knee hurt, so the back squat stays at 80 next time.', knee(80, 8)], ['Back squat goes up to 85 × 6 next time.', []], ['Leg press goes to 140 next time.', []]])
+for (const [line, adjust] of [['Your knee hurt, so the back squat stays at 80 next time.', knee(80, 8)], ['Back squat goes up to 85 × 6 next time.', []], ['Leg press goes to 140 next time.', []],
+  ['Back squat does not go up to 85 yet, because your knee hurt.', knee(80, 8)], ['Your knee hurt, so the back squat stays at 80 rather than go up to 85.', knee(80, 8)],
+  ['Back squat goes up to 85, so on the back squat the reps drop to 6.', []], ['Your knee hurt, so the back squat is lighter next time.', knee(80, 8)]])
   ok(`taken: ${line}`, () => { const a = say({ line, adjust }); assert.equal(a.ok, true, a.why); });
 ok('a second try is told why the first was refused', () => assert.match(prompt(facts, '140 belongs to another lift'), /refused, because: 140 belongs/));
 ok('three workouts nobody read: one email, not one for each workout after it', () => {

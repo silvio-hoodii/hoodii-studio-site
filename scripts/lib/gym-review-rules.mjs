@@ -72,16 +72,29 @@ const numbers = (s) => (s.match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => Number(x.r
 
 /** Words in a lift's name that are also in "my knee hurt" or in any sentence: they name no lift. */
 const NO_NAME = new Set(['with', 'the', 'and', 'one', 'machine', 'dumbbell', 'plates', 'pin', 'bench', 'knee', 'back', 'shoulder', 'hip', 'leg', 'chest', 'hanging', 'standing', 'seated']);
-/** What a piece of a sentence says will happen, if it says it: { up, w, r }. */
-function promise(part) {
-  const m = part.match(/\b(?:goes|go|moves|move|climbs|drops|drop)\b(?:\s+back)?(?:\s+(up|down))?\s+to\s+(\d+(?:[.,]\d+)?)(?:\s*(?:kg|kilos)?[^\d×]{0,12}×\s*(\d+))?(\s*(?:reps|seconds))?/i);
-  if (!m) return null;
-  const up = /drop/i.test(m[0]) ? false : m[1] ? m[1].toLowerCase() === 'up' : null, n = Number(m[2].replace(',', '.'));
-  return m[4] ? { up: null, w: null, r: n } : { up, w: n, r: m[3] ? Number(m[3]) : null };
+const PROMISE = /\b(?:(goes|go|moves|move|climbs|drops|drop)\b(?:\s+back)?(?:\s+(up|down))?\s+to|(?:stays|stay|remains|remain)\s+at)\s+(\d+(?:[.,]\d+)?)(?:\s*(?:kg|kilos)?[^\d×]{0,12}×\s*(\d+))?(\s*(?:reps|seconds))?/gi;
+const REFUSES = /(?:\b(?:not|never|without|rather than|instead of)\b|n't\b)[^,]*$/i;
+const OF_REPS = /\b(?:reps|seconds)(?:\s+(?:will|now))?\s*$/i;
+/** What a piece of a sentence says will happen: a list of { up, w, r }. "Does not go up to 85" promises nothing, and
+ *  "the reps drop to 8" is about reps. */
+function promises(part) {
+  const out = [];
+  for (const m of part.matchAll(PROMISE)) {
+    const before = part.slice(0, m.index), n = Number(m[3].replace(',', '.'));
+    if (REFUSES.test(before)) continue;
+    if (m[5] || OF_REPS.test(before)) out.push({ up: null, w: null, r: n });
+    else out.push({ up: /^drop/i.test(m[1] ?? '') ? false : m[2] ? m[2].toLowerCase() === 'up' : null, w: n, r: m[4] ? Number(m[4]) : null });
+  }
+  return out;
 }
+/** Does the page ask that of this lift? A lift without a weight counts in reps. */
+const holds = (say, l) => (say.w == null || say.w === (l.w ?? l.r)) && (say.r == null || say.r === l.r)
+  && (say.up == null || (say.up ? l.w > l.was || (l.w === l.was && say.r != null) : l.w < l.was));
+/** "It is lighter next time" while the weight goes up: the worst thing to say about a knee that hurt. */
+const lighterWrong = (part, l) => /\b(?:is|gets|goes) lighter\b/i.test(part) && l.w > l.was;
 /** What is wrong with a sentence, or null. "Your back squat goes up to 140" is made of facts, and false: 140 is the leg press.
- *  So each piece is held to the lifts it names, or to the ones named just before it, and "goes up to" has to be what the page
- *  will ask. In a reason (`about`) only a whole name points anywhere else. */
+ *  So each piece is held to the lifts it names, or to the ones named just before it, and "goes up to" or
+ *  "stays at" has to be what the page will ask. In a reason (`about`) only a whole name points anywhere else. */
 function wrong(text, f, adjust, about = null) {
   const words = (s) => s.toLowerCase().match(/[a-z]{3,}/g) ?? [];
   const lifts = f.lifts.map((l) => {
@@ -98,9 +111,7 @@ function wrong(text, f, adjust, about = null) {
     if (named) here = named;
     if (!here.length) continue;
     for (const n of numbers(part)) if (!open.has(n) && !here.some((l) => l.nums.has(n))) return `${n} belongs to another lift`;
-    const say = promise(part);
-    if (say && !here.some((l) => (say.w == null || say.w === l.w) && (say.r == null || say.r === l.r)
-      && (say.up == null || (say.up ? l.w > l.was || (l.w === l.was && say.r != null) : l.w < l.was)))) return `${part.trim()}: that is not what the page will ask`;
+    if (promises(part).some((say) => !here.some((l) => holds(say, l))) || here.every((l) => lighterWrong(part, l))) return `${part.trim()}: that is not what the page will ask`;
   }
   return null;
 }

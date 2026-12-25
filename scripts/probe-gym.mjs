@@ -148,7 +148,7 @@ const tests = {
     assert.deepEqual(b, { date: DATE, day: 'w1', dayTitle: program.days.w1.title, exerciseId: squat.id, exerciseName: squat.name, setIdx: 1, weight: squat.start.w, reps: squat.start.r, done: true, swappedFrom: null, suggW: squat.start.w, suggR: squat.start.r });
     assert.ok(Math.abs(Date.now() - Date.parse(loggedAt)) < 20000);
     assert.equal(sets().length, 1);
-    await p.until("document.querySelector('.gym-fix-top')?.innerText.includes('saved')", 'it says saved');
+    await p.until("document.querySelector('.gym-fix-top')?.innerText.includes('Saved: ')", 'it says saved');
     assert.match(await next(), new RegExp(`Now ${raise.name}`), 'the partner comes next, with no rest');
     assert.ok(!(await next()).includes('Rest'));
   },
@@ -306,6 +306,21 @@ const tests = {
     await p.tap({ text: 'Fix or add a set' }); await p.tap(setBtn(raise.id, 1)); mode = 'ok'; posts = [];
     await p.eval("window.dispatchEvent(new Event('online')); 1"); await landedOnce(1); await sleep(300);
     assert.deepEqual(posts.map((x) => x.path), ['/gym/api/set']);
+  },
+  async 'the same after the page was opened again: the Finish is forgotten, not sent over a workout going on'() {
+    await fresh(); await p.tap('[data-next]'); await landedOnce(1); mode = 'offline';
+    await p.tap({ text: 'Finish workout' }); await p.tap({ text: 'Finish anyway' }); await p.until("document.body.innerText.includes('No signal.')", 'the no-signal line');
+    await p.reload(); await p.until("document.querySelector('[data-next]')", 'the workout is still open');
+    await p.tap(setBtn(raise.id, 1)); mode = 'ok'; posts = [];
+    await p.eval("window.dispatchEvent(new Event('online')); 1"); await landedOnce(1); await sleep(300);
+    assert.deepEqual(posts.map((x) => x.path), ['/gym/api/set']);
+  },
+  async 'a Finish of another day that is refused says nothing about today'() {
+    await fresh(); const old = `finish:${daysAgo(1)}:w1`;
+    await p.eval(`localStorage.clear(); localStorage.setItem('gym:out:${old}', ${JSON.stringify(JSON.stringify({ key: old, url: '/gym/api/finish', at: 5, n: 1, body: { date: daysAgo(1), day: 'w1', status: 'finished' } }))}); 1`);
+    mode = 'taken'; posts = []; await p.reload();
+    await p.until("!Object.keys(localStorage).some((k) => k.startsWith('gym:out:finish:'))", 'it was answered'); await sleep(200);
+    assert.deepEqual(posts.map((x) => x.path), ['/gym/api/finish']); assert.ok(!(await p.text('body')).includes('nothing to finish'));
   },
   async 'a note says saved only when it is'() {
     await fresh(); mode = 'offline';

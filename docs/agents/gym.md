@@ -73,7 +73,7 @@ It reads what he did against what was asked, and his notes; asks `claude -p` (hi
 two changes of weight or reps; checks the answer (`scripts/lib/gym-review-rules.mjs`); and saves it in `gym_review`. It
 cannot change a lift: that is not in the shape of an answer. No answer: a plain line of facts, and the next run asks
 again. A workout is looked at again when he adds a note or a set of it changes within four days (`seen`). A number next to a
-lift's name has to be that lift's, and "goes up to" has to be what the page will ask. Three plain lines in a row send him one email. The words show only on a device that is
+lift's name has to be that lift's, and "goes up to" or "stays at" has to be what the page will ask. Three plain lines in a row send him one email. The words show only on a device that is
 signed in, and only while they are about his last workout; the numbers are the same for everybody.
 
 `node scripts/gym-review.mjs --facts 2027-01-04` prints what it would be told. The logs are in `HealthOS/sync/logs`.

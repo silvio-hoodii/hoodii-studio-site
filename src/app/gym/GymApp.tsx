@@ -139,6 +139,8 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   /* What the server would not take goes back to what it holds, and he is told. */
   const onRefused = useCallback((r: Refused) => {
     const b = r.body as { date?: string; exerciseId?: string; exerciseName?: string; setIdx?: number; swappedFrom?: string | null };
+    /* One left over from another day says nothing about today. */
+    if (r.key.startsWith('finish:') && b.date !== date) return;
     if (r.key.startsWith('finish:')) { setFinished(false); setNotice('There is no set saved for today yet, so there is nothing to finish.'); return; }
     if (r.key.startsWith('note:')) {
       const text = String((r.body as { body?: unknown }).body ?? '');
@@ -247,7 +249,9 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     const w = weightNow(l, row, ui.weight[l.id]);
     post(place, idx, l, w, l.target.r, true, extra);
     setSel({ place, idx, extra });
-    if (finished) { setFinished(false); setLookBack(false); drop(`finish:${date}:${key}`); }
+    /* A Finish still on this phone is taken back, also after the page was opened again and no longer knows of it. */
+    drop(`finish:${date}:${key}`);
+    if (finished) { setFinished(false); setLookBack(false); }
     if (extra || !at) { startRest(extra ? 90 : 0); return; }
     /* What comes after this one, with it already counted. */
     const rows = { ...state.rows, [place]: Object.assign([...(row ?? [])], { [idx - 1]: { ex: l.id, name: l.name, w, r: l.target.r, done: true, at: 0 } }) };
@@ -498,7 +502,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const stepLift = step ? liftAt(day.blocks[step.block]!.lifts[step.lift]!) : null;
   const stepW = step && stepLift ? weightNow(stepLift, state.rows[day.blocks[step.block]!.lifts[step.lift]!.id], ui.weight[stepLift.id]) : null;
   const nextText = stepLift ? `${stepLift.name}, ${stepW != null ? `${num(stepW)}\u00a0×\u00a0` : ''}${stepLift.target.r}${stepLift.seconds ? ' seconds' : ''}` : null;
-  const status = selMark ? (owed.has(`set:${date}:${selMark.ex}:${selMark.n ?? sel!.idx}`) ? (error ? 'kept on this phone' : 'saving') : 'saved') : null;
+  const status = selMark ? (owed.has(`set:${date}:${selMark.ex}:${selMark.n ?? sel!.idx}`) ? (error ? 'Kept on this phone' : 'Saving') : 'Saved') : null;
 
   return (
     <>
@@ -571,7 +575,8 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
           {sel && selLift && (
             <div className="gym-fix">
               <div className="gym-fix-top">
-                <span><b>{selLift.name}</b>{sel.idx != null ? `, set ${sel.idx}` : ''}{status ? <em> {status}</em> : null}</span>
+                {/* The set behind him, said as such: a first-time reader took the bigger half for the lift to do now. */}
+                <span>{status ? <em>{status}: {low(selLift.name)}, set {sel.idx}</em> : <b>{selLift.name}</b>}</span>
                 {selMark && <button type="button" className="gym-link" onClick={undo}>Undo</button>}
                 <button type="button" className="gym-link" onClick={() => setSel(null)}>OK</button>
               </div>
