@@ -1,0 +1,133 @@
+/* Today's workout and the plan it is built from, on the real program file. Run:
+ *   node --experimental-strip-types src/lib/gym/session.test.ts */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildPlan, sayName, type Adjust, type Catalogue, type Equipment } from './plan.mts';
+import type { Turn } from './next.mts';
+import { counts, doneIn, fromSaved, lifts, merge, nextStep, restAfter, setsText, stepIn, weightNow, type DayState, type Mark } from './session.mts';
+import type { Program, SavedSet } from './types.ts';
+
+const read = <T,>(f: string): T => JSON.parse(readFileSync(new URL(`../../../content/gym/${f}`, import.meta.url), 'utf8')) as T;
+const program = read<Program>('program.json'), catalogue = read<Catalogue>('movements.json'), equipment = read<Equipment>('equipment.json');
+let n = 0;
+const ok = (name: string, f: () => void) => { try { f(); n++; } catch (e) { console.error(`FAIL  ${name}\n${(e as Error).message}`); process.exitCode = 1; } };
+const plan = (turns: Record<string, Turn[]> = {}, o: { date?: string; reviews?: { date: string; adjust: Adjust[] }[] } = {}) =>
+  buildPlan({ program, catalogue, equipment, turns: new Map(Object.entries(turns)), known: new Map(), reviews: o.reviews ?? [], date: o.date ?? '2027-01-04' });
+const m = (ex: string, w: number | null, r: number | null, at = 1, done = true): Mark => ({ ex, name: ex, w, r, done, at });
+const none: DayState = { rows: {}, extras: {} };
+
+/* ---- the plan ---- */
+const { days, others } = plan();
+const w1 = days.w1, [squat, raise] = w1.blocks[0]!.lifts;
+
+ok('with nothing logged every lift starts from its own start', () => {
+  for (const d of Object.values(days)) for (const l of lifts(d)) {
+    const f = program.days[d.key].blocks.flatMap((b) => b.exercises).find((e) => e.id === l.id)!;
+    assert.equal(l.target.w, f.start.w, l.id); assert.equal(l.target.r, f.start.r, l.id);
+    assert.equal(l.backup.target.w, f.backup.start.w, l.backup.id);
+  }
+});
+ok('a set from before the program moves nothing in it, and does fill in the search', () => {
+  const p = plan({ 'bb-back-squat': [{ date: '2026-12-24', sets: [{ w: 80, r: 10 }, { w: 80, r: 10 }, { w: 80, r: 10 }] }], 'lat-pulldown': [{ date: '2026-12-24', sets: [{ w: 100, r: 5 }] }] });
+  assert.equal(p.days.w1.blocks[0]!.lifts[0].target.w, 80);
+  assert.equal(p.others.find((l) => l.id === 'lat-pulldown')!.target.w, 100);
+});
+ok('three sets at the top of the range bring the next weight, at the bottom of the range', () => {
+  const t = plan({ 'bb-back-squat': [{ date: '2027-01-04', sets: [10, 10, 10].map((r) => ({ w: 80, r })) }] }, { date: '2027-01-07' }).days.w1.blocks[0]!.lifts[0].target;
+  assert.deepEqual([t.w, t.r, t.move], [85, 6, 'up']);
+});
+ok('a weight he changed himself is the one it builds on', () => {
+  const t = plan({ 'bb-back-squat': [{ date: '2027-01-04', sets: [6, 6, 6].map((r) => ({ w: 85, r })) }] }, { date: '2027-01-07' }).days.w1.blocks[0]!.lifts[0].target;
+  assert.deepEqual([t.w, t.r], [85, 7]);
+});
+ok('the farmer carry never asks for a plate that does not exist', () => {
+  const l = plan({ 'farmer-carry': [{ date: '2027-01-05', sets: [60, 60, 60].map((r) => ({ w: 20, r })) }] }, { date: '2027-01-08' }).days.w2.blocks[3]!.lifts[1];
+  assert.equal(l.id, 'farmer-carry'); assert.deepEqual([l.target.w, l.target.r], [20, 60]);
+});
+ok('a review changes one lift, once, until he does it again', () => {
+  const reviews = [{ date: '2027-01-04', adjust: [{ id: 'bb-back-squat', w: 75, why: 'Your knee hurt on Monday.' }] }];
+  const a = plan({}, { reviews, date: '2027-01-07' }).days.w1.blocks[0]!.lifts[0].target;
+  assert.deepEqual([a.w, a.why], [75, 'Your knee hurt on Monday.']);
+  const b = plan({ 'bb-back-squat': [{ date: '2027-01-07', sets: [8, 8, 8].map((r) => ({ w: 75, r })) }] }, { reviews, date: '2027-01-12' }).days.w1.blocks[0]!.lifts[0].target;
+  assert.deepEqual([b.w, b.r], [75, 9]);
+});
+ok('every lift of the catalogue can be found, once, with a clean name', () => {
+  assert.equal(new Set(others.map((l) => l.id)).size, others.length);
+  for (const l of others) assert.doesNotMatch(l.name, /\b(BB|DB|RDL)\b|kg a side/, l.name);
+  assert.equal(sayName('DB Lateral Raise'), 'Dumbbell lateral raise');
+  assert.equal(sayName('Single-Leg RDL'), 'Single-leg Romanian deadlift');
+  assert.equal(sayName('EZ Bar Skullcrusher'), 'EZ bar skullcrusher');
+});
+
+/* ---- the order of the sets ---- */
+ok('one set of each, round by round, then the next stop, 24 in all', () => {
+  const rows: DayState['rows'] = {}; const seen: string[] = [];
+  for (let s = nextStep(w1, rows, {}, 0); s; s = nextStep(w1, rows, {}, s.block)) {
+    const l = w1.blocks[s.block]!.lifts[s.lift]!;
+    seen.push(`${l.id}:${s.set}`);
+    (rows[l.id] ??= [])[s.set - 1] = m(l.id, 1, 5);
+    if (seen.length > 40) break;
+  }
+  assert.equal(seen.length, 24);
+  assert.deepEqual(seen.slice(0, 7), ['bb-back-squat:1', 'db-lateral-raise:1', 'bb-back-squat:2', 'db-lateral-raise:2', 'bb-back-squat:3', 'db-lateral-raise:3', 'bb-row:1']);
+});
+ok('it stays at the stop he is at while that has sets left', () => {
+  const s = nextStep(w1, { [squat.id]: [m(squat.id, 80, 7)] }, {}, 3)!;
+  assert.equal(s.block, 3);
+  assert.deepEqual(stepIn(w1, 0, { [squat.id]: [m(squat.id, 80, 7)] }, {}), { block: 0, lift: 1, set: 1 });
+});
+ok('a skipped lift asks for nothing and the other one goes on alone', () => {
+  assert.deepEqual(stepIn(w1, 0, { [squat.id]: [m(squat.id, 80, 7)] }, { [raise.id]: true }), { block: 0, lift: 0, set: 2 });
+});
+ok('an undone set is asked for again', () => {
+  assert.equal(stepIn(w1, 0, { [squat.id]: [m(squat.id, null, null, 2, false)] }, {})!.set, 1);
+});
+ok('no rest between the two lifts of a pair, rest after the round, none when he moves on', () => {
+  const at = { block: 0, lift: 0, set: 1 };
+  assert.equal(restAfter(at, { block: 0, lift: 1, set: 1 }, 120), 0);
+  assert.equal(restAfter({ block: 0, lift: 1, set: 1 }, { block: 0, lift: 0, set: 2 }, 120), 120);
+  assert.equal(restAfter(at, { block: 0, lift: 0, set: 2 }, 120), 120, 'partner skipped');
+  assert.equal(restAfter({ block: 0, lift: 1, set: 3 }, { block: 1, lift: 0, set: 1 }, 120), 0);
+  assert.equal(restAfter(at, null, 120), 0);
+});
+
+/* ---- what is saved, back on the screen ---- */
+const sv = (exerciseId: string, idx: number, w: number | null, r: number | null, o: Partial<SavedSet> = {}): SavedSet =>
+  ({ exerciseId, name: exerciseId, idx, w, r, done: true, swappedFrom: null, day: 'w1', at: 10, ...o });
+ok('a set done with another lift sits in the place it replaced', () => {
+  const s = fromSaved(w1, [sv(squat.id, 1, 80, 7), sv('hack-squat', 2, 35, 8, { swappedFrom: squat.id })]);
+  assert.deepEqual(doneIn(s.rows[squat.id]).map((x) => x.ex), [squat.id, 'hack-squat']);
+  assert.deepEqual(s.extras, {});
+});
+ok('a lift that is in no place of the plan is one he added', () => {
+  assert.deepEqual(Object.keys(fromSaved(w1, [sv('dip', 1, null, 5)]).extras), ['dip']);
+});
+ok('an empty row of another lift never hides a done set', () => {
+  const s = fromSaved(w1, [sv(squat.id, 1, 80, 7, { at: 1 }), sv('hack-squat', 1, null, null, { swappedFrom: squat.id, done: false, at: 5 })]);
+  assert.equal(s.rows[squat.id]![0]!.ex, squat.id);
+});
+ok('the later tap wins between the phone and the server', () => {
+  const server = fromSaved(w1, [sv(squat.id, 1, 80, 7, { at: 10 })]);
+  const phone: DayState = { rows: { [squat.id]: [m(squat.id, 80, 6, 11), m(squat.id, 80, 6, 12)] }, extras: {} };
+  const both = merge(server, phone).rows[squat.id]!;
+  assert.deepEqual(both.map((x) => x!.r), [6, 6]);
+  assert.equal(merge(fromSaved(w1, [sv(squat.id, 1, 80, 9, { at: 99 })]), phone).rows[squat.id]![0]!.r, 9);
+});
+ok('a fourth set and an added lift are counted apart', () => {
+  const four = [1, 2, 3, 4].map((i) => m(squat.id, 80, 7, i));
+  assert.deepEqual(counts(w1, { rows: { [squat.id]: four }, extras: { dip: [m('dip', null, 5)] } }), { done: 3, planned: 24, extra: 2 });
+  assert.deepEqual(counts(w1, none), { done: 0, planned: 24, extra: 0 });
+});
+ok('the next set takes the weight he just used, not the one asked for, and never another lift\'s', () => {
+  assert.equal(weightNow(squat, undefined, undefined), 80);
+  assert.equal(weightNow(squat, [m(squat.id, 75, 7)], undefined), 75);
+  assert.equal(weightNow(squat, [m(squat.id, 75, 7)], 77.5), 77.5);
+  assert.equal(weightNow(squat.backup, [m(squat.id, 75, 7)], undefined), 35);
+  assert.equal(weightNow(w1.blocks[1]!.lifts[1], undefined, 20), null, 'no weight on a knee raise');
+});
+ok('sets are said short', () => {
+  assert.equal(setsText([{ w: 80, r: 8 }, { w: 80, r: 7 }, { w: 85, r: 6 }]), '80 × 8, 7 · 85 × 6');
+  assert.equal(setsText([{ w: null, r: 15 }, { w: null, r: 12 }]), '15, 12');
+  assert.equal(setsText([{ w: 20, r: 40 }], true), '20 × 40 s');
+});
+if (!process.exitCode) console.log(`${n} checks passed`);

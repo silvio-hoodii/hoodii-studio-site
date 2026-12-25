@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Every POST route under /gym/api, /swim/api or /bike/api must be stubbed by scripts/probe-gym.js.
+ * Every POST route under /gym/api, /swim/api or /bike/api must be stubbed by scripts/probe-gym.mjs.
  *
- * WHY THIS EXISTS. probe-gym.js patches window.fetch so that no test can write to the real Neon
- * store, which holds his actual training log. There is no development database. The patch works off
- * a hardcoded list, WRITE_ROUTES, and the safety property is only as good as that list is complete.
+ * WHY THIS EXISTS. probe-gym.mjs catches every write in the browser so that no test can reach the real Neon
+ * store, which holds his actual training log. It works off a list, WRITE_ROUTES, and the safety property is
+ * only as good as that list is complete. (Since 2026-12-24 the page it opens also runs on a made-up database.)
  *
  * On 2026-08-16 /gym/api/note was added to the app and not to the list. The first probe of the note
  * box posted to the real route. It was refused, but only because that browser happened to have no
@@ -29,14 +29,12 @@ const API_ROOTS = [
   /* /bike/api was here from 2026-08-27 until 2026-09-27, when POST /bike/api/ride was deleted
      unused (0 rides ever, per the usage audit). */
 ];
-const PROBE = join(process.cwd(), 'scripts', 'probe-gym.js');
+const PROBE = join(process.cwd(), 'scripts', 'probe-gym.mjs');
 
-/* Read but deliberately not stubbed: both are shaped as POSTs because they take a body the URL
- * cannot carry, but both only READ. src/proxy.ts lets them through the cookie gate for the same
- * reason. Listed here explicitly so "not stubbed" is a decision on the record rather than an
- * omission nobody noticed. */
+/* Read but deliberately not stubbed: shaped as a POST because it takes a body the URL cannot carry, but it
+ * only READS. src/proxy.ts lets it through the cookie gate for the same reason. Listed here explicitly so
+ * "not stubbed" is a decision on the record rather than an omission nobody noticed. */
 const READ_ONLY_POSTS = new Set([
-  '/gym/api/plan',
   '/gym/api/session',
 ]);
 
@@ -110,7 +108,7 @@ const actions = auditServerActions();
 const probeSrc = readFileSync(PROBE, 'utf8');
 const listMatch = probeSrc.match(/const WRITE_ROUTES = \[([^\]]*)\]/);
 if (!listMatch) {
-  console.error('FAIL  could not find `const WRITE_ROUTES = [...]` in scripts/probe-gym.js');
+  console.error('FAIL  could not find `const WRITE_ROUTES = [...]` in scripts/probe-gym.mjs');
   process.exit(1);
 }
 const stubbed = new Set([...listMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]));
@@ -137,7 +135,7 @@ let fail = actions.bad;
 for (const r of routes.sort()) {
   if (READ_ONLY_POSTS.has(r)) continue;
   if (!stubbed.has(r)) {
-    console.error(`FAIL  ${r} accepts POST but is not in WRITE_ROUTES in scripts/probe-gym.js.`);
+    console.error(`FAIL  ${r} accepts POST but is not in WRITE_ROUTES in scripts/probe-gym.mjs.`);
     console.error('      An unstubbed write route means the probe posts to the real training log.');
     console.error('      Add it to WRITE_ROUTES, or to READ_ONLY_POSTS here if it genuinely only reads.');
     fail++;

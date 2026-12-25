@@ -1,1733 +1,939 @@
 {
-  "$comment": [
-    "TWO FULL-BODY SESSIONS since 2026-10-11, on his words: \"before we made it into two different sessions that I can just repeat during the week. Because now if I miss one, then it's like, oh, do I go to the next one?\" Session A (key fa) Mon and Thu, Session B (fb) Tue and Fri, alternating as a rotation (ROTATION in src/lib/gym/program-shared.ts): whatever day it is, the next one is the other one.",
-    "Version 5 the same day, after three adversary reviews and his rulings that afternoon: legs first, three sets minimum, about 90 minutes. A: back squat + hanging leg raise; step-up + seated overhead triceps extension; incline press + lateral raise; one-arm row + single-leg RDL (the bench changes only between blocks). B: lateral bound; RDL + curl; Smith hip thrust + reverse fly; assisted pull-up on its own while the grip is fresh; machine chest press + farmer carry, last. goal.keep lists the things he asked for and validate.mjs refuses a week missing any.",
-    "The four-session week (keys l1 u1 l2 u2, 2026-10-04 to 10-11) was an agent's reading of \"the best programming possible\", not his request, and was never trained. It is in git history at 8884c2f.",
-    "Every block is a pair. \"fill\" = a light partner in a heavy lift's rest; \"alternate\" = two lifts taking turns; \"sequence\" = one then the other. Starting weights come from his typed log through progression.ts.",
-    "Old rows keyed a, b, l1, u1, l2, u2 stay in his log and render with their stored titles."
+ "$comment": "THE PROGRAM. The app and /gym/program both read this file, and nothing else says what the workouts are. The list of lifts is locked until frozen.until: content/gym/validate.mjs refuses a change of lift, sets or rep range without his words. Weights are not in the lock: they move by themselves (src/lib/gym/next.mts) from what he logs. days[].blocks[].exercises[].sets is read by prescribedSetsFor in src/lib/gym/db.ts. load: body = no weight. unit: s = seconds. cap = the heaviest there is for that lift. A null start weight means nobody knows it yet: the app asks for it once.",
+ "name": "12 weeks",
+ "start": "2027-01-04",
+ "end": "2027-03-26",
+ "countFrom": "2026-12-25",
+ "tests": [
+  "bb-back-squat",
+  "romanian-deadlift",
+  "pin-hip-thrust",
+  "db-incline-press",
+  "bb-overhead-press",
+  "bb-row"
+ ],
+ "goal": {
+  "his": "Legs and glutes first: a stronger squat and stronger glutes, with form I trust over heavier weight, while the fat comes off. Chest in the week, posture work, and stay athletic: jumps, sideways work, a carry, step-ups, and the swim after every lift.",
+  "inHisWords": [
+   {
+    "on": "2026-05 (recorded 2026-08-27)",
+    "said": "lose weight and try to either increase strength, increase muscle or don't lose as much muscle... increasing strength and loose fat"
+   },
+   {
+    "on": "2026-08-15",
+    "said": "I don't want to lose track of my main lifts. The squats, the bench, the rows, whatever. We have made progress on that. That has to keep happening."
+   },
+   {
+    "on": "2026-08-15",
+    "said": "Working out as an athlete, I think that's what my goal is."
+   },
+   {
+    "on": "2026-08-15",
+    "said": "I feel like all this lifting is just one plane. I am not doing side or whatever else."
+   },
+   {
+    "on": "2026-08-22",
+    "said": "both, strength as the tiebreak"
+   },
+   {
+    "on": "2026-08-30",
+    "said": "this whole project started with me wanting to work on my lower body strength and now it seems it has become secondary"
+   },
+   {
+    "on": "2026-09-01",
+    "said": "I'm more worried on like keeping my form and maybe improving on that than going heavier"
+   },
+   {
+    "on": "2026-09-04",
+    "said": "I would also want to do stuff for posture ... The swimming ... just evening has the lift before the swim same with walk run"
+   },
+   {
+    "on": "2026-10-04",
+    "said": "everything started under the premise that my glutes were weak aka my squat, which is better now, but still way under what it should be so I do think that more glute work might be needed, but all these should come from the programme"
+   },
+   {
+    "on": "2026-10-04",
+    "said": "rebuild everything based on what I can do, and the workouts time-wise is mostly programming, whatever you put there I'll do but I want it to be grounded"
+   },
+   {
+    "on": "2026-10-04",
+    "said": "I need this to be the best programming possible. You have access to everything ... every single thing in this repo has been done by agents, so it's not like I invented a rule ... if you're saying there's a rule that doesn't allow me to do X or Y, I don't really care because the agent before you decided that. So you should be able to either think about something better or just do shit."
+   },
+   {
+    "on": "2026-10-10",
+    "said": "my goal is not to squat like I don't know 225 ... I just want to be able to move around confidently"
+   },
+   {
+    "on": "2026-10-10",
+    "said": "for the amount that I do them, are they actually doing something or ... a type of warm up that is not actually gonna do something long term?"
+   },
+   {
+    "on": "2026-10-10",
+    "said": "if I do split squats or if I do some other type of squats like sumo squats I that's where I feel more of my glute"
+   },
+   {
+    "on": "2026-10-10",
+    "said": "one of the reasons I like uh, the one leg RDL is because I can pair it with everything. It's just me bringing a dumbbell to whatever I go."
+   },
+   {
+    "on": "2026-10-10",
+    "said": "I don't feel comfortable loading the barbell with like 180 uh, because again, I don't know if my form is perfect because sometimes I've said that ... my shoulder hurts. Um, so I kind of rather do um, dumbbells."
+   },
+   {
+    "on": "2026-11-18",
+    "said": "ive moved and now have acces to a regular commercial gym, but also havent workedt out in a while so lets recheck the program, i think the spli its fine, but maybne now theres more options available for exercises"
+   },
+   {
+    "on": "2026-11-18",
+    "said": "I'd rather work out throughout the weekdays and rest those 2 weekends ... I feel like the perfect timing for me is between 6 and 8 a.m. on weekdays"
+   },
+   {
+    "on": "2026-11-18",
+    "said": "I think my weakest point is glute and hip movement, like opening and stuff ... I want functionality ... I want muscles, yes, but I want them to be functional and strong ... I am more comfortable around the 8 to 10 rep range"
+   },
+   {
+    "on": "2026-11-18",
+    "said": "I also don't want to lose track of like the rest of the body ... I still need to train chest too. I feel like my chest is weak"
+   },
+   {
+    "on": "2026-12-24",
+    "said": "If something it's grounded and tells me, okay, this is the program that you're gonna follow it to the T for 6 months, 3 months, and then we'll see if there was progress made. Then I will actually believe it."
+   }
   ],
-  "goal": {
-    "his": "Legs and glutes first: a stronger squat and stronger glutes, with form I trust over heavier weight, while the fat comes off. Chest in the week, posture work, and stay athletic: jumps, sideways work, a carry, step-ups, and the swim after every lift.",
-    "measuredBy": "Working weight on the lead lifts, chest marked by the incline dumbbell press (27 kg x 9 on 2026-10-11, the next marker the 32 kg pair x 8) (back squat read as its estimated max from the 8-12 sets since 2026-10-10, since a lighter weight for more reps is the plan and not a regression; Romanian deadlift, hip thrust, step-up, dumbbell incline press (the barbell bench left the week on 2026-10-10 for his shoulder), machine chest press, row, assisted pull-up), read once a month against the month before. Bodyweight and fat come from HealthOS/CURRENT.md and are never restated here. Longest unbroken swim from the lap data.",
-    "inHisWords": [
+  "keep": [
+   {
+    "what": "a squat",
+    "anyOf": [
+     "bb-back-squat",
+     "front-squat",
+     "sumo-goblet-squat",
+     "heavy-goblet-squat"
+    ],
+    "said": "I don't want to lose track of my main lifts. The squats, the bench, the rows, whatever.",
+    "on": "2026-08-15"
+   },
+   {
+    "what": "a chest press",
+    "anyOf": [
+     "db-incline-press",
+     "db-bench-press",
+     "bb-bench-press",
+     "machine-chest-press"
+    ],
+    "said": "I don't want to lose track of my main lifts. The squats, the bench, the rows, whatever.",
+    "on": "2026-08-15"
+   },
+   {
+    "what": "a row",
+    "anyOf": [
+     "db-single-arm-row",
+     "bb-row",
+     "chest-supported-row",
+     "seated-cable-row"
+    ],
+    "said": "I don't want to lose track of my main lifts. The squats, the bench, the rows, whatever.",
+    "on": "2026-08-15"
+   },
+   {
+    "what": "glute work",
+    "anyOf": [
+     "smith-hip-thrust",
+     "bb-hip-thrust",
+     "db-step-up",
+     "bulgarian-split-squat",
+     "pin-hip-thrust",
+     "romanian-deadlift"
+    ],
+    "said": "I do think that more glute work might be needed",
+    "on": "2026-10-04"
+   },
+   {
+    "what": "the single-leg RDL",
+    "anyOf": [
+     "single-leg-rdl"
+    ],
+    "said": "one of the reasons I like uh, the one leg RDL is because I can pair it with everything",
+    "on": "2026-10-10"
+   },
+   {
+    "what": "posture work",
+    "anyOf": [
+     "db-reverse-fly",
+     "face-pull",
+     "band-pull-apart"
+    ],
+    "said": "I would also want to do stuff for posture",
+    "on": "2026-09-04"
+   },
+   {
+    "what": "sideways work",
+    "anyOf": [
+     "lateral-bound",
+     "banded-lateral-walk",
+     "lateral-lunge",
+     "cossack-squat",
+     "db-lateral-lunge",
+     "machine-hip-abduction"
+    ],
+    "said": "I feel like all this lifting is just one plane. I am not doing side or whatever else.",
+    "on": "2026-08-15"
+   },
+   {
+    "what": "biceps",
+    "anyOf": [
+     "bicep-curl",
+     "db-hammer-curl",
+     "incline-db-curl",
+     "cable-curl",
+     "kb-hammer-curl"
+    ],
+    "said": "now there's no bicep or tricep stuff",
+    "on": "2026-10-11"
+   },
+   {
+    "what": "triceps",
+    "anyOf": [
+     "db-overhead-tricep-extension",
+     "tricep-pushdown",
+     "cable-overhead-tricep-extension",
+     "db-skullcrusher",
+     "ez-skullcrusher"
+    ],
+    "said": "now there's no bicep or tricep stuff",
+    "on": "2026-10-11"
+   },
+   {
+    "what": "a leg curl",
+    "anyOf": [
+     "leg-curl",
+     "stability-ball-ham-curl"
+    ],
+    "said": "picked 'Leg curl machine' when asked which new options to bring in",
+    "on": "2026-11-18"
+   },
+   {
+    "what": "the abductor",
+    "anyOf": [
+     "machine-hip-abduction",
+     "cable-hip-abduction"
+    ],
+    "said": "picked 'Abductor machine (sideways)' when asked which new options to bring in",
+    "on": "2026-11-18"
+   },
+   {
+    "what": "a hip thrust or step-ups",
+    "anyOf": [
+     "pin-hip-thrust",
+     "db-step-up"
+    ],
+    "said": "we either need some sort of hip thrust or step ups",
+    "on": "2026-10-10"
+   },
+   {
+    "what": "supersets",
+    "anyOf": [
+     "db-lateral-raise"
+    ],
+    "said": "You're now proposing that I don't do supersets ... I don't want that change. I like supersets. I feel like it saves a lot of time",
+    "on": "2026-12-24"
+   }
+  ],
+  "$keepWhy": "The things he asked for, each in his words. validate.mjs refuses a program where none of the ids of an entry is in it. Removing an entry needs his words."
+ },
+ "days": {
+  "w1": {
+   "title": "Squat day",
+   "blocks": [
+    {
+     "place": "Squat rack",
+     "rest": 120,
+     "exercises": [
       {
-        "on": "2026-05 (recorded 2026-08-27)",
-        "said": "lose weight and try to either increase strength, increase muscle or don't lose as much muscle... increasing strength and loose fat"
+       "id": "bb-back-squat",
+       "name": "Back squat",
+       "sets": 3,
+       "reps": [6, 10],
+       "start": {
+        "w": 80,
+        "r": 7,
+        "from": "80 kg × 8, 7, 6 on December 24"
+       },
+       "basis": "research",
+       "why": "The lift this program is built around. It goes first because you get strongest at whatever you do first, while you are fresh.",
+       "how": "Heels on two small plates, feet a little wider than your hips. Breathe in, brace, sit down between your feet as deep as your back stays flat, knees out over your toes. Stop the set when a rep looks different.",
+       "backup": {
+        "id": "hack-squat",
+        "name": "Hack squat machine",
+        "start": { "w": 35, "r": 8 },
+        "how": "Back flat on the pad, feet in the middle of the platform. Go as deep as your back stays on the pad. Load both sides the same; the number is one side."
+       }
       },
       {
-        "on": "2026-08-15",
-        "said": "I don't want to lose track of my main lifts. The squats, the bench, the rows, whatever. We have made progress on that. That has to keep happening."
-      },
-      {
-        "on": "2026-08-15",
-        "said": "Working out as an athlete, I think that's what my goal is."
-      },
-      {
-        "on": "2026-08-15",
-        "said": "I feel like all this lifting is just one plane. I am not doing side or whatever else."
-      },
-      {
-        "on": "2026-08-22",
-        "said": "both, strength as the tiebreak"
-      },
-      {
-        "on": "2026-08-30",
-        "said": "this whole project started with me wanting to work on my lower body strength and now it seems it has become secondary"
-      },
-      {
-        "on": "2026-09-01",
-        "said": "I'm more worried on like keeping my form and maybe improving on that than going heavier"
-      },
-      {
-        "on": "2026-09-04",
-        "said": "I would also want to do stuff for posture ... The swimming ... just evening has the lift before the swim same with walk run"
-      },
-      {
-        "on": "2026-10-04",
-        "said": "everything started under the premise that my glutes were weak aka my squat, which is better now, but still way under what it should be so I do think that more glute work might be needed, but all these should come from the programme"
-      },
-      {
-        "on": "2026-10-04",
-        "said": "rebuild everything based on what I can do, and the workouts time-wise is mostly programming, whatever you put there I'll do but I want it to be grounded"
-      },
-      {
-        "on": "2026-10-04",
-        "said": "I need this to be the best programming possible. You have access to everything ... every single thing in this repo has been done by agents, so it's not like I invented a rule ... if you're saying there's a rule that doesn't allow me to do X or Y, I don't really care because the agent before you decided that. So you should be able to either think about something better or just do shit."
-      },
-      {
-        "on": "2026-10-10",
-        "said": "my goal is not to squat like I don't know 225 ... I just want to be able to move around confidently"
-      },
-      {
-        "on": "2026-10-10",
-        "said": "for the amount that I do them, are they actually doing something or ... a type of warm up that is not actually gonna do something long term?"
-      },
-      {
-        "on": "2026-10-10",
-        "said": "if I do split squats or if I do some other type of squats like sumo squats I that's where I feel more of my glute"
-      },
-      {
-        "on": "2026-10-10",
-        "said": "one of the reasons I like uh, the one leg RDL is because I can pair it with everything. It's just me bringing a dumbbell to whatever I go."
-      },
-      {
-        "on": "2026-10-10",
-        "said": "I don't feel comfortable loading the barbell with like 180 uh, because again, I don't know if my form is perfect because sometimes I've said that ... my shoulder hurts. Um, so I kind of rather do um, dumbbells."
-      },
-      {
-        "on": "2026-11-18",
-        "said": "ive moved and now have acces to a regular commercial gym, but also havent workedt out in a while so lets recheck the program, i think the spli its fine, but maybne now theres more options available for exercises"
-      },
-      {
-        "on": "2026-11-18",
-        "said": "I'd rather work out throughout the weekdays and rest those 2 weekends ... I feel like the perfect timing for me is between 6 and 8 a.m. on weekdays"
-      },
-      {
-        "on": "2026-11-18",
-        "said": "I think my weakest point is glute and hip movement, like opening and stuff ... I want functionality ... I want muscles, yes, but I want them to be functional and strong ... I am more comfortable around the 8 to 10 rep range"
-      },
-      {
-        "on": "2026-11-18",
-        "said": "I also don't want to lose track of like the rest of the body ... I still need to train chest too. I feel like my chest is weak"
+       "id": "db-lateral-raise",
+       "name": "Lateral raise",
+       "sets": 3,
+       "reps": [12, 20],
+       "start": {
+        "w": 10,
+        "r": 15,
+        "from": "10 kg × 15, three sets, on December 24"
+       },
+       "basis": "your log",
+       "why": "Side of the shoulder. It needs nothing the squat uses, so it costs the squat nothing. It is the lift you have done most since November.",
+       "how": "A dumbbell in each hand, elbows a little bent. Lift out to the sides to shoulder height, lower slowly. If your shoulders climb toward your ears, go lighter.",
+       "backup": {
+        "id": "kb-lateral-raise",
+        "name": "Kettlebell lateral raise, one arm at a time",
+        "start": { "w": null, "r": 12 },
+        "how": "Hold the rack with the other hand and lean out a little. If only the 10s are taken, use the 9s and stay with the dumbbells."
+       }
       }
-    ],
-    "decided": "Rewritten 2026-10-04 from his words that night: legs and glutes first, 80 minutes a session at most, four lifting days, pairs to save time, chest in the week, no calf raises, swim after the lift, form over heavier, posture work, stay athletic (jumps, sideways, a carry), step-ups wanted. Rechecked 2026-11-18 for Smart Fit Pizarro (Trujillo) on his picks: the split stays, the leg curl joins Session A, the abductor and the face pull join Session B (the face pull in place of the dumbbell reverse fly), the hip thrust machine replaces the Smith if the gym has one, weights in kg, and an easy return for the first two weeks after five weeks off. Rebuilt the same day after his first visit, on his rulings: five weekday mornings at 6:30, about 75 minutes, weekends off; lower and upper alternating (Lower 1 squat, Upper 1 chest first, Lower 2 hinge and glutes, Upper 2 chest and pull, Lower 3 full range); no separate warm-up (ramp-up sets on the first lift); no jumps for now; hip range from loaded full-range lifts (Cossack squat, deep goblet squat, Bulgarian split squat) with 90/90s at the end; squats with heels raised; 8 to 10 reps finishing 1 to 2 short of failure; no 225 lb bench target, chest first on both upper days instead; muscles counted as direct sets plus half for helper sets, both shown, and every muscle he names gets an exercise aimed at it.",
-    "assumptions": [
-      "Five sessions in order, Lower 1, Upper 1, Lower 2, Upper 2, Lower 3, scheduled Monday to Friday. The next one is always the one after the last one done, so a missed morning shifts the week rather than skipping a session.",
-      "About 24 sets a session, about 75 minutes at his measured pace (10 + 2.7 minutes a set) and about 90 on a slow day.",
-      "One squat rack at Pizarro, free at 6:30 (his words 2026-11-18); the hack squat is one tap away. Kettlebells stop at 16 kg.",
-      "Machines numbered on Smart Fit's own list (hack squat, leg curl, abductor, pec fly, assisted pull-up, back extension) are assumed until he sees them; each has a swap one tap away.",
-      "Swim after the lift at another pool on the same days, his ruling 2026-11-18. No running since 2026-10-10, his ruling.",
-      "Easy return after five weeks off: free weights start about 10% under his last weights; machines start fresh."
-    ],
-    "keep": [
+     ]
+    },
+    {
+     "place": "Squat rack, same bar",
+     "rest": 120,
+     "exercises": [
       {
-        "what": "a squat",
-        "anyOf": [
-          "bb-back-squat",
-          "front-squat",
-          "sumo-goblet-squat",
-          "heavy-goblet-squat"
-        ],
-        "said": "I don't want to lose track of my main lifts. The squats, the bench, the rows, whatever.",
-        "on": "2026-08-15"
+       "id": "bb-row",
+       "name": "Barbell row",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 70,
+        "r": 8,
+        "from": "70 kg × 10, 10, 8 on November 24. Here it comes after squats"
+       },
+       "basis": "your log",
+       "why": "Main lift for the back. You are already at the bar, so you change the plates and stay.",
+       "how": "Soft knees, chest over the bar, back flat. Pull to your lower ribs, squeeze the shoulder blades, lower slowly. If you have to stand up to move it, take weight off.",
+       "backup": {
+        "id": "plate-chest-row",
+        "name": "Chest-supported row machine",
+        "start": { "w": 35, "r": 10 },
+        "how": "Chest on the pad, pull until the elbows pass your body. Load both sides the same; the number is one side."
+       }
       },
       {
-        "what": "a chest press",
-        "anyOf": [
-          "db-incline-press",
-          "db-bench-press",
-          "bb-bench-press",
-          "machine-chest-press"
-        ],
-        "said": "I don't want to lose track of my main lifts. The squats, the bench, the rows, whatever.",
-        "on": "2026-08-15"
-      },
-      {
-        "what": "a row",
-        "anyOf": [
-          "db-single-arm-row",
-          "bb-row",
-          "chest-supported-row",
-          "seated-cable-row"
-        ],
-        "said": "I don't want to lose track of my main lifts. The squats, the bench, the rows, whatever.",
-        "on": "2026-08-15"
-      },
-      {
-        "what": "glute work",
-        "anyOf": [
-          "smith-hip-thrust",
-          "bb-hip-thrust",
-          "db-step-up",
-          "bulgarian-split-squat",
-          "machine-hip-thrust"
-        ],
-        "said": "I do think that more glute work might be needed",
-        "on": "2026-10-04"
-      },
-      {
-        "what": "step-ups",
-        "anyOf": [
-          "db-step-up"
-        ],
-        "said": "we either need some sort of hip thrust or step ups",
-        "on": "2026-10-10"
-      },
-      {
-        "what": "the single-leg RDL",
-        "anyOf": [
-          "single-leg-rdl"
-        ],
-        "said": "one of the reasons I like uh, the one leg RDL is because I can pair it with everything",
-        "on": "2026-10-10"
-      },
-      {
-        "what": "posture work",
-        "anyOf": [
-          "db-reverse-fly",
-          "face-pull",
-          "band-pull-apart"
-        ],
-        "said": "I would also want to do stuff for posture",
-        "on": "2026-09-04"
-      },
-      {
-        "what": "sideways work",
-        "anyOf": [
-          "lateral-bound",
-          "banded-lateral-walk",
-          "lateral-lunge",
-          "cossack-squat",
-          "db-lateral-lunge",
-          "machine-hip-abduction"
-        ],
-        "said": "I feel like all this lifting is just one plane. I am not doing side or whatever else.",
-        "on": "2026-08-15"
-      },
-      {
-        "what": "biceps",
-        "anyOf": [
-          "bicep-curl",
-          "db-hammer-curl",
-          "incline-db-curl",
-          "cable-curl",
-          "kb-hammer-curl"
-        ],
-        "said": "now there's no bicep or tricep stuff",
-        "on": "2026-10-11"
-      },
-      {
-        "what": "triceps",
-        "anyOf": [
-          "db-overhead-tricep-extension",
-          "tricep-pushdown",
-          "cable-overhead-tricep-extension",
-          "db-skullcrusher",
-          "ez-skullcrusher"
-        ],
-        "said": "now there's no bicep or tricep stuff",
-        "on": "2026-10-11"
-      },
-      {
-        "what": "a leg curl",
-        "anyOf": [
-          "leg-curl",
-          "stability-ball-ham-curl"
-        ],
-        "said": "picked 'Leg curl machine' when asked which new options to bring in",
-        "on": "2026-11-18"
-      },
-      {
-        "what": "the abductor",
-        "anyOf": [
-          "machine-hip-abduction",
-          "cable-hip-abduction"
-        ],
-        "said": "picked 'Abductor machine (sideways)' when asked which new options to bring in",
-        "on": "2026-11-18"
+       "id": "hanging-leg-raise",
+       "name": "Hanging knee raise",
+       "sets": 3,
+       "reps": [8, 15],
+       "load": "body",
+       "start": {
+        "w": null,
+        "r": 9,
+        "from": "8 in every set on December 4"
+       },
+       "basis": "your log",
+       "why": "Stomach. You paired it with the row yourself on December 4.",
+       "how": "Leave the row bar on the floor so the pull-up bar is free. Hang from the pull-up bar or the dip station. Bring the knees to hip height and curl the hips up at the top, no swinging. When 15 is easy, straighten the legs.",
+       "backup": {
+        "id": "plank-shoulder-taps",
+        "name": "Plank with shoulder taps",
+        "start": { "w": null, "r": 15 },
+        "how": "Push-up position, feet wide. Tap one shoulder, then the other, hips still. Count every tap on one side."
+       }
       }
-    ],
-    "$keepWhy": "goal.keep: the things he asked for, each in his words. validate.mjs refuses a week where none of an entry's slot ids is prescribed (2026-10-11, after the arms vanished in the move to two sessions). Removing an entry needs his words."
-  },
-  "acceptedGaps": {
-    "adductors": "Inner-thigh work since 2026-12-03 is the Cossack squat (Lower 3, 3 direct sets a week) plus the squats and lunges as helpers. The adduction machine is one tap away.",
-    "abs": "Direct trunk work: the hanging leg raise (Lower 2), plus the carries (Lower 1, Lower 2). The leg raise is bodyweight, so loaded abs are counted low; accepted. The squats, the RDL and the standing presses load the trunk as well."
-  },
-  "frozen": {
-    "until": "2027-01-13",
-    "daysHash": "4d9da53ac4f64448",
-    "changes": [
+     ]
+    },
+    {
+     "place": "Incline chest press machine",
+     "rest": 90,
+     "exercises": [
       {
-        "on": "2026-09-06",
-        "hisWords": "I'd rather do supersets with the objective of making this shorter. I don't understand the point of having session a, session b, session c if I don't even know what I did last session. there's barely chest at all. I don't even understand why we need calf raises.",
-        "hash": "62415061b21f04a2",
-        "what": "Two sessions, every block paired, four lifting days, chest in both, calves gone, jumps and bounds as primers inside A and B, Session C folded in. Warm-up cut to two items plus the ramp."
+       "id": "machine-chest-press",
+       "name": "Incline chest press machine",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 35,
+        "r": 9,
+        "from": "40 kg a side × 8, 7, 7 on December 16 as the first lift. Here it is third"
+       },
+       "basis": "research",
+       "why": "Chest, the part you called weak. A machine builds as much muscle as free weights, and your shoulders and lower back get a break after the rack.",
+       "how": "Set the seat so the handles line up with the middle of your chest. Press out, come back slowly until you feel the stretch. Load both sides the same; the number is one side.",
+       "backup": {
+        "id": "db-incline-press",
+        "name": "Dumbbell incline press",
+        "start": { "w": 28, "r": 10 },
+        "how": "Bench one or two notches up. Lower until you feel a stretch across the chest, press up."
+       }
       },
       {
-        "on": "2026-10-04",
-        "hisWords": "rebuild everything based on what I can do, and the workouts time-wise is mostly programming, whatever you put there I'll do but I want it to be grounded",
-        "hash": "9e89714e1f88ab66",
-        "what": "Sized so 3 in 4 of his real days land at or under 80 minutes: Session A 16 sets, Session B 15, jump sets included. Smith hip thrust added to Session B (his \"1b\"), curls in its rest. Lateral raise kept in the bench rest. Split squat, pulldown, overhead press, dead bug and tricep extension out; the farmer carry into the front squat rest. daysHash moved to this week and until re-set to 2026-11-01, four weeks, the same span the 2026-09-06 lock ran. (The branch first carried hash 703972ca35a92980 for a 16 + 2 / 17 + 2 version that never shipped; this entry replaces it.)"
-      },
-      {
-        "on": "2026-10-04",
-        "hisWords": "I need this to be the best programming possible. You have access to everything ... every single thing in this repo has been done by agents, so it's not like I invented a rule ... if you're saying there's a rule that doesn't allow me to do X or Y, I don't really care because the agent before you decided that. So you should be able to either think about something better or just do shit.",
-        "hash": "1e50ff8b4b0cb348",
-        "what": "Four sessions (Lower 1, Upper 1, Lower 2, Upper 2) on Mon, Tue, Thu, Fri, 16 sets each, every block a pair. Legs and glutes first, step-ups and a Smith hip thrust in Lower 1, Bulgarian split squat and Copenhagen plank in Lower 2, chest twice (bench, incline) plus push-ups, overhead press twice, band-assisted pull-ups added."
-      },
-      {
-        "on": "2026-10-04",
-        "hisWords": "I need this to be the best programming possible. You have access to everything ... every single thing in this repo has been done by agents, so it's not like I invented a rule ... if you're saying there's a rule that doesn't allow me to do X or Y, I don't really care because the agent before you decided that. So you should be able to either think about something better or just do shit.",
-        "hash": "3b732d4746e2654a",
-        "what": "Coach review of the same night, before the first Monday. Back squat twice a week: Lower 2 opens its loaded work with the back squat (same id as Lower 1, one history), 3 x 5 to 7, push-ups in its rest, front squat an alternative; the RDL follows. Upper 2 pull-up is the assisted machine (his 40 lb x 6/5/5), band and pulldown as alternatives, the walk from the rack accepted. Side plank and Copenhagen plank grow by seconds (rangeWidth 15). Still 16 sets a session."
-      },
-      {
-        "on": "2026-10-10",
-        "hisWords": "Question everything I said and implement what the best possible program is based on everything that we're discussing. And also, I don't want it to be, like, two hours long. I think we're doing supersets just fine.",
-        "hash": "b763867e28a43cff",
-        "what": "Leg days rethought. Lower 1 back squat 3x8-12 at a weight he trusts: 185 for 6 to 8 reps since 2026-08-20 with a dip to 155-175 in September; lighter weight for more reps grows muscle about as well when the last reps are hard, and his words are that the goal is moving with confidence, not a 225 squat. Lower 2 squat is a sumo goblet squat 3x10-12 from 65 lb, his goblet weight, the wide stance where he feels his glutes. Single-leg RDL replaces the tricep pushdown in Upper 2, alternating with the curl; triceps keep four presses a week. Upper 2 opens at the rack. JUMPS STAY AT THEIR OLD DOSE, on review the same day: the \">40 jumps per session\" finding (de Villarreal 2010, PMID 19897415) is for high-intensity programmes measured on maximal strength, reaching it in quality sets of three to four costs about nine sets and breaks the 80 minutes, and it would triple single-leg landings at his bodyweight. The jumps are practice at jumping and landing, not a muscle builder, and are labelled as that."
-      },
-      {
-        "on": "2026-10-10",
-        "hisWords": "I don't feel comfortable loading the barbell with like 180 uh, because again, I don't know if my form is perfect because sometimes I've said that I feel like my elbow hurts, my elbow, sorry, my shoulder hurts. Um, so I kind of rather do um, dumbbells.",
-        "hash": "18093705e7a40347",
-        "what": "Upper 1 opens with the DB incline press (the low incline he already uses for every dumbbell press, notes #31 and #45) alternating with a DB single-arm row on the same bench; the barbell bench and barbell row are one tap away as swaps. The lateral raise and reverse fly move second so the bench area is one visit; the shoulder press and pulldown finish the day. The press now runs twice a week on one history."
-      },
-      {
-        "on": "2026-10-11",
-        "hisWords": "now we are regressing into four different sessions, whereas before we made it into two different sessions that I can just repeat during the week. Because now if I miss one, then it's like, oh, do I go to the next one? Do I do the same one?",
-        "hash": "f069ce3d06ed3975",
-        "what": "Back to two full-body sessions, each twice a week (A Mon and Thu, B Tue and Fri), alternating: the next one is always the other one. Built from the four-session blocks, so every cue, swap and 2026-10-10 change carries over. A: box jump; back squat 3x8-12 + knee raises; DB incline press and one-arm row; step-up + push-ups. B: lateral bound; RDL + reverse fly; standing overhead press and assisted pull-up; Smith hip thrust + farmer carry. 17 sets each, about 75 minutes. Out of the week, one tap as swaps: Pallof press (on the knee raise), sumo goblet squat, split squat, single-leg RDL, lateral raise, curl, side plank, Copenhagen, chest-supported row, pulldown. The four-session week was an agent call on 2026-10-04 and was never trained."
-      },
-      {
-        "on": "2026-10-11",
-        "hisWords": "But now there's no bicep or tricep stuff. What's, what's happening again? I think like we're just regressing all the time. We're fixing one thing, but then everything else goes away.",
-        "hash": "3ad0e9ece6c435c6",
-        "what": "Each session ends with a short last block, the first thing to skip on a short day: A the curl taking turns with the lateral raise, B the overhead triceps extension taking turns with the single-leg RDL (back in the week; he likes it because it pairs with anything). 21 sets each by the count, about 85 minutes by the per-set fit, nearer 80 in practice because the last block runs on 45-second rests. goal.keep now lists the ten things he asked for, and validate.mjs refuses a week missing any of them."
-      },
-      {
-        "on": "2026-10-11",
-        "hisWords": "I do feel like the program needs to hit mostly every important muscle. So for me, it's like, did I do bicep and triceps? ... Keep working, keep fixing things until everything is set.",
-        "hash": "192ba3ca822b5216",
-        "what": "Chest was 6 loaded sets a week, all in Session A, against 26 for the glutes. Session B now presses too: the barbell overhead press becomes the low-incline dumbbell press (his only horizontal press, notes #31 and #45), taking turns with the assisted pull-up. The overhead press is a one-tap swap on that card."
-      },
-      {
-        "on": "2026-10-11",
-        "hisWords": "I do feel like the program needs to hit mostly every important muscle ... Keep working, keep fixing things until everything is set. Keep checking.",
-        "hash": "f2ab0fc2418d664c",
-        "what": "Version 3 after an adversary review found the 21-set sessions ran 85 minutes with the arms and the single-leg RDL in a block labelled to skip, and 16 sets of pushing against 6 of rowing. Now 19 sets each (79.5 minutes). A: back squat + knee raises; incline press + single-leg RDL; step-up + one-arm row; curl / lateral raise. B: lateral bound then reverse fly; RDL + seated overhead triceps extension; machine chest press / assisted pull-up; Smith hip thrust + farmer carry. Push-ups and the box jump leave the week (one tap as swaps); the press is two different lifts instead of one lift four times."
-      },
-      {
-        "on": "2026-10-11",
-        "hisWords": "why are there exercise of 2 sets thats a waste of time make ot 3 at leats ... dont care about 80 or 90 if its a good enough program and reliable but so far I've seen none of that",
-        "hash": "e035a0b14aa2e3ea",
-        "what": "Version 4 the same day, after two adversary reviews and his rulings that afternoon: legs first in both sessions, three sets minimum, about 90 minutes. A: back squat + hanging leg raise; step-up + seated overhead triceps extension; incline press / chest-supported row; single-leg RDL / lateral raise. B: lateral bound then reverse fly; RDL + curl; Smith hip thrust + farmer carry; machine chest press then assisted pull-up. goal.keep lists the things he asked for and validate.mjs refuses a week missing any."
-      },
-      {
-        "on": "2026-10-11",
-        "hisWords": "Keep working, keep fixing things until everything is set. Keep checking. I'll be uh, keeping the session alive in remote control so I can still uh, check in with you.",
-        "hash": "48d832c18cc708af",
-        "what": "Fixes from the third adversary review under his standing instruction above, not a new ruling: the press and row no longer share one bench angle in turns, the pull-up comes before the carry so the grip is fresh, the chest press and pull-up no longer depend on the machines being side by side. Version 5 the same day, after three adversary reviews and his rulings that afternoon: legs first, three sets minimum, about 90 minutes. A: back squat + hanging leg raise; step-up + seated overhead triceps extension; incline press + lateral raise; one-arm row + single-leg RDL (the bench changes only between blocks). B: lateral bound; RDL + curl; Smith hip thrust + reverse fly; assisted pull-up on its own while the grip is fresh; machine chest press + farmer carry, last. goal.keep lists the things he asked for and validate.mjs refuses a week missing any."
-      },
-      {
-        "on": "2026-11-18",
-        "hisWords": "ive moved and now have acces to a regular commercial gym, but also havent workedt out in a while so lets recheck the program, i think the spli its fine, but maybne now theres more options available for exercises",
-        "hash": "ece465b47ec2376e",
-        "what": "Smart Fit Pizarro, Trujillo. Same two sessions. A: back squat + hanging leg raise; step-up + overhead triceps extension; incline press + lateral raise; one-arm row + single-leg RDL; NEW leg curl. B: lateral bound; RDL + curl; hip thrust (Smith, or the hip thrust machine if there is one); NEW abductor machine; assisted pull-up then NEW face pull (the dumbbell reverse fly left for it); machine chest press + farmer carry. His picks from four offered options, each costed at about 7 minutes: A 27 sets (about 100 min by the per-set fit), B 26 (about 97). Weights in kg; easy return after five weeks off."
-      },
-      {
-        "on": "2026-11-18",
-        "hisWords": "whatever the new program is, igonore whats in the past those rules where by agents and only because there was limited equipment. I'd rather work out throughout the weekdays and rest those 2 weekends",
-        "hash": "25e6aafc97e04226",
-        "what": "Five weekday sessions at Smart Fit Pizarro: Lower 1, Upper 1, Lower 2, Upper 2, Lower 3, about 24 sets each, chest first on both upper days, hips trained through full range."
-      },
-      {
-        "on": "2026-11-19",
-        "hisWords": "Why is only one superset in the gym app im doing lower one idc that im.working out go check and fix",
-        "hash": "56b0afcd648845b5"
-      },
-      {
-        "on": "2026-11-19",
-        "hisWords": "hanging knee raises cant be done with squat rack when doing squats",
-        "hash": "4a375741cc892be4"
-      },
-      {
-        "on": "2026-11-19",
-        "hisWords": "apparently here you are not allowed to being db to machine area so abd add anything thats actual machine, lat pull etc leg ext leg curl",
-        "hash": "f110f21585cfd948"
-      },
-      {
-        "on": "2026-11-24",
-        "hisWords": "theres also basically no supersets at least on the latest session",
-        "hash": "c1a6423d1d899196",
-        "what": "Every dumbbell lift on Upper 1, Lower 2 and Lower 3 now rides in another lift's rest, moved within the same day (no exercise added): incline press + lateral raise and overhead triceps + curl (Upper 1), Smith hip thrust + suitcase carry (Lower 2), incline press + single-leg RDL and Cossack + farmer carry (Lower 3). Machines and cables stay solo until he says which stand close together."
-      },
-      {
-        "on": "2026-11-24",
-        "hisWords": "Incline plate loaded so can be superset with db, I did with db lat raises",
-        "hash": "f7f3c0e6d55062df",
-        "what": "Note #74, and in chat the same day: \"adjustable cables are in the freeweogjt area everything thats machine and not plaete loaded is in a different type of flor thats why they don let db yhere\", \"cable zone has hanging part\", \"there is a hip trust maxhine\". Upper 2: plate-loaded incline chest press + DB lateral raise (replaces the cable lateral raise), tricep pushdown + hanging leg raise at the cable zone hang. Upper 1: high row + overhead triceps, face pull + curl. Lower 3: hip thrust machine replaces the Smith hip thrust. Lower 2 keeps the Smith until he says whether the machine takes plates."
-      },
-      {
-        "on": "2026-11-24",
-        "hisWords": "One with plates one with pun db goes up to 36",
-        "hash": "c964483909cf1a92",
-        "what": "Pizarro has two hip thrust machines, one plate-loaded and one pin-loaded. The week uses the plate-loaded one on Lower 2 (replacing the Smith hip thrust, suitcase carry kept in its rest) and Lower 3. Dumbbells top out at 36 kg."
-      },
-      {
-        "on": "2026-12-03",
-        "hisWords": "So I want you to figure out everything, what the audit is going to say, and implement it. I don't want to work out with an older version now.",
-        "hash": "4d9da53ac4f64448",
-        "what": "Rebuilt from what he actually trained 2026-11-19 to 11-28 (gym_set and notes #60 to #85), under his 2026-11-27 brief: \"all the questions you are asking should be handle by who is designing the program\". IN, because he added them on his own: barbell row (Upper 2, hammer curl in its rest), standing barbell overhead press (Upper 2), standing DB press (Lower 2, in the hip thrust's rest), seated DB press with the Cossack (Lower 3, his note #78), leg extension + seated leg curl taking turns (Lower 1, notes #83), pushdown + fixed-bar curl (Lower 1, #82 #84), fixed EZ overhead extension + curl (Upper 1, #85). OUT, skipped every time they were offered: face pull (0 of 2), back extension, Pallof, Bulgarian split squat, rear-delt pec deck, abduction machine (the cable version replaces it, note #60). Lower 1 and Lower 3 no longer share an exercise (his note #80): the Cossack is Lower 3 only, the farmer carry Lower 1 only, the leg curl Lower 1 only. Seated and lying leg curl are separate lifts now. Sets: Lower 1 24, Upper 1 24, Lower 2 21, Upper 2 21, Lower 3 18."
+       "id": "db-reverse-fly",
+       "name": "Reverse fly",
+       "sets": 3,
+       "reps": [12, 20],
+       "start": {
+        "w": 10,
+        "r": 13,
+        "from": "10 kg × 12 on December 16"
+       },
+       "basis": "research",
+       "why": "Back of the shoulder and upper back, your posture work. It works against the press, so neither lift tires the other.",
+       "how": "Hinge forward, arms hanging, elbows a little bent. Open the arms to shoulder height, squeeze, lower slowly. Light and slow.",
+       "backup": {
+        "id": "face-pull",
+        "name": "Face pull (rope)",
+        "start": { "w": null, "r": 15 },
+        "how": "Rope at face height. Pull it to your forehead with the elbows high, then back slowly. First time: pick a weight you could pull 18 times."
+       }
       }
-    ],
-    "$why": "Fifty-three commits to this file in twenty-four days and twenty-two reversals. Every one was individually defensible and the week never landed. The gate makes \"an agent redesigns the week\" unrepresentable until the review date. To change the week before then, add {on, hisWords, hash} to `changes` with his quoted sentence of at least eight words and the new hash from --print-hash. The commit message should carry the same words."
-  },
-  "days": {
-    "lo1": {
-      "scheduledOn": [
-        "monday"
-      ],
-      "name": "Lower 1",
-      "title": "Lower 1: squat",
-      "warmup": [],
-      "cooldown": [
-        "hip90"
-      ],
-      "$time": {
-        "sets": 24,
-        "fitMin": 75,
-        "fitPlus75thMin": 90,
-        "how": "minutes = 10 + 2.7 x sets, from his watch: 21 to 25 sets took 57 to 94 minutes (2026-09-28 to 10-11), and his first Pizarro session was about 26 sets in about 70 minutes (2026-11-18, his words). The slow 2026-08 sessions are left out."
-      },
-      "blocks": [
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Lead lift",
-          "why": "First, while the one rack is free: heels raised, as deep as your back stays flat. Two or three lighter sets build up to the working weight, and that is the warm-up. The one lift on its own: nothing on the rack bar can be reached while the bar is loaded.",
-          "exercises": [
-            {
-              "id": "bb-back-squat",
-              "name": "BB Back Squat",
-              "sets": 3,
-              "reps": "8",
-              "rest": "2 min",
-              "zone": "rack",
-              "station": "rack",
-              "log": true,
-              "cue": "DRAFT, tell the note box what is wrong with it. Heels on two small plates (or a wedge), feet a little wider than hips, toes slightly out. Breathe in and hold it, brace your stomach, then sit down between your feet as deep as you can keep your back flat. Knees push out over your second toe. Fresh breath every rep. Deeper, not heavier, is the first progress. Stop when a rep looks different.",
-              "progression": "weight",
-              "rangeWidth": 2,
-              "alts": [
-                {
-                  "id": "hack-squat",
-                  "name": "Hack Squat (plate-loaded, kg a side)",
-                  "zone": "machines",
-                  "station": "hack-squat",
-                  "cue": "Back flat on the pad, feet shoulder width in the middle of the platform. Go as deep as your back stays on the pad, then press. Use this if the one rack is taken."
-                },
-                {
-                  "id": "front-squat",
-                  "name": "Front Squat",
-                  "zone": "rack",
-                  "station": "rack",
-                  "cue": "Lighter than the back squat. Bar across the front of your shoulders, elbows driven forward and UP so the upper arms are near parallel to the floor. Fingertips just hook under the bar; the shoulders hold it, not the hands. Sit straight down, elbows stay high the whole time. Because the bar is in front, your body is forced upright and depth gets easier. If the elbows drop the bar rolls forward: rack it and go lighter.",
-                  "sets": 3,
-                  "reps": "8",
-                  "rest": "2 min"
-                },
-                {
-                  "id": "reverse-lunge",
-                  "name": "Reverse Lunge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Dumbbells hanging at your sides, standing tall. Step straight BACKWARD, long enough that the back knee drops toward the floor and the front shin stays roughly vertical. Push through the FRONT heel to stand back up."
-                },
-                {
-                  "id": "walking-lunge",
-                  "name": "Walking Lunge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Step forward into each lunge and keep travelling. Harder on balance and on the front knee. 8/leg."
-                },
-                {
-                  "id": "heavy-goblet-squat",
-                  "name": "Heavy Goblet Squat",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Same upright effect with a dumbbell held at the chest, and no wrist or elbow demand at all. The easiest way to feel a deep upright squat."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "More quads, lateral raise in the rest",
-          "why": "More work for the fronts of the thighs after the squat, on a machine that needs no balance. And the lateral raise rides in its rest, with a pair of dumbbells carried to the machine.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "leg-press",
-              "name": "Leg Press",
-              "sets": 3,
-              "reps": "10",
-              "rest": "2 min",
-              "zone": "machines",
-              "station": "leg-press",
-              "progression": "weight",
-              "increment": 5,
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Feet shoulder width in the middle of the platform. Lower until your knees are near your chest without your lower back lifting off the pad, then press without locking your knees hard.",
-              "alts": [
-                {
-                  "id": "hack-squat",
-                  "name": "Hack Squat (plate-loaded, kg a side)",
-                  "zone": "machines",
-                  "station": "hack-squat",
-                  "increment": 2.5,
-                  "cue": "Back flat on the pad, feet shoulder width. As deep as your back stays on the pad, then press."
-                }
-              ]
-            },
-            {
-              "id": "db-lateral-raise",
-              "name": "DB Lateral Raise",
-              "sets": 3,
-              "reps": "12",
-              "rest": "2 min",
-              "zone": "benchDb",
-              "station": null,
-              "log": true,
-              "cue": "Standing, a dumbbell in each hand at your sides, a small bend kept in the elbows. Lift both arms out SIDEWAYS, not forward, until your hands are level with your shoulders and no higher. Lead with the elbows, as if pouring from two jugs. Lower about twice as slowly as you lifted. Success: your shoulders do not rise toward your ears, and you can stop the weight dead at the top. If either fails, go lighter.",
-              "progression": "weight",
-              "rangeWidth": 8,
-              "alts": [
-                {
-                  "id": "kb-lateral-raise",
-                  "name": "KB Lateral Raise",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Same movement with the lightest kettlebells, held by the handle. Use them if the light dumbbells are gone."
-                },
-                {
-                  "id": "db-lateral-raise-seated",
-                  "name": "Seated DB Lateral Raise",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Same raise, sitting on the end of a bench. Sitting stops you swinging, so use it if the standing version keeps turning into a heave."
-                }
-              ],
-              "whyHere": "the lateral raise rides in its rest, with a pair of dumbbells carried to the machine"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "alternate",
-          "label": "Thighs, front then back",
-          "why": "The fronts and backs of the thighs on two machines that stand side by side, taking turns. You did exactly this pair on 27 Nov.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "leg-extension",
-              "name": "Leg Extension",
-              "sets": 3,
-              "reps": "10",
-              "rest": "60s",
-              "zone": "machines",
-              "station": "leg-extension",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Knees lined up with the machine's pivot, pad just above the ankles. Straighten your legs fully and hold one second, then lower slowly.",
-              "alts": []
-            },
-            {
-              "id": "leg-curl",
-              "name": "Seated Leg Curl",
-              "sets": 3,
-              "reps": "10",
-              "rest": "60s",
-              "zone": "machines",
-              "station": "leg-curl",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. The SEATED leg curl beside the leg extension. Pad on your lower calves, thigh pad snug. Curl your heels down and under, pause, let it back up slowly. Your 50 kg x 10 is the start.",
-              "alts": [
-                {
-                  "id": "stability-ball-ham-curl",
-                  "name": "Stability Ball Hamstring Curl",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "On the floor, heels on a ball, hips up. Roll the ball in toward your bum by bending the knees, keep the hips up, roll it out slowly. 3x10."
-                }
-              ],
-              "whyHere": "backs of the thighs on two machines that stand side by side, taking turns"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "alternate",
-          "label": "Arms at the cable",
-          "why": "Triceps on the cable, then the fixed-bar curl beside it, taking turns. The pair you added yourself on 27 Nov.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "tricep-pushdown",
-              "name": "Tricep Pushdown",
-              "sets": 3,
-              "reps": "10",
-              "rest": "60s",
-              "zone": "cable",
-              "station": "cable-adjustable",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Rope or bar at the top of the cable. Elbows pinned to your sides, push down until your arms are straight, squeeze, back up slowly only to where the elbows stay still.",
-              "alts": [
-                {
-                  "id": "ez-overhead-tricep-extension",
-                  "name": "EZ Bar Overhead Extension (fixed bar)",
-                  "zone": "cable",
-                  "station": null,
-                  "reps": "8",
-                  "cue": "For when the cable is taken. One of the fixed EZ bars, bar overhead, arms straight. Bend only at the elbows to lower it behind your head, elbows pointing up, then straighten."
-                }
-              ]
-            },
-            {
-              "name": "EZ Bar Curl (fixed bar)",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "cable",
-              "station": null,
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. One of the fixed bars, straight or EZ. Elbows pinned to your sides, curl up without swinging your back, lower slowly. Your 38 kg bar x 8 is the start.",
-              "alts": [
-                {
-                  "id": "bicep-curl",
-                  "name": "DB Biceps Curl",
-                  "zone": "cable",
-                  "station": null,
-                  "cue": "Dumbbells, palms up, elbows still."
-                },
-                {
-                  "id": "incline-db-curl",
-                  "name": "Incline DB Curl",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Sitting back on an incline bench, arms hanging straight down, palms up. Curl without moving your elbows forward."
-                }
-              ],
-              "id": "bb-curl",
-              "log": true,
-              "progression": "weight",
-              "whyHere": "the fixed-bar curl beside it, taking turns"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Grip and carry",
-          "why": "Heavy and last, so your grip is still free for every lift before it.",
-          "exercises": [
-            {
-              "id": "farmer-carry",
-              "name": "Farmer Carry",
-              "sets": 3,
-              "reps": "40s",
-              "rest": "60s",
-              "zone": "benchDb",
-              "station": null,
-              "log": true,
-              "cue": "DRAFT, tell the note box what is wrong with it. Heaviest dumbbells you can hold for the time. Grip the handle dead in the middle so the dumbbell hangs level, squeeze hard, shoulders down, arms tight against your sides, and take short quick steps: long steps start the swing. Walk tall. When the time is easy, take the next dumbbell up.",
-              "progression": "time",
-              "timed": true,
-              "bodyweight": false,
-              "alts": [
-                {
-                  "id": "db-hold",
-                  "name": "DB Static Hold",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Heavy dumbbells held at your sides, standing still and tall for the seconds shown. Use this when the floor is too crowded to walk.",
-                  "timed": true,
-                  "bodyweight": false
-                },
-                {
-                  "id": "kb-farmer-carry",
-                  "name": "KB Farmer Carry",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Kettlebells instead, if the gym has them. Use this one when the dumbbells are taken, not when you want it heavier. They hang differently and swing a little, so the grip works harder at the same weight."
-                },
-                {
-                  "id": "kb-suitcase-hold",
-                  "name": "KB Suitcase Hold",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "One kettlebell in one hand, stand still and tall for the seconds shown. Use this if the floor is too crowded to walk."
-                },
-                {
-                  "id": "suitcase-carry",
-                  "name": "Suitcase Carry",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "One dumbbell only. Much harder on the side you are NOT carrying, because it has to stop you leaning. Swap hands each set."
-                }
-              ]
-            }
-          ]
-        }
-      ]
+     ]
     },
-    "up1": {
-      "scheduledOn": [
-        "tuesday"
-      ],
-      "name": "Upper 1",
-      "title": "Upper 1: chest first",
-      "warmup": [],
-      "cooldown": [
-        "thoracic"
-      ],
-      "$time": {
-        "sets": 24,
-        "fitMin": 75,
-        "fitPlus75thMin": 90,
-        "how": "minutes = 10 + 2.7 x sets, from his watch: 21 to 25 sets took 57 to 94 minutes (2026-09-28 to 10-11), and his first Pizarro session was about 26 sets in about 70 minutes (2026-11-18, his words). The slow 2026-08 sessions are left out."
+    {
+     "place": "Leg press",
+     "rest": 90,
+     "exercises": [
+      {
+       "id": "leg-press",
+       "name": "Leg press",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 140,
+        "r": 10,
+        "from": "140 kg × 9, 9 on December 24"
+       },
+       "basis": "your log",
+       "why": "More work for thighs and glutes without loading your back again.",
+       "how": "Feet shoulder width in the middle. Lower until your knees are near your chest and your lower back is still on the pad. Press without locking the knees hard.",
+       "backup": {
+        "id": "heavy-goblet-squat",
+        "name": "Goblet squat",
+        "start": { "w": 34, "r": 12 },
+        "how": "One dumbbell held at the chest. Sit straight down as deep as you can with your back flat."
+       }
       },
-      "blocks": [
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Lead lift, lateral raise in the rest",
-          "why": "Chest first, because the lift done first gains the most strength. The marker: from 27 kg dumbbells for 9 to the 32 kg pair for 8. Two or three lighter sets build up to the working weight, and that is the warm-up. And the lateral raise rides in its rest, with the dumbbells you are already standing at.",
-          "exercises": [
-            {
-              "id": "db-incline-press",
-              "name": "DB Incline Press",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": "bench",
-              "log": true,
-              "cue": "Bench one or two notches up from flat. Shoulder blades pulled back and down into the bench and kept there. Lower until you feel a stretch across the chest, pause one second, press up over your lower chest. Success: a stretch across the chest at the bottom, not a pinch at the front of the shoulder.",
-              "progression": "weight",
-              "rangeWidth": 2,
-              "formerIds": [
-                "db-bench-press"
-              ],
-              "alts": [
-                {
-                  "id": "bb-bench-press",
-                  "name": "BB Bench Press",
-                  "zone": "rack",
-                  "station": "rack",
-                  "cue": "Flat bench inside the rack. Set the safety pins at chest height BEFORE you load the bar, every time, because you train alone. Feet flat, grip a little wider than your shoulders, shoulder blades pulled back and down into the bench and kept there. Lower to your lower chest until it touches lightly, press up, same spot every rep. If you have to bounce it, it is too heavy."
-                },
-                {
-                  "id": "machine-chest-press",
-                  "name": "Incline Chest Press (plate-loaded, kg a side)",
-                  "zone": "machines",
-                  "station": "chest-press",
-                  "cue": "A press on a machine, moderate rather than heavy: the barbell bench is where the press gets pushed. Set the seat so the handles line up with the MIDDLE of your chest. Press out until the arms are straight without locking hard, then come back slowly until you feel the stretch. Shoulder blades stay pinned back against the pad. Plates load on each arm: log the plates on ONE side."
-                }
-              ]
-            },
-            {
-              "id": "db-lateral-raise",
-              "name": "DB Lateral Raise",
-              "sets": 3,
-              "reps": "12",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": null,
-              "log": true,
-              "cue": "Standing, a dumbbell in each hand at your sides, a small bend kept in the elbows. Lift both arms out SIDEWAYS, not forward, until your hands are level with your shoulders and no higher. Lead with the elbows, as if pouring from two jugs. Lower about twice as slowly as you lifted. Success: your shoulders do not rise toward your ears, and you can stop the weight dead at the top. If either fails, go lighter.",
-              "progression": "weight",
-              "rangeWidth": 8,
-              "alts": [
-                {
-                  "id": "kb-lateral-raise",
-                  "name": "KB Lateral Raise",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Same movement with the lightest kettlebells, held by the handle. Use them if the light dumbbells are gone."
-                },
-                {
-                  "id": "db-lateral-raise-seated",
-                  "name": "Seated DB Lateral Raise",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Same raise, sitting on the end of a bench. Sitting stops you swinging, so use it if the standing version keeps turning into a heave."
-                }
-              ],
-              "whyHere": "the lateral raise rides in its rest, with the dumbbells you are already standing at"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "More chest",
-          "why": "A second chest exercise, on the machine, to bring chest to twelve sets a week.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "pec-deck-fly",
-              "name": "Pec Fly Machine",
-              "sets": 3,
-              "reps": "10",
-              "rest": "60s",
-              "zone": "machines",
-              "station": "pec-deck",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Seat so the handles are at chest height. Elbows slightly bent and fixed. Bring the handles together in front of your chest, squeeze one second, open slowly until you feel the stretch across the chest.",
-              "alts": [
-                {
-                  "id": "db-fly",
-                  "name": "DB Fly",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Flat bench, a dumbbell in each hand, palms facing each other. Elbows slightly bent and fixed at that angle. Open your arms out to the sides until you feel the stretch across the chest, no lower, then bring them back together over it."
-                },
-                {
-                  "id": "plate-pec-fly",
-                  "name": "Pec Fly (plate-loaded, kg a side)",
-                  "zone": "machines",
-                  "station": "pec-fly-plate",
-                  "cue": "Same movement on the plate-loaded machine. Elbows slightly bent and fixed, bring the handles together, squeeze one second, open slowly. Log the plates on ONE side."
-                },
-                {
-                  "id": "cable-fly",
-                  "name": "Cable Fly",
-                  "zone": "cable",
-                  "station": "cable-adjustable",
-                  "cue": "Handles at shoulder height, step forward, bring your hands together in front of your chest with the elbows slightly bent. Open slowly."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Row, rear shoulders in the rest",
-          "why": "The back, on the plate-loaded high row. Log one side. The reverse fly rides in its rest, because dumbbells are allowed beside a plate-loaded machine: the backs of the shoulders that hold your posture.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "high-row",
-              "name": "High Row (plate-loaded, kg a side)",
-              "sets": 3,
-              "reps": "10",
-              "rest": "90s",
-              "zone": "machines",
-              "station": "high-row",
-              "progression": "weight",
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Log the plates on ONE side, as you wrote it. Chest on the pad, pull the handles down and back toward your ribs, squeeze your shoulder blades together for one second, let the arms go all the way straight.",
-              "alts": [
-                {
-                  "id": "low-row",
-                  "name": "Incline Low Row (plate-loaded, kg a side)",
-                  "zone": "machines",
-                  "station": "low-row",
-                  "cue": "Chest on the pad, pull the handles to your stomach, squeeze, arms straight at the bottom. Log one side."
-                },
-                {
-                  "id": "seated-cable-row",
-                  "name": "Seated Cable Row",
-                  "zone": "cable",
-                  "station": "cable-row",
-                  "cue": "Sit tall, pull the handle to your stomach, squeeze the shoulder blades, arms straight on the way back."
-                },
-                {
-                  "id": "plate-chest-row",
-                  "name": "Plate-Loaded Chest-Supported Row (kg a side)",
-                  "zone": "machines",
-                  "station": "plate-row",
-                  "cue": "Chest on the pad, pull the handles back until the elbows pass your body, squeeze the shoulder blades, arms straight at the front. Each arm has its own plates: log the plates on ONE side."
-                }
-              ]
-            },
-            {
-              "id": "db-reverse-fly",
-              "name": "DB Reverse Fly",
-              "zone": "machines",
-              "station": null,
-              "cue": "DRAFT, tell the note box what is wrong with it. Light dumbbells. Hinge forward until your chest is nearly level with the floor, arms hanging, a small bend in the elbows. Open your arms out to the sides until they are level with your shoulders, squeeze between the shoulder blades, lower slowly. Light and slow beats heavy and swung.",
-              "sets": 3,
-              "reps": "12",
-              "rest": "90s",
-              "rangeWidth": 6,
-              "alts": [
-                {
-                  "id": "face-pull",
-                  "name": "Face Pull",
-                  "zone": "cable",
-                  "station": "cable-adjustable",
-                  "cue": "Rope at face height, pull to your forehead, elbows high."
-                }
-              ],
-              "log": true,
-              "progression": "weight",
-              "whyHere": "the reverse fly rides in its rest, because dumbbells are allowed beside a plate-loaded machine"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Lats",
-          "why": "The pull of your swim stroke: the lats, from a full stretch at the top.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "lat-pulldown",
-              "name": "Lat Pulldown",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "cable",
-              "station": "cable-pulldown",
-              "progression": "weight",
-              "rangeWidth": 2,
-              "cue": "Sit tall with your thighs locked under the pad. Start with your arms fully straight so you feel the stretch down your sides. Pull your ELBOWS down toward your ribs and bring the bar to your upper chest. Let it back up slowly and all the way straight.",
-              "alts": [
-                {
-                  "id": "assisted-pullup",
-                  "name": "Assisted Pull-Up",
-                  "zone": "machines",
-                  "station": "assisted-pullup",
-                  "cue": "Counterweight set for 8 clean reps. Log the counterweight; it should go DOWN over time."
-                },
-                {
-                  "id": "plate-lat-pulldown",
-                  "name": "Plate-Loaded Lat Pulldown (kg a side)",
-                  "zone": "machines",
-                  "station": "plate-pulldown",
-                  "cue": "Thighs under the pads, pull the handles down to your upper chest, elbows down to the ribs, then let them rise until the arms are straight. Each arm has its own plates: log the plates on ONE side."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "alternate",
-          "label": "Arms, fixed EZ bars",
-          "why": "Overhead triceps and the curl with the fixed bars, taking turns: what you did on 28 Nov.",
-          "exercises": [
-            {
-              "name": "EZ Bar Overhead Extension (fixed bar)",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "cable",
-              "station": null,
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. One of the fixed EZ bars, standing or sitting tall. Bar overhead, arms straight. Bend only at the elbows to lower it behind your head, elbows pointing up, then straighten. Your 38 kg x 6 is the start.",
-              "alts": [
-                {
-                  "id": "db-overhead-tricep-extension",
-                  "name": "DB Overhead Tricep Extension",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "One dumbbell held in both hands overhead, same movement."
-                }
-              ],
-              "id": "ez-overhead-tricep-extension",
-              "log": true,
-              "progression": "weight"
-            },
-            {
-              "name": "EZ Bar Curl (fixed bar)",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "cable",
-              "station": null,
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. One of the fixed bars, straight or EZ. Elbows pinned to your sides, curl up without swinging your back, lower slowly. Your 38 kg bar x 8 is the start.",
-              "alts": [
-                {
-                  "id": "bicep-curl",
-                  "name": "DB Biceps Curl",
-                  "zone": "cable",
-                  "station": null,
-                  "cue": "Dumbbells, palms up, elbows still."
-                }
-              ],
-              "id": "bb-curl",
-              "log": true,
-              "progression": "weight",
-              "whyHere": "the curl with the fixed bars, taking turns"
-            }
-          ]
-        }
-      ]
-    },
-    "lo2": {
-      "scheduledOn": [
-        "wednesday"
-      ],
-      "name": "Lower 2",
-      "title": "Lower 2: hinge and glutes",
-      "warmup": [],
-      "cooldown": [
-        "hip90",
-        "pigeon"
-      ],
-      "$time": {
-        "sets": 21,
-        "fitMin": 67,
-        "fitPlus75thMin": 80,
-        "how": "minutes = 10 + 2.7 x sets, from his watch: 21 to 25 sets took 57 to 94 minutes (2026-09-28 to 10-11), and his first Pizarro session was about 26 sets in about 70 minutes (2026-11-18, his words). The slow 2026-08 sessions are left out."
-      },
-      "blocks": [
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Lead lift",
-          "why": "The hinge first, fresh, for the hamstrings and glutes. Two or three lighter sets build up to the working weight, and that is the warm-up.",
-          "exercises": [
-            {
-              "id": "romanian-deadlift",
-              "name": "BB Romanian Deadlift",
-              "sets": 3,
-              "reps": "8",
-              "rest": "3 min",
-              "zone": "rack",
-              "station": "rack",
-              "log": true,
-              "cue": "The heavy hinge. Breathe in and brace. Bar on your legs the whole way. Soft knees, FREEZE them, push your hips back until the backs of your thighs pull hard, about knee height. Squeeze your bum and drive the hips forward to stand. Lower back rounding means too far. No straps: when your grip goes first, use a mixed grip on the heavy sets (one palm toward you, one away), swapping hands each set.",
-              "progression": "weight",
-              "rangeWidth": 2,
-              "alts": [
-                {
-                  "id": "back-extension",
-                  "name": "45-Degree Back Extension",
-                  "zone": "machines",
-                  "station": "back-extension",
-                  "cue": "On the 45 degree pad. Hinge down and squeeze your bum to come up. Hug a plate for load."
-                },
-                {
-                  "id": "db-rdl",
-                  "name": "DB Romanian Deadlift",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Two heavy dumbbells in front of your thighs. Same hip push backward, same freeze in the knees."
-                },
-                {
-                  "id": "kb-swing",
-                  "name": "KB Swing",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Same hip snap, done fast. Hike the bell back between your legs, then SNAP the hips forward so the bell floats to chest height. Arms do nothing. Start at 16 kg. 3x12.",
-                  "sets": 3,
-                  "reps": "12"
-                },
-                {
-                  "id": "smith-rdl",
-                  "name": "Smith RDL",
-                  "zone": "smith",
-                  "station": "smith",
-                  "cue": "Bar on rails so it cannot drift away from your legs. Useful for grooving the hinge when you are tired."
-                },
-                {
-                  "id": "b-stance-rdl",
-                  "name": "B-Stance RDL",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Back toe lightly touching the floor for balance, but almost all the weight on the front leg. Much easier to balance, so you can load it heavier."
-                },
-                {
-                  "id": "single-leg-rdl",
-                  "name": "Single-Leg RDL",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "One dumbbell, in the hand OPPOSITE the standing leg. Stand on one leg with a soft knee, push the hips back and let the free leg travel straight back behind you as the dumbbell lowers down the standing shin. Stop when the hamstring of the standing leg pulls; do not chase the floor. Success: your hips stay level, no rolling open to the side. Hold the rack with your free hand if you wobble, that is not cheating. 8/leg."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Glutes, overhead press in the rest",
-          "why": "The glutes, heavy, on the plate-loaded hip thrust machine. The standing dumbbell overhead press rides in its rest: you press overhead most sessions, so it is in the week now.",
-          "exercises": [
-            {
-              "id": "machine-hip-thrust",
-              "name": "Hip Thrust Machine",
-              "sets": 3,
-              "reps": "10",
-              "rest": "2 min",
-              "zone": "machines",
-              "station": "hip-thrust-machine",
-              "log": true,
-              "cue": "DRAFT, tell the note box what is wrong with it. The plate-loaded one, not the pin stack. Back on the pad, belt or pad across the hip crease, feet flat. Drive the hips up until your thighs are level, ribs down, one second up and two down. First time: start light and work up until 10 feels hard.",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "alts": [
-                {
-                  "id": "smith-hip-thrust",
-                  "name": "Smith Hip Thrust",
-                  "zone": "smith",
-                  "station": "smith",
-                  "cue": "Bar low on the rails, a pad on your hip crease, upper back on a bench, feet flat about one and a half shoulder widths apart. Drive your hips up until your shins are vertical and your thighs level with the floor, no higher: ribs stay down. One second up, two seconds down, hips brush the floor between reps."
-                },
-                {
-                  "id": "back-extension",
-                  "name": "45-Degree Back Extension",
-                  "zone": "machines",
-                  "station": "back-extension",
-                  "cue": "On the 45 degree pad. Hinge down and squeeze your bum to come up. Hug a plate for load."
-                },
-                {
-                  "id": "db-step-up",
-                  "name": "DB Step-Up",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Bench at knee height, drive through the heel of the top foot. 8/leg."
-                },
-                {
-                  "id": "single-leg-glute-bridge",
-                  "name": "Single-Leg Glute Bridge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "On the floor. Lie on your back, one heel planted close to your butt, the other leg lifted and held straight out. Push through the planted heel and lift your hips until your body is a straight line from knee to shoulder, then lower slowly. Success looks like: you feel it in the back of the planted thigh and the butt cheek, not in your lower back. If you feel your lower back, your hips went too high. 3x12 each side.",
-                  "sets": 3,
-                  "reps": "12/side"
-                },
-                {
-                  "id": "sumo-goblet-squat",
-                  "name": "Sumo Goblet Squat",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "For when the hip thrust machine is taken. Feet wide, toes turned out, one heavy dumbbell at your chest. Sit straight down between your heels, knees pushed out over your toes, and squeeze your bum to stand."
-                }
-              ]
-            },
-            {
-              "name": "Standing DB Overhead Press",
-              "sets": 3,
-              "reps": "8",
-              "rest": "2 min",
-              "zone": "machines",
-              "station": null,
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Standing beside the hip thrust machine. Dumbbells at your shoulders, squeeze your bum and stomach so your back does not arch, press straight up, lower to ear height. Start a little under your 26 kg seated weight.",
-              "id": "db-overhead-press",
-              "log": true,
-              "alts": [
-                {
-                  "id": "bb-overhead-press",
-                  "name": "BB Overhead Press",
-                  "zone": "rack",
-                  "station": "rack",
-                  "cue": "Standing, bar on the front of your shoulders, squeeze your bum and stomach, press straight up and lock out over the middle of your foot. Log the total with the bar."
-                }
-              ],
-              "progression": "weight",
-              "whyHere": "the standing dumbbell overhead press rides in its rest"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Step-up, suitcase carry in the rest",
-          "why": "Your step-ups: one leg driving you up onto the bench. The suitcase carry rides in its rest with one of the same dumbbells.",
-          "exercises": [
-            {
-              "id": "db-step-up",
-              "name": "DB Step-Up",
-              "sets": 3,
-              "reps": "8/leg",
-              "rest": "2 min",
-              "zone": "benchDb",
-              "station": "bench",
-              "log": true,
-              "cue": "Box or bench at knee height, a dumbbell in each hand. Put your whole foot on top and drive up through that HEEL until you stand tall on it. The foot on the floor does not push off: lift it like a passenger. Lower slowly on the same leg. All reps on one leg, then the other. Success: your knee tracks over your toes and the top hip does not drop.",
-              "progression": "weight",
-              "rangeWidth": 7,
-              "firstWeight": {
-                "weight": 14,
-                "say": "First try: start with 14 kg dumbbells and work up until 8 a leg feels hard, about 2 left in the tank. Log that weight."
-              },
-              "alts": [
-                {
-                  "id": "bulgarian-split-squat",
-                  "name": "Bulgarian Split Squat",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Dumbbells hanging at your sides. Put the top of your back foot on the bench, laces down. Your front foot should be far enough forward that at the bottom your front shin is straight up and down, not leaning forward over your toes. Lower until your back knee is close to the floor. Drive up through the FRONT heel. The back leg is a kickstand, it does not push."
-                },
-                {
-                  "id": "reverse-lunge",
-                  "name": "Reverse Lunge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Dumbbells hanging at your sides, standing tall. Step straight BACKWARD, long enough that the back knee drops toward the floor and the front shin stays roughly vertical. Push through the FRONT heel to stand back up."
-                },
-                {
-                  "id": "walking-lunge",
-                  "name": "Walking Lunge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Step forward into each lunge and keep travelling. Harder on balance and on the front knee. 8/leg."
-                },
-                {
-                  "id": "heavy-goblet-squat",
-                  "name": "Heavy Goblet Squat",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Both legs at once when the bench is taken. One dumbbell held at your chest, sit deep and upright, drive up through the whole foot.",
-                  "reps": "10"
-                }
-              ]
-            },
-            {
-              "log": true,
-              "id": "suitcase-carry",
-              "name": "Suitcase Carry",
-              "sets": 3,
-              "reps": "40s",
-              "rest": "2 min",
-              "zone": "benchDb",
-              "station": null,
-              "progression": "time",
-              "timed": true,
-              "rangeWidth": 5,
-              "bodyweight": false,
-              "cue": "DRAFT, tell the note box what is wrong with it. One heavy dumbbell in one hand, walk tall without leaning toward it, 20 seconds a side. The free side of your body does the work.",
-              "alts": [],
-              "whyHere": "the suitcase carry rides in its rest with one of the same dumbbells"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "alternate",
-          "label": "Sideways and stomach",
-          "why": "The glutes that move the leg out to the side, on the low cable, then the hanging leg raise at the hang beside it, taking turns.",
-          "exercises": [
-            {
-              "id": "cable-hip-abduction",
-              "name": "Cable Hip Abduction",
-              "zone": "cable",
-              "station": "cable-adjustable",
-              "cue": "DRAFT, tell the note box what is wrong with it. Ankle strap on the low pulley. Stand side-on, the strapped leg the one farther from the cable, a hand on the frame. Sweep that leg out to the side, toes forward, hold one second, come back slowly. Small range is fine; your hips decide it.",
-              "sets": 3,
-              "reps": "12/side",
-              "rest": "60s",
-              "rangeWidth": 6,
-              "alts": [
-                {
-                  "id": "machine-hip-abduction",
-                  "name": "Hip Abduction Machine",
-                  "zone": "machines",
-                  "station": "hip-abduction",
-                  "cue": "Pads on the outside of your knees, push your legs apart. Sit tall with your back on the pad (his #107); leaning forward puts more of it on the glutes. Pick one and keep it every session, so the weights compare."
-                }
-              ],
-              "log": true,
-              "progression": "weight"
-            },
-            {
-              "id": "hanging-leg-raise",
-              "name": "Hanging Leg Raise",
-              "sets": 3,
-              "reps": "10",
-              "rest": "60s",
-              "zone": "cable",
-              "station": "cable-hang",
-              "log": true,
-              "cue": "DRAFT, tell the note box what is wrong with it. Hang from the bar, hands shoulder width, shoulders pulled down away from your ears. Brace your stomach, then lift your legs nearly straight until your feet reach hip height, curling your hips up at the top. Lower over two seconds without swinging. When ten clean reps are easy, lift higher.",
-              "progression": "reps",
-              "bodyweight": true,
-              "alts": [
-                {
-                  "id": "plank-shoulder-taps",
-                  "name": "Plank w/ Shoulder Taps",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "On the floor. High plank on your hands, feet wide apart for balance. Tap one hand to the opposite shoulder, put it back, tap with the other. Success looks like: your hips do not rock side to side as the hand leaves the floor. If they rock, put your feet wider. 3x10 each side.",
-                  "sets": 3,
-                  "reps": "10/side"
-                },
-                {
-                  "id": "band-pallof",
-                  "name": "Band Pallof Press",
-                  "zone": "rack",
-                  "station": "rack",
-                  "cue": "Band anchored at chest height on a rack post, stand sideways, both hands on the band at your chest. Press straight out and resist the twist, hold 2 seconds. Only if every cable column is taken: there is no way to record which band you used, so the number cannot move."
-                },
-                {
-                  "id": "hollow-hold",
-                  "name": "Hollow Hold",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Lower back pressed flat into the floor, arms overhead and legs straight and lifted, so your body makes a shallow banana. Bend the knees or keep arms at your sides if the back lifts. 3x20s.",
-                  "sets": 3,
-                  "reps": "20s"
-                },
-                {
-                  "id": "side-plank",
-                  "name": "Side Plank",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "On one forearm, body in a straight line from head to heels, hips lifted and held up. Drop to the knees if the hips sag. 3x30s per side.",
-                  "sets": 3,
-                  "reps": "30s/side"
-                }
-              ],
-              "rangeWidth": 5,
-              "whyHere": "the hanging leg raise at the hang beside it, taking turns"
-            }
-          ]
-        }
-      ]
-    },
-    "up2": {
-      "scheduledOn": [
-        "thursday"
-      ],
-      "name": "Upper 2",
-      "title": "Upper 2: chest and pull",
-      "warmup": [],
-      "cooldown": [
-        "thoracic"
-      ],
-      "$time": {
-        "sets": 21,
-        "fitMin": 67,
-        "fitPlus75thMin": 80,
-        "how": "minutes = 10 + 2.7 x sets, from his watch: 21 to 25 sets took 57 to 94 minutes (2026-09-28 to 10-11), and his first Pizarro session was about 26 sets in about 70 minutes (2026-11-18, his words). The slow 2026-08 sessions are left out."
-      },
-      "blocks": [
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Lead lift, lateral raise in the rest",
-          "why": "Chest first again, on the plate-loaded incline machine, where the shoulder is held steady. Two or three lighter sets build up to the working weight, and that is the warm-up. The lateral raise rides in its rest, because dumbbells are allowed beside a plate-loaded machine.",
-          "exercises": [
-            {
-              "id": "machine-chest-press",
-              "name": "Incline Chest Press (plate-loaded, kg a side)",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "machines",
-              "station": "chest-press",
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Log the plates on ONE side, as you wrote it. Set the seat so the handles start level with the top of your chest. Back flat on the pad, feet flat. Press up and forward until your arms are straight but not locked, then let the handles come back under control until you feel the stretch across your chest. Shoulders stay down and back against the pad the whole set.",
-              "alts": [
-                {
-                  "id": "db-incline-press",
-                  "name": "DB Incline Press",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Bench one or two notches up from flat. Shoulder blades pulled back and down into the bench and kept there. Lower until you feel a stretch across the chest, pause one second, press up over your lower chest. Success: a stretch across the chest at the bottom, not a pinch at the front of the shoulder.",
-                  "sets": 3,
-                  "reps": "8",
-                  "rest": "90s"
-                }
-              ]
-            },
-            {
-              "id": "db-lateral-raise",
-              "name": "DB Lateral Raise",
-              "sets": 3,
-              "reps": "12",
-              "rest": "90s",
-              "zone": "machines",
-              "station": null,
-              "log": true,
-              "progression": "weight",
-              "rangeWidth": 6,
-              "cue": "Dumbbells at your sides, raise out to shoulder height, lower slowly.",
-              "whyHere": "The lateral raise rides in its rest",
-              "alts": []
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Vertical pull",
-          "why": "The pull-up machine: the lats, the main engine of your swim stroke.",
-          "exercises": [
-            {
-              "id": "assisted-pullup",
-              "name": "Assisted Pull-Up",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "machines",
-              "station": "assisted-pullup",
-              "log": true,
-              "cue": "Set the counterweight so you get 6 clean reps: full hang with straight arms at the bottom, chin over the bar at the top. Log the COUNTERWEIGHT, and remember it is the one number here that should go DOWN over time. When 6 feels easy, take 5 kg of assistance off.",
-              "progression": "weight",
-              "rangeWidth": 2,
-              "alts": [
-                {
-                  "id": "band-assisted-pullup",
-                  "name": "Band-Assisted Pull-Up",
-                  "zone": "rack",
-                  "station": "rack-pullup-bar",
-                  "cue": "Loop a band over the bar on top of the rack, pull one end through the other, and put one knee in the loop. Hands a little wider than your shoulders. Pull your elbows down toward your ribs until your chin is over the bar, then lower slowly to straight arms. Same band every time; when 10 is easy, use a lighter band."
-                },
-                {
-                  "id": "lat-pulldown",
-                  "name": "Lat Pulldown",
-                  "zone": "cable",
-                  "station": "cable-pulldown",
-                  "cue": "Sit tall with your thighs locked under the pad. Start with your arms fully straight so you feel the stretch down your sides. Pull your ELBOWS down toward your ribs rather than thinking about your hands, and bring the bar to your upper chest. Let it back up slowly and all the way straight."
-                },
-                {
-                  "id": "db-pullover",
-                  "name": "DB Pullover",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "reps": "12",
-                  "cue": "For when every pull-up bar and pulldown is taken. Lie across a bench, one dumbbell held in both hands over your chest, arms nearly straight. Lower it behind your head until you feel the stretch under your armpits, then pull it back over your chest with the same straight arms. Lats, the same muscles as the pull-up."
-                },
-                {
-                  "id": "plate-lat-pulldown",
-                  "name": "Plate-Loaded Lat Pulldown (kg a side)",
-                  "zone": "machines",
-                  "station": "plate-pulldown",
-                  "cue": "Thighs under the pads, pull the handles down to your upper chest, elbows down to the ribs, then let them rise until the arms are straight. Each arm has its own plates: log the plates on ONE side."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Row at the rack, hammer curl in the rest",
-          "why": "The barbell row, the way you did it on 24 Nov, for the middle of the back. And the hammer curl rides in its rest, dumbbells carried to the rack.",
-          "exercises": [
-            {
-              "id": "bb-row",
-              "name": "BB Row",
-              "zone": "rack",
-              "station": "rack",
-              "cue": "DRAFT, tell the note box what is wrong with it. Same hinge as the RDL: knees soft, chest over the bar, back flat. Pull the bar to your lower ribs, elbows back, squeeze the shoulder blades together for a moment, lower under control. If your back rounds or you stand up to move it, the weight is too heavy. Log the total with the bar.",
-              "sets": 3,
-              "reps": "8",
-              "rest": "2 min",
-              "rangeWidth": 2,
-              "alts": [
-                {
-                  "id": "db-single-arm-row",
-                  "name": "DB Single-Arm Row",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "One hand and knee on the bench, pull the dumbbell to your hip. 8 an arm."
-                },
-                {
-                  "id": "chest-supported-row",
-                  "name": "Chest-Supported DB Row",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Chest on an incline bench, a dumbbell in each hand, pull both to your ribs. Log one dumbbell's weight."
-                },
-                {
-                  "id": "plate-chest-row",
-                  "name": "Plate-Loaded Chest-Supported Row (kg a side)",
-                  "zone": "machines",
-                  "station": "plate-row",
-                  "cue": "Chest on the pad, pull the handles back until the elbows pass your body, squeeze the shoulder blades, arms straight at the front. Each arm has its own plates: log the plates on ONE side."
-                }
-              ],
-              "log": true,
-              "progression": "weight"
-            },
-            {
-              "log": true,
-              "id": "db-hammer-curl",
-              "name": "DB Hammer Curl",
-              "sets": 3,
-              "reps": "10",
-              "rest": "90s",
-              "zone": "rack",
-              "station": null,
-              "progression": "weight",
-              "rangeWidth": 4,
-              "cue": "DRAFT, tell the note box what is wrong with it. Palms facing each other, elbows at your sides, curl up without swinging, lower slowly.",
-              "alts": [],
-              "whyHere": "the hammer curl rides in its rest, dumbbells carried to the rack"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Overhead press, rear shoulders in the rest",
-          "why": "The standing barbell press, in the same rack, which you have added on your own twice. The reverse fly rides in its rest for posture.",
-          "exercises": [
-            {
-              "name": "BB Overhead Press",
-              "sets": 3,
-              "reps": "6",
-              "rest": "2 min",
-              "zone": "rack",
-              "station": "rack",
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Standing, bar on the front of your shoulders, hands just outside them. Squeeze your bum and stomach so your lower back does not arch. Press straight up and move your head back out of the way, then through once the bar passes your forehead. Lock out over the middle of your foot. Log the total with the bar (15 kg a side = 50).",
-              "alts": [
-                {
-                  "id": "db-seated-ohp",
-                  "name": "Seated DB Shoulder Press",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Bench upright, dumbbells at your shoulders, press up until the arms are straight, lower to ear height."
-                }
-              ],
-              "id": "bb-overhead-press",
-              "log": true,
-              "progression": "weight"
-            },
-            {
-              "id": "db-reverse-fly",
-              "name": "DB Reverse Fly",
-              "zone": "rack",
-              "station": null,
-              "cue": "DRAFT, tell the note box what is wrong with it. Light dumbbells. Hinge forward until your chest is nearly level with the floor, arms hanging, a small bend in the elbows. Open your arms out to the sides until they are level with your shoulders, squeeze between the shoulder blades, lower slowly. Light and slow beats heavy and swung.",
-              "sets": 3,
-              "reps": "12",
-              "rest": "90s",
-              "rangeWidth": 6,
-              "alts": [
-                {
-                  "id": "face-pull",
-                  "name": "Face Pull",
-                  "zone": "cable",
-                  "station": "cable-adjustable",
-                  "cue": "Rope at face height, pull to your forehead, elbows high."
-                }
-              ],
-              "log": true,
-              "progression": "weight",
-              "whyHere": "the reverse fly rides in its rest for posture"
-            }
-          ]
-        }
-      ]
-    },
-    "lo3": {
-      "scheduledOn": [
-        "friday"
-      ],
-      "name": "Lower 3",
-      "title": "Lower 3: full range",
-      "warmup": [],
-      "cooldown": [
-        "hip90"
-      ],
-      "$time": {
-        "sets": 18,
-        "fitMin": 59,
-        "fitPlus75thMin": 70,
-        "how": "minutes = 10 + 2.7 x sets, from his watch: 21 to 25 sets took 57 to 94 minutes (2026-09-28 to 10-11), and his first Pizarro session was about 26 sets in about 70 minutes (2026-11-18, his words). The slow 2026-08 sessions are left out."
-      },
-      "blocks": [
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Lead lift",
-          "why": "Depth first: heels raised, a pause at the bottom. Full squats grew the glutes about three times as much as half squats in one study. Two or three lighter sets build up to the working weight, and that is the warm-up.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "heavy-goblet-squat",
-              "name": "Heavy Goblet Squat",
-              "sets": 3,
-              "reps": "10",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": null,
-              "progression": "weight",
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Heels on small plates, a dumbbell held upright at your chest. Sit straight down between your feet as deep as you can with a flat back, pause one second at the bottom, stand. Depth is the point of this one.",
-              "alts": []
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Hips, overhead press in the rest",
-          "why": "The deep side-to-side squat, for hip range and the inner thighs. The seated dumbbell overhead press rides in its rest on the bench beside you: your own pairing of 26 Nov.",
-          "exercises": [
-            {
-              "log": true,
-              "id": "cossack-squat",
-              "name": "Cossack Squat",
-              "sets": 3,
-              "reps": "6/side",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": null,
-              "progression": "weight",
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Feet very wide, toes slightly out, a dumbbell held at your chest. Sit down over ONE leg until that thigh is deep, the other leg straight with its toes pointing up. Heel of the bent leg stays down. Stand back up through the middle and go to the other side. Start with no weight or a light dumbbell; depth first.",
-              "alts": [
-                {
-                  "id": "db-lateral-lunge",
-                  "name": "DB Lateral Lunge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Step wide to one side, sit back over that leg with the other straight, push back to standing. Less depth than the Cossack."
-                }
-              ]
-            },
-            {
-              "name": "Seated DB Overhead Press",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": "bench",
-              "rangeWidth": 2,
-              "cue": "DRAFT, tell the note box what is wrong with it. Bench upright. Dumbbells at your shoulders, palms forward. Press up until your arms are straight, lower to ear height. Back stays on the pad. Your 26 kg x 8 is the start.",
-              "id": "db-seated-ohp",
-              "log": true,
-              "alts": [
-                {
-                  "id": "db-overhead-press",
-                  "name": "Standing DB Overhead Press",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "For when the bench is taken. Standing, dumbbells at your shoulders, palms forward. Squeeze your bum and tighten your stomach before you press so your lower back does not arch. Press straight up, lower to ear height."
-                }
-              ],
-              "progression": "weight",
-              "whyHere": "the seated dumbbell overhead press rides in its rest on the bench beside you"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "fill",
-          "label": "Chest, single-leg RDL in the rest",
-          "why": "A third chest session, short, with the dumbbells at the bench. And the single-leg RDL rides in its rest, one dumbbell beside the bench.",
-          "exercises": [
-            {
-              "id": "db-incline-press",
-              "name": "DB Incline Press",
-              "sets": 3,
-              "reps": "8",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": "bench",
-              "log": true,
-              "cue": "Bench one or two notches up from flat. Shoulder blades pulled back and down into the bench and kept there. Lower until you feel a stretch across the chest, pause one second, press up over your lower chest. Success: a stretch across the chest at the bottom, not a pinch at the front of the shoulder.",
-              "progression": "weight",
-              "rangeWidth": 2,
-              "formerIds": [
-                "db-bench-press"
-              ],
-              "alts": [
-                {
-                  "id": "bb-bench-press",
-                  "name": "BB Bench Press",
-                  "zone": "rack",
-                  "station": "rack",
-                  "cue": "Flat bench inside the rack. Set the safety pins at chest height BEFORE you load the bar, every time, because you train alone. Feet flat, grip a little wider than your shoulders, shoulder blades pulled back and down into the bench and kept there. Lower to your lower chest until it touches lightly, press up, same spot every rep. If you have to bounce it, it is too heavy."
-                },
-                {
-                  "id": "machine-chest-press",
-                  "name": "Incline Chest Press (plate-loaded, kg a side)",
-                  "zone": "machines",
-                  "station": "chest-press",
-                  "cue": "A press on a machine, moderate rather than heavy: the barbell bench is where the press gets pushed. Set the seat so the handles line up with the MIDDLE of your chest. Press out until the arms are straight without locking hard, then come back slowly until you feel the stretch. Shoulder blades stay pinned back against the pad. Plates load on each arm: log the plates on ONE side."
-                }
-              ]
-            },
-            {
-              "id": "single-leg-rdl",
-              "name": "Single-Leg RDL",
-              "sets": 3,
-              "reps": "8/leg",
-              "rest": "90s",
-              "zone": "benchDb",
-              "station": null,
-              "log": true,
-              "cue": "One dumbbell, in the hand OPPOSITE the standing leg, the other hand on a bench or rack. Soft standing knee, push the hips back and let the free leg travel straight back as the dumbbell lowers down the standing shin. Stop when that hamstring pulls; do not chase the floor. Hips stay level. Holding on is the point: your hamstring decides the weight, not your balance.",
-              "progression": "weight",
-              "rangeWidth": 5,
-              "alts": [
-                {
-                  "id": "db-rdl",
-                  "name": "DB RDL",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "Both feet down, a dumbbell in each hand: the same hinge without the balance. Use it on a day one leg feels off."
-                }
-              ],
-              "whyHere": "the single-leg RDL rides in its rest, one dumbbell beside the bench"
-            }
-          ]
-        },
-        {
-          "role": "main",
-          "pairing": "sequence",
-          "label": "Glutes",
-          "why": "The glutes alone, heavy: the second hip thrust of the week, on the hip thrust machine.",
-          "exercises": [
-            {
-              "id": "machine-hip-thrust",
-              "name": "Hip Thrust Machine",
-              "sets": 3,
-              "reps": "10",
-              "rest": "2 min",
-              "zone": "machines",
-              "station": "hip-thrust-machine",
-              "log": true,
-              "cue": "DRAFT, tell the note box what is wrong with it. The plate-loaded one, not the pin stack. Back on the pad, belt or pad across the hip crease, feet flat. Drive the hips up until your thighs are level, ribs down, one second up and two down. First time: start light and work up until 10 feels hard.",
-              "progression": "weight",
-              "rangeWidth": 4,
-              "alts": [
-                {
-                  "id": "smith-hip-thrust",
-                  "name": "Smith Hip Thrust",
-                  "zone": "smith",
-                  "station": "smith",
-                  "cue": "Bar low on the rails, a pad on your hip crease, upper back on a bench, feet flat about one and a half shoulder widths apart. Drive your hips up until your shins are vertical and your thighs level with the floor, no higher: ribs stay down. One second up, two seconds down, hips brush the floor between reps."
-                },
-                {
-                  "id": "back-extension",
-                  "name": "45-Degree Back Extension",
-                  "zone": "machines",
-                  "station": "back-extension",
-                  "cue": "On the 45 degree pad. Hinge down and squeeze your bum to come up. Hug a plate for load."
-                },
-                {
-                  "id": "db-step-up",
-                  "name": "DB Step-Up",
-                  "zone": "benchDb",
-                  "station": "bench",
-                  "cue": "Bench at knee height, drive through the heel of the top foot. 8/leg."
-                },
-                {
-                  "id": "single-leg-glute-bridge",
-                  "name": "Single-Leg Glute Bridge",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "On the floor. Lie on your back, one heel planted close to your butt, the other leg lifted and held straight out. Push through the planted heel and lift your hips until your body is a straight line from knee to shoulder, then lower slowly. Success looks like: you feel it in the back of the planted thigh and the butt cheek, not in your lower back. If you feel your lower back, your hips went too high. 3x12 each side.",
-                  "sets": 3,
-                  "reps": "12/side"
-                },
-                {
-                  "id": "sumo-goblet-squat",
-                  "name": "Sumo Goblet Squat",
-                  "zone": "benchDb",
-                  "station": null,
-                  "cue": "For when the hip thrust machine is taken. Feet wide, toes turned out, one heavy dumbbell at your chest. Sit straight down between your heels, knees pushed out over your toes, and squeeze your bum to stand."
-                }
-              ]
-            }
-          ]
-        }
-      ]
+      {
+       "id": "bicep-curl",
+       "name": "Dumbbell curl",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 20,
+        "r": 10,
+        "from": "20 kg × 10, three sets, on December 24"
+       },
+       "basis": "your log",
+       "why": "Biceps. Your own pairing from the December 24 note: curls with the leg press.",
+       "how": "Palms up, elbows still at your sides. Up without swinging, down slowly.",
+       "backup": {
+        "id": "bb-curl",
+        "name": "EZ bar curl (fixed bar)",
+        "start": { "w": 38, "r": 9 },
+        "how": "One of the fixed bars. Elbows at your sides, no swinging."
+       }
+      }
+     ]
     }
+   ]
+  },
+  "w2": {
+   "title": "Deadlift day",
+   "blocks": [
+    {
+     "place": "Squat rack",
+     "rest": 120,
+     "exercises": [
+      {
+       "id": "romanian-deadlift",
+       "name": "Romanian deadlift",
+       "sets": 3,
+       "reps": [6, 10],
+       "start": {
+        "w": 90,
+        "r": 6,
+        "from": "80 kg × 9 and 100 kg × 5 on December 17"
+       },
+       "basis": "research",
+       "why": "Back of the thighs and glutes, trained while stretched, which builds a different part of the thigh than the leg curl does. That is why the program has both.",
+       "how": "Bar against your legs the whole way. Soft knees that do not move, hips back until the back of your thighs pulls hard, then stand. A rounding back means too far. If your hands give out before your legs, use lifting straps; they are cheap and they are not cheating.",
+       "backup": {
+        "id": "db-rdl",
+        "name": "Dumbbell Romanian deadlift",
+        "start": { "w": 36, "r": 10 },
+        "how": "The heaviest pair in front of your thighs. Same hips back, same still knees."
+       }
+      },
+      {
+       "id": "db-lateral-raise",
+       "name": "Lateral raise",
+       "sets": 3,
+       "reps": [12, 20],
+       "start": {
+        "w": 10,
+        "r": 15,
+        "from": "10 kg × 15, three sets, on December 24"
+       },
+       "basis": "common practice",
+       "why": "Second time in the rotation: shoulders need more than one go to grow, and this costs the deadlift nothing but a little grip.",
+       "how": "A dumbbell in each hand, elbows a little bent. Lift out to the sides to shoulder height, lower slowly. If your shoulders climb toward your ears, go lighter.",
+       "backup": {
+        "id": "kb-lateral-raise",
+        "name": "Kettlebell lateral raise, one arm at a time",
+        "start": { "w": null, "r": 12 },
+        "how": "Hold the rack with the other hand and lean out a little. If only the 10s are taken, use the 9s and stay with the dumbbells."
+       }
+      }
+     ]
+    },
+    {
+     "place": "Squat rack, same bar",
+     "rest": 120,
+     "exercises": [
+      {
+       "id": "bb-overhead-press",
+       "name": "Standing press",
+       "sets": 3,
+       "reps": [6, 10],
+       "start": {
+        "w": 50,
+        "r": 6,
+        "from": "50 kg × 6 on December 7, 55 kg × 5 on December 16"
+       },
+       "basis": "your log",
+       "why": "Main lift for the shoulders. You keep choosing it on your own, so it is in the plan now.",
+       "how": "Bar on the front of the shoulders. Squeeze your glutes and stomach, press straight up, finish over the middle of your feet.",
+       "backup": {
+        "id": "db-seated-ohp",
+        "name": "Seated dumbbell press",
+        "start": { "w": 26, "r": 8 },
+        "how": "Bench upright, dumbbells at the shoulders, press up, lower to ear height."
+       }
+      },
+      {
+       "id": "heavy-goblet-squat",
+       "name": "Goblet squat",
+       "sets": 3,
+       "reps": [10, 15],
+       "start": {
+        "w": 34,
+        "r": 11,
+        "from": "34 kg × 11, three sets, on December 17"
+       },
+       "basis": "your log",
+       "why": "A deep squat for hips and glutes with light weight on the back. You paired it with the press yourself on November 27.",
+       "how": "One dumbbell at the chest. Sit straight down as deep as you can, pause a second at the bottom, let the hips open.",
+       "backup": {
+        "id": "sumo-goblet-squat",
+        "name": "Sumo goblet squat",
+        "start": { "w": 36, "r": 10 },
+        "how": "Feet wide, toes out, dumbbell at the chest. Sit down between your heels, knees out over the toes."
+       }
+      }
+     ]
+    },
+    {
+     "place": "Lat pulldown with plates",
+     "rest": 90,
+     "exercises": [
+      {
+       "id": "plate-lat-pulldown",
+       "name": "Lat pulldown with plates",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 40,
+        "r": 10,
+        "from": "a guess to start from: the December 11 note does not say if 80 was one side or both"
+       },
+       "basis": "your log",
+       "why": "Pulling from above, for the width of your back. The plate machine, because dumbbells and floor space are allowed next to it.",
+       "how": "Thighs under the pads. Pull the elbows down to your ribs, let the arms go all the way straight. Load both sides the same; the number is one side. If the first set is easy, add 10 a side.",
+       "backup": {
+        "id": "high-row",
+        "name": "High row with plates",
+        "start": { "w": 35, "r": 9 },
+        "how": "Chest on the pad. Pull the elbows down and back, squeeze, let the arms go long. Load both sides the same; the number is one side."
+       }
+      },
+      {
+       "id": "pushup",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": [10, 20],
+       "load": "body",
+       "start": {
+        "w": null,
+        "r": 15,
+        "from": "18, 15 and 15 in October"
+       },
+       "basis": "research",
+       "why": "Chest and triceps, right on the floor beside the machine. Pushing after pulling, so the back rests. Hard push-ups build the chest like a light bench press does.",
+       "how": "Hands a little wider than the shoulders, body in one line. Chest nearly to the floor every time. When 20 is easy, put your feet on a bench.",
+       "backup": {
+        "id": "db-flat-press",
+        "name": "Dumbbell bench press",
+        "start": { "w": 28, "r": 10 },
+        "how": "Flat bench. Lower until you feel a stretch across the chest, press up."
+       }
+      }
+     ]
+    },
+    {
+     "place": "Cables",
+     "rest": 90,
+     "exercises": [
+      {
+       "id": "tricep-pushdown",
+       "name": "Triceps pushdown",
+       "sets": 3,
+       "reps": [10, 15],
+       "start": {
+        "w": 32.9,
+        "r": 11,
+        "from": "32.9 kg × 11, 11, 10 on December 24"
+       },
+       "basis": "your log",
+       "why": "Triceps, the back of the arm. Your own pairing from the December 24 note: this with the carry.",
+       "how": "Elbows pinned to your sides. Push down until the arms are straight, squeeze, back up slowly.",
+       "backup": {
+        "id": "ez-overhead-tricep-extension",
+        "name": "EZ bar overhead extension (fixed bar)",
+        "start": { "w": null, "r": 12 },
+        "how": "Bar overhead, bend only at the elbows to lower it behind your head, then straighten. Pick a bar you could lift 12 times."
+       }
+      },
+      {
+       "id": "farmer-carry",
+       "name": "Farmer carry with plates",
+       "sets": 3,
+       "reps": [40, 60],
+       "unit": "s",
+       "start": {
+        "w": 20,
+        "r": 40,
+        "from": "20 kg plates, 40 seconds, on December 24"
+       },
+       "basis": "common practice",
+       "why": "Grip, stomach and posture while you walk. Nobody has a study that says how much is right, so it stays short and last.",
+       "how": "One 20 kg plate in each hand by the handles. Tall, shoulders down, short quick steps. The number is seconds. It stops at 60: after that, walk slower.",
+       "backup": {
+        "id": "hanging-leg-raise",
+        "name": "Hanging knee raise",
+        "start": { "w": null, "r": 9 },
+        "how": "Hang from the handles on top of the cable station. Knees to hip height, no swinging.",
+        "load": "body",
+        "reps": [8, 15]
+       },
+       "cap": 20
+      }
+     ]
+    }
+   ]
+  },
+  "w3": {
+   "title": "Hip thrust day",
+   "blocks": [
+    {
+     "place": "Hip thrust machine, the one with the pin",
+     "rest": 120,
+     "exercises": [
+      {
+       "id": "pin-hip-thrust",
+       "name": "Hip thrust machine (pin)",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 57,
+        "r": 10,
+        "from": "57 kg × 10, three sets, on November 26"
+       },
+       "basis": "research",
+       "why": "Glutes. It grows them about as much as squatting does and puts almost nothing on your back, so it can sit next to the squat day.",
+       "how": "Pad across the crease of the hips, feet flat. Push the hips up until the thighs are level, hold a second, lower slowly. If 10 is easy, add 5 kg each set until it is hard: in November you did this one last, now it is first.",
+       "backup": {
+        "id": "db-hip-thrust",
+        "name": "Dumbbell hip thrust",
+        "start": { "w": 36, "r": 11 },
+        "how": "Shoulders on a bench, dumbbell on the hips. Up until the thighs are level, hold a second."
+       }
+      },
+      {
+       "id": "plank-shoulder-taps",
+       "name": "Plank with shoulder taps",
+       "sets": 3,
+       "reps": [10, 20],
+       "start": {
+        "w": null,
+        "r": 15,
+        "from": "15 on November 19"
+       },
+       "load": "body",
+       "basis": "common practice",
+       "why": "Stomach, second time in the rotation. On the floor beside the machine, so there is nothing to carry over.",
+       "how": "Hands under the shoulders, feet wide. Tap one shoulder, then the other, without letting the hips rock. The number is taps on each side.",
+       "backup": {
+        "id": "dead-bug",
+        "name": "Dead bug",
+        "start": { "w": null, "r": 10 },
+        "load": "body",
+        "how": "On your back, arms up, knees up. Reach one arm and the opposite leg out slowly, lower back flat on the floor. The number is each side."
+       }
+      }
+     ]
+    },
+    {
+     "place": "Incline bench",
+     "rest": 120,
+     "exercises": [
+      {
+       "id": "db-incline-press",
+       "name": "Dumbbell incline press",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 28,
+        "r": 11,
+        "from": "28 kg × 10, 10, 10 on December 18"
+       },
+       "basis": "your log",
+       "why": "Main lift for the chest. You did three tens at 28 kg. At three twelves come the 30s. Dumbbells let the shoulder move the way it wants, and the bar bothered yours.",
+       "how": "Bench one or two notches up. Shoulder blades back and down. Lower until you feel a stretch across the chest, press up.",
+       "backup": {
+        "id": "machine-chest-press",
+        "name": "Incline chest press machine",
+        "start": { "w": 35, "r": 9 },
+        "how": "Handles level with the middle of your chest. Load both sides the same; the number is one side."
+       }
+      },
+      {
+       "id": "chest-supported-row",
+       "name": "Dumbbell row on the bench",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 28,
+        "r": 11,
+        "from": "28 kg × 10, 11, 10 on December 4"
+       },
+       "basis": "research",
+       "why": "Same bench, same dumbbells: press, turn around, row. Push and pull together cost each other little and save the most time. The bench holds you up, so your lower back rests.",
+       "how": "Chest on the incline bench, a dumbbell in each hand. Pull both to your ribs, squeeze, lower until the arms are straight.",
+       "backup": {
+        "id": "plate-chest-row",
+        "name": "Chest-supported row machine",
+        "start": { "w": 35, "r": 10 },
+        "how": "Chest on the pad, pull until the elbows pass your body. Load both sides the same; the number is one side."
+       }
+      }
+     ]
+    },
+    {
+     "place": "Same bench, open floor",
+     "rest": 90,
+     "exercises": [
+      {
+       "id": "single-leg-rdl",
+       "name": "Single-leg deadlift",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 16,
+        "r": 9,
+        "from": "16 kg × 8 each leg on November 26"
+       },
+       "basis": "your log",
+       "why": "Glutes, balance and hips one leg at a time, the part you said you want for moving well. You like it because it goes with anything.",
+       "how": "One dumbbell, in the hand opposite the standing leg. Hips back, free leg straight behind you, hips level. Hold the bench if you wobble. The number is for each leg.",
+       "backup": {
+        "id": "db-step-up",
+        "name": "Dumbbell step-up",
+        "start": { "w": 14, "r": 8 },
+        "how": "Bench at knee height, a dumbbell in each hand. Push through the heel of the top foot. The number is for each leg."
+       }
+      },
+      {
+       "id": "db-reverse-fly",
+       "name": "Reverse fly",
+       "sets": 3,
+       "reps": [12, 20],
+       "start": {
+        "w": 10,
+        "r": 13,
+        "from": "10 kg × 12 on December 16"
+       },
+       "basis": "common practice",
+       "why": "Posture work again, second time in the rotation.",
+       "how": "Chest on the incline bench if your back is tired, or hinge forward. Open the arms to shoulder height, squeeze, lower slowly.",
+       "backup": {
+        "id": "face-pull",
+        "name": "Face pull (rope)",
+        "start": { "w": null, "r": 15 },
+        "how": "Rope at face height. Pull it to your forehead with the elbows high, then back slowly. First time: pick a weight you could pull 18 times."
+       }
+      }
+     ]
+    },
+    {
+     "place": "Pin machines, same row",
+     "rest": 90,
+     "exercises": [
+      {
+       "id": "leg-curl",
+       "name": "Seated leg curl",
+       "sets": 3,
+       "reps": [10, 15],
+       "start": {
+        "w": 54,
+        "r": 10,
+        "from": "54 kg × 10, three sets, on December 10"
+       },
+       "basis": "research",
+       "why": "Back of the thigh, bending the knee, which the deadlift never does. Seated grew more muscle than lying down when both were tested.",
+       "how": "Pad low on the calves, thigh pad snug. Curl down and under, pause, let it back slowly.",
+       "backup": {
+        "id": "seated-leg-curl-2",
+        "name": "The other seated leg curl",
+        "start": { "w": null, "r": 12 },
+        "how": "This one may count in pounds. Pick a weight you could curl 12 times and write it down."
+       }
+      },
+      {
+       "id": "machine-hip-abduction",
+       "name": "Hip abduction machine",
+       "sets": 3,
+       "reps": [12, 20],
+       "start": {
+        "w": 54,
+        "r": 15,
+        "from": "54 kg × 14 on December 11"
+       },
+       "basis": "your log",
+       "why": "Side of the hip: the sideways work and the hip opening you asked for. It stands two machines from the leg curl. If somebody takes one, finish the other first.",
+       "how": "Pads outside the knees, back on the pad, push the legs apart, close slowly. Sit the same way every time so the weights compare.",
+       "backup": {
+        "id": "cable-hip-abduction",
+        "name": "Cable hip abduction",
+        "start": { "w": null, "r": 12 },
+        "how": "Ankle strap on the low pulley, stand side-on, sweep the far leg out. First time: pick a light weight."
+       }
+      }
+     ]
+    }
+   ]
   }
+ },
+ "rules": [
+  {
+   "title": "The order",
+   "text": "Three workouts, always in this order: squat, deadlift, hip thrust, squat again. Five mornings a week. Miss a morning and the next one simply waits for you."
+  },
+  {
+   "title": "The pairs",
+   "text": "Every stop is a superset: a big lift and a smaller one in the same spot. One set of each, rest, three rounds. The rest is 2 minutes at the heavy stops and 90 seconds at the others."
+  },
+  {
+   "title": "How hard",
+   "text": "Stop each set when you could still do one or two more clean reps."
+  },
+  {
+   "title": "When the weight goes up",
+   "text": "Reach the top number of reps in all three sets and the next workout has the next weight up. Until then it asks for one more rep than your lowest set. The app works it out from what you did."
+  },
+  {
+   "title": "If you are short on time",
+   "text": "Do two rounds instead of three at the third and fourth stops. That is 20 sets, and every lift still gets done."
+  },
+  {
+   "title": "What can change",
+   "text": "Pain, or a machine that is gone. Anything else gets written down and waits for the end of March."
+  }
+ ],
+ "sources": [
+  {
+   "claim": "Whole-body workouts build as much strength and muscle as splitting the body by days, when the total work is the same.",
+   "limit": "14 studies, 392 people.",
+   "name": "Ramos-Campo 2024",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/38595233/"
+  },
+  {
+   "claim": "More weekly sets for a muscle means more muscle and strength, with less and less extra for each added set.",
+   "limit": "67 studies, 2,058 people.",
+   "name": "Pelland 2025",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/41343037/"
+  },
+  {
+   "claim": "Supersets take about a third less time. Pairs that work opposite muscles lose no work, pairs that work the same muscle do.",
+   "limit": "19 studies, 313 people, but only 3 studies ran for weeks.",
+   "name": "Zhang 2025",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/39903375/"
+  },
+  {
+   "claim": "Supersets can cost a little pulling strength: over 10 weeks the pulldown went up 5 kg less. Leg press, bench press and muscle came out the same.",
+   "limit": "One trial. You save the time at every workout, so the trade is worth it.",
+   "name": "Iversen 2024",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/39072654/"
+  },
+  {
+   "claim": "The lift you do first is the one that gets stronger fastest.",
+   "limit": "11 studies. It made no difference to muscle size.",
+   "name": "Nunes 2021",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/32077380/"
+  },
+  {
+   "claim": "Adding reps works as well as adding weight.",
+   "limit": "38 people, 8 weeks, legs only.",
+   "name": "Plotkin 2022",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/36199287/"
+  },
+  {
+   "claim": "Going until you fail built no more muscle than stopping short of it.",
+   "limit": "15 studies. How short is the best is not settled, so one or two reps is a middle choice.",
+   "name": "Refalo 2023",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/36334240/"
+  },
+  {
+   "claim": "Machines build as much muscle as free weights, but you get strong at the lift you practise.",
+   "limit": "13 studies, 1,016 people, but only 5 measured muscle. That is why the main lifts here are the ones you want to measure.",
+   "name": "Haugen 2023",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/37582807/"
+  },
+  {
+   "claim": "Hip thrusts and squats grow the glutes about the same.",
+   "limit": "One study, beginners, 9 weeks.",
+   "name": "Plotkin 2023",
+   "url": "https://doi.org/10.3389/fphys.2023.1279170"
+  },
+  {
+   "claim": "Bending at the hip and bending at the knee grow different parts of the back of the thigh.",
+   "limit": "36 beginners, 9 weeks. The knee exercise was not the machine you use.",
+   "name": "Morin 2025",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/40644669/"
+  },
+  {
+   "claim": "Push-ups that are hard enough grew the chest about like a light bench press.",
+   "limit": "18 young men, 8 weeks.",
+   "name": "Kikuchi 2017",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/29541130/"
+  },
+  {
+   "claim": "A seated leg curl grew more muscle than a lying one.",
+   "limit": "20 people, 12 weeks.",
+   "name": "Maeo 2021",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/33009197/"
+  },
+  {
+   "claim": "A week off in the middle did not add muscle and may have cost some strength, so there is none here.",
+   "limit": "39 people, 9 weeks.",
+   "name": "Coleman 2024",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/38274324/"
+  }
+ ],
+ "frozen": {
+  "until": "2027-03-26",
+  "daysHash": "8d228cbe0cf9ba81",
+  "$why": "Before this the list of lifts changed 48 times on 20 dates in four and a half months and he stopped believing it. His yes on 2026-12-24 was to one list that does not move for 12 weeks. A change needs an entry here with his words and the new hash.",
+  "changes": [
+   {
+    "on": "2026-12-24",
+    "hash": "8d228cbe0cf9ba81",
+    "hisWords": "yes but ill have to see that program ... You figure out the best program if you want on your own. We build everything ... figure out what you rescue, figure out what doesn't work, throw it away, and decide on your own.",
+    "what": "Three workouts in rotation, four supersets each, every pair in one spot, one backup per lift. Replaces the five sessions of 2026-11-18."
+   }
+  ]
+ }
 }

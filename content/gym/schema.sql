@@ -250,3 +250,18 @@ create table if not exists bike_ride (
     check (resistance <@ '{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20}'::integer[])
 );
 create index if not exists bike_ride_date on bike_ride (date desc);
+
+-- ONE LINE AND SMALL CHANGES AFTER A WORKOUT, 2026-12-24 (his ask: "something could trigger and analyze what happened and
+-- then improve for the next time"). scripts/gym-review.mjs writes one row per workout; /gym shows `line` before the next
+-- one and uses `adjust` ([{ id, w, r, why }]) the next time he does that lift. written_by 'plain' = nobody answered and
+-- the line is only the facts. The page works without this table.
+create table if not exists gym_review (
+  id          bigserial   primary key,
+  date        text        not null,
+  day         text        not null,
+  line        text        not null,
+  adjust      jsonb       not null default '[]'::jsonb,
+  written_by  text        not null default 'agent',
+  created_at  timestamptz not null default now()
+);
+create unique index if not exists gym_review_one on gym_review (date, day);

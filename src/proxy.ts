@@ -36,12 +36,10 @@ export function proxy(req: NextRequest) {
    * the password field in place rather than sending him off to find a page. */
   if (pathname === '/api/unlock') return NextResponse.next();
 
-  /* Two routes that READ but are shaped as POSTs, because both take a body the URL cannot carry:
-   * /gym/api/plan is handed the day's exercise list and returns suggestions, /gym/api/session is
-   * handed a date and returns the sets already logged for it. Neither writes anything. Gating by
-   * intent rather than by verb is what stops /gym rendering an empty grid and "0/20 sets" for a day
-   * that has a full session in the database (found 2026-08-14). */
-  if (pathname === '/gym/api/plan' || pathname === '/gym/api/session') return NextResponse.next();
+  /* A POST that only READS, because it takes a body the URL cannot carry: /gym/api/session is handed a date
+   * and returns the sets already logged for it. Gating by intent rather than by verb is what stops a locked
+   * device showing an empty workout for a day that has a full one in the database (found 2026-08-14). */
+  if (pathname === '/gym/api/session') return NextResponse.next();
 
   // The practice tool's API: every method, reads included.
   if (pathname.startsWith('/prep/api')) {

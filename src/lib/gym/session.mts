@@ -1,0 +1,113 @@
+/* TODAY'S WORKOUT AS IT STANDS: which set is done, with which lift, and which one is next. Pure (session.test.ts).
+ *
+ * A PLACE IN THE PLAN KEEPS ITS SETS WHATEVER HE DID THEM WITH. Set 1 on the bar and sets 2 and 3 on the machine,
+ * because somebody took the bar, are three sets of the same place, and all three stay on the screen. */
+import type { Lift, PlanDay, PlanLift, SavedSet } from './types';
+import type { DoneSet } from './next.mts';
+
+/** One set as he left it. `ex` is the lift he actually did. */
+export interface Mark { ex: string; name: string; w: number | null; r: number | null; done: boolean; at: number }
+export type Row = (Mark | null)[];
+/** Plan places by the planned lift's id, then lifts he added by their own id. */
+export interface DayState { rows: Record<string, Row>; extras: Record<string, Row> }
+
+export const isDone = (m: Mark | null | undefined): m is Mark => !!m && m.done && (m.r ?? 0) > 0;
+export const doneIn = (row: Row | undefined): Mark[] => (row ?? []).filter(isDone);
+export const lifts = (day: PlanDay): PlanLift[] => day.blocks.flatMap((b) => b.lifts);
+
+const put = (rows: Record<string, Row>, key: string, idx: number, m: Mark) => {
+  const row = [...(rows[key] ?? [])];
+  while (row.length < idx) row.push(null);
+  const cur = row[idx - 1];
+  /* Two lifts on one place's set (he swapped after an undo): the one done, then the later one. */
+  if (cur && (Number(isDone(cur)) > Number(isDone(m)) || (isDone(cur) === isDone(m) && cur.at > m.at))) return;
+  row[idx - 1] = m;
+  rows[key] = row;
+};
+
+/** From what the server has for this date. */
+export function fromSaved(day: PlanDay, saved: SavedSet[]): DayState {
+  const slots = new Set(lifts(day).map((l) => l.id));
+  const out: DayState = { rows: {}, extras: {} };
+  for (const s of saved) {
+    const m: Mark = { ex: s.exerciseId, name: s.name, w: s.w, r: s.r, done: s.done || (s.r ?? 0) > 0, at: s.at };
+    const slot = s.swappedFrom && slots.has(s.swappedFrom) ? s.swappedFrom : slots.has(s.exerciseId) ? s.exerciseId : null;
+    if (slot) put(out.rows, slot, s.idx, m);
+    else if (isDone(m)) put(out.extras, s.exerciseId, s.idx, m);
+  }
+  return out;
+}
+
+/** The page's own copy and the server's, set by set: the later tap wins. A page opened again from the phone's memory
+ *  starts with old numbers from the server, and what he did since would vanish from the screen. */
+export function merge(a: DayState, b: DayState): DayState {
+  const one = (x: Record<string, Row>, y: Record<string, Row>) => {
+    const out: Record<string, Row> = { ...x };
+    for (const [k, row] of Object.entries(y)) {
+      const mine = [...(out[k] ?? [])];
+      row.forEach((m, i) => { while (mine.length <= i) mine.push(null); if (m && (!mine[i] || m.at > mine[i]!.at)) mine[i] = m; });
+      out[k] = mine;
+    }
+    return out;
+  };
+  return { rows: one(a.rows, b.rows), extras: one(a.extras, b.extras) };
+}
+
+export interface Step { block: number; lift: number; set: number }
+
+/** The next set to do in one stop: a set of the first lift, a set of the second, round by round. */
+export function stepIn(day: PlanDay, block: number, rows: Record<string, Row>, skipped: Record<string, boolean>): Step | null {
+  const b = day.blocks[block];
+  if (!b) return null;
+  const rounds = Math.max(...b.lifts.map((l) => l.sets));
+  for (let set = 1; set <= rounds; set++) for (let lift = 0; lift < b.lifts.length; lift++) {
+    const l = b.lifts[lift]!;
+    if (set <= l.sets && !skipped[l.id] && !isDone(rows[l.id]?.[set - 1])) return { block, lift, set };
+  }
+  return null;
+}
+
+/** The next set of the workout: the stop he is at first, then the first one with sets left. */
+export function nextStep(day: PlanDay, rows: Record<string, Row>, skipped: Record<string, boolean>, at: number): Step | null {
+  const here = stepIn(day, at, rows, skipped);
+  if (here) return here;
+  for (let i = 0; i < day.blocks.length; i++) { const s = stepIn(day, i, rows, skipped); if (s) return s; }
+  return null;
+}
+
+/** Rest after this set, or straight on to the partner? Rest whenever the next set is not the partner in the same round. */
+export function restAfter(done: Step, next: Step | null, rest: number): number {
+  if (!next || next.block !== done.block) return 0;
+  return next.lift !== done.lift && next.set === done.set ? 0 : rest;
+}
+
+/** Sets of the plan done and asked for, and what he did on top of it: a fourth set, a lift he added. */
+export function counts(day: PlanDay, s: DayState): { done: number; planned: number; extra: number } {
+  let done = 0, planned = 0, extra = 0;
+  for (const l of lifts(day)) {
+    const n = doneIn(s.rows[l.id]).length;
+    planned += l.sets; done += Math.min(n, l.sets); extra += Math.max(0, n - l.sets);
+  }
+  for (const r of Object.values(s.extras)) extra += doneIn(r).length;
+  return { done, planned, extra };
+}
+
+/** The weight on the next set: what he just used on this lift, else what the program asks. */
+export function weightNow(lift: Lift, row: Row | undefined, chosen: number | null | undefined): number | null {
+  if (lift.kind === 'body') return null;
+  if (chosen !== undefined) return chosen;
+  const used = doneIn(row).filter((m) => m.ex === lift.id).sort((a, b) => b.at - a.at)[0];
+  return used ? used.w : lift.target.w;
+}
+
+export const num = (n: number): string => String(Math.round(n * 10) / 10);
+
+/** "80 × 8, 7, 6", or "80 × 8 · 85 × 6" when the weight moved, or "15, 15, 15" with no weight. */
+export function setsText(sets: DoneSet[], seconds = false): string {
+  const groups: { w: number | null; r: number[] }[] = [];
+  for (const s of sets) {
+    const g = groups[groups.length - 1];
+    if (g && g.w === s.w) g.r.push(s.r); else groups.push({ w: s.w, r: [s.r] });
+  }
+  return groups.map((g) => (g.w != null && g.w > 0 ? `${num(g.w)} × ` : '') + g.r.map((r) => (seconds ? `${r} s` : r)).join(', ')).join(' · ');
+}

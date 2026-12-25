@@ -230,8 +230,7 @@ input[type='password'] {
  * No min-height here on purpose. It would beat the `height: 2px` on the cook screen's step dots,
  * because min-height wins over height, and turn fourteen hairlines into fourteen blocks.
  */
-button,
-.btn {
+button {
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 500;
@@ -244,12 +243,10 @@ button,
   text-decoration: none;
   text-align: center;
 }
-button:hover,
-.btn:hover {
+button:hover {
   border-color: var(--muted-foreground);
 }
-button.primary,
-.btn.primary {
+button.primary {
   background: var(--primary);
   color: var(--primary-foreground);
   border-color: var(--primary);
@@ -555,16 +552,6 @@ a[target='_blank']:not(.row):not([aria-hidden='true'])::after {
   border-bottom: 1px solid var(--border-strong);
   background: var(--background);
 }
-
-/* ---- a readout on a picture (src/components/Readout.tsx) ----
- *
- * The label that appears over a mark you tap or hover. HTML beside the SVG, never text inside the
- * viewBox. `--card` and a hairline rather than a shadow: the site draws no shadows anywhere. */
-.readout { position: relative; }
-/* A mark that has something to say gets a pointer so a mouse can find it. */
-.readout [data-r] { cursor: pointer; }
-@keyframes vbar { from { transform: scaleY(0); } }
-@keyframes vline { to { stroke-dashoffset: 0; } }
 
 .site-header-in {
   max-width: var(--measure);

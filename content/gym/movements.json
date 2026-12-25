@@ -646,15 +646,6 @@
           "loadable": false
         },
         {
-          "id": "cossack-squat",
-          "name": "Cossack Squat",
-          "implement": "dumbbell",
-          "zone": "benchDb",
-          "station": null,
-          "loadable": true,
-          "note": "Added 2026-11-18 for Smart Fit Pizarro. A deep side-to-side squat: the sideways work and the hip range in one loaded lift."
-        },
-        {
           "id": "machine-hip-adduction",
           "name": "Hip Adduction Machine",
           "implement": "machine",
@@ -1027,14 +1018,6 @@
           "zone": "benchDb",
           "station": "bench",
           "loadable": true
-        },
-        {
-          "id": "trx-row",
-          "name": "TRX Row",
-          "implement": "bodyweight",
-          "zone": "rack",
-          "station": "trx",
-          "loadable": false
         },
         {
           "id": "high-row",

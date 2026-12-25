@@ -1,0 +1,98 @@
+/* THE PROGRAM WITH TODAY'S NUMBERS IN IT: content/gym/program.json, plus what he did, gives what the page shows.
+ * Pure, so the whole page can be checked without a database (plan.test.ts). */
+import { nextTarget, type Target, type Turn } from './next.mts';
+import { kindOf, type Gear, type Kind, unitText } from './weights.mts';
+import type { DayKey } from './rotation.mts';
+import type { FileBackup, FileLift, Lift, PlanDay, PlanLift, Program } from './types';
+
+interface Variant { id: string; name: string; implement?: string; station?: string | null; loadable?: boolean; timed?: boolean; doseUnit?: string; aliases?: string[]; cue?: string }
+export interface Catalogue { movements: Record<string, { variants: Variant[] }> }
+export interface Equipment {
+  since: string;
+  barbell: { bar: number; plates: number[] };
+  portable: { dumbbells: { ladder: number[] } };
+  zones: Record<string, { stations?: Record<string, { name: string }> }>;
+}
+/** The catalogue's names, the way the program says them: "DB Lateral Raise" is a dumbbell lateral raise. */
+export function sayName(name: string): string {
+  const s = name.replace(/ \((plate-loaded(, )?)?(kg a side)?\)/i, ' (plates)').replace(/^BB /, 'Barbell ').replace(/^DB /, 'Dumbbell ').replace(/^KB /, 'Kettlebell ')
+    .replace(/\bDB\b/g, 'Dumbbell').replace(/\bBB\b/g, 'Barbell').replace(/\bRDL\b/g, 'Romanian Deadlift')
+    .split(' ').map((w, i) => (i === 0 ? w.replace(/-([A-Z])(?=[a-z])/g, (_, c: string) => '-' + c.toLowerCase()) : /^\(?(EZ|TRX|SA)\b/.test(w) ? w : w.replace(/romanian/i, 'Romanian').replace(/^(?!Romanian)(\(?)([A-Z])/, (_, p: string, c: string) => p + c.toLowerCase()).replace(/-([A-Z])/g, (_, c: string) => '-' + c.toLowerCase()))).join(' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** One change for the next time only, from the review after a workout. */
+export interface Adjust { id: string; w?: number | null; r?: number; why: string }
+
+/** The number counts one leg or one arm. */
+const PER_SIDE = new Set(['single-leg-rdl', 'b-stance-rdl', 'kb-single-leg-rdl', 'db-step-up', 'lateral-step-up', 'bulgarian-split-squat', 'reverse-lunge', 'walking-lunge', 'smith-split-squat',
+  'cossack-squat', 'db-lateral-lunge', 'single-leg-leg-press', 'single-leg-calf-raise', 'cable-hip-abduction', 'db-single-arm-row', 'half-kneeling-sa-press', 'kb-lateral-raise', 'plank-shoulder-taps', 'dead-bug',
+  'side-plank', 'cable-pallof', 'band-pallof', 'half-kneeling-pallof', 'concentration-curl', 'copenhagen-plank', 'side-plank-leg-lift']);
+
+export const gearOf = (e: Equipment): Gear => ({ bar: e.barbell.bar, plates: e.barbell.plates, dumbbells: e.portable.dumbbells.ladder });
+
+export interface Inputs {
+  program: Program; catalogue: Catalogue; equipment: Equipment;
+  turns: Map<string, Turn[]>; known: Map<string, number[]>;
+  reviews: { date: string; adjust: Adjust[] }[];
+  /** The date the sets are written under. */
+  date: string;
+}
+
+export function buildPlan({ program, catalogue, equipment, turns, known, reviews, date }: Inputs): { days: Record<DayKey, PlanDay>; others: Lift[]; gear: Gear } {
+  const gear = gearOf(equipment);
+  const stations: Record<string, { name: string }> = Object.assign({}, ...Object.values(equipment.zones).map((z) => z.stations ?? {}));
+  const variants = new Map<string, Variant>();
+  for (const m of Object.values(catalogue.movements)) for (const v of m.variants) if (!variants.has(v.id)) variants.set(v.id, v);
+
+  const kind = (id: string, load?: 'body'): Kind => (load === 'body' ? 'body' : variants.has(id) ? kindOf(variants.get(id)!, stations) : 'pin');
+  /* A lift of the program starts from its own start weight; only what he did since the program was written moves it. */
+  const mine = (id: string, from: string) => (turns.get(id) ?? []).filter((t) => t.date >= from).slice(0, 3);
+  /* The newest note about a lift counts until he does that lift again. */
+  const adjustOf = (id: string, list: Turn[]): Adjust | undefined => {
+    const r = reviews.find((x) => x.adjust.some((a) => a.id === id));
+    return r && !list.some((t) => t.date > r.date) ? r.adjust.find((a) => a.id === id) : undefined;
+  };
+
+  const lift = (f: FileLift | FileBackup, sets: number, reps: [number, number], { seconds, cap }: { seconds?: boolean; cap?: number }): Lift & { note?: string } => {
+    const k = kind(f.id, f.load), list = mine(f.id, program.countFrom), kn = known.get(f.id) ?? [];
+    let target: Target = nextTarget({ sets, reps, kind: k, unit: seconds ? 's' : undefined, start: f.start, cap }, list, date, gear, kn);
+    const a = adjustOf(f.id, list);
+    if (a) target = { w: a.w !== undefined && k !== 'body' ? a.w : target.w, r: a.r ?? target.r, why: a.why, move: target.move };
+    return { id: f.id, name: f.name, kind: k, unit: unitText(f.id, k), ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(f.id) ? { perSide: true } : {}), how: f.how, reps, target, turns: list, known: kn, ...(a ? { note: a.why } : {}) };
+  };
+
+  const days = Object.fromEntries(Object.entries(program.days).map(([key, d]) => [key, {
+    key, title: d.title,
+    blocks: d.blocks.map((b) => ({
+      place: b.place, rest: b.rest,
+      lifts: b.exercises.map((e): PlanLift => ({
+        ...lift(e, e.sets, e.reps, { seconds: e.unit === 's', cap: e.cap }),
+        sets: e.sets, why: e.why,
+        backup: lift(e.backup, e.sets, e.backup.reps ?? e.reps, {}),
+      })) as [PlanLift, PlanLift],
+    })),
+  }])) as Record<DayKey, PlanDay>;
+
+  /* Everything else the gym can do, for "something else" and "add a lift". The weight is his last one, the same rule. */
+  const named = new Map<string, { name: string; how: string }>();
+  for (const d of Object.values(program.days)) for (const b of d.blocks) for (const e of b.exercises) for (const x of [e.backup, e]) named.set(x.id, { name: x.name, how: x.how });
+  const others = [...variants.values()].map((v): Lift => {
+    const k = kindOf(v, stations), seconds = v.timed === true || v.doseUnit === 'carry';
+    const list = (turns.get(v.id) ?? []).slice(0, 3), kn = known.get(v.id) ?? [];
+    /* From what he really did: 5, 4 and 4 last time is asked as 5, not as the 8 of a range nobody gave him. */
+    const low = Math.min(...(list[0]?.sets.map((s) => s.r) ?? [99]));
+    const reps: [number, number] = seconds ? [Math.min(30, low), 60] : [Math.min(8, low), 12];
+    const n = named.get(v.id);
+    return {
+      id: v.id, name: n?.name ?? sayName(v.name), kind: k, unit: unitText(v.id, k),
+      ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(v.id) ? { perSide: true } : {}), how: n?.how ?? '', reps,
+      target: nextTarget({ sets: 3, reps, kind: k, unit: seconds ? 's' : undefined, start: { w: null, r: seconds ? 40 : 10 } }, list, date, gear, kn),
+      turns: list, known: kn,
+    };
+  });
+  return { days, others, gear };
+}
+
+/** Under this many sets a workout does not count, and the same one comes again. */
+export const COUNTS_FROM = 8;

@@ -1,1021 +1,189 @@
-/* Training surface (gym and swim), on the shared token system: same idiom as .kos (kitchen.css): monochrome, mono
- * labels, rules instead of cards, --signal reserved for a value that is true right now. */
+/* THE GYM. Three pages: today, the program, past workouts. Rewritten 2026-12-24 with the app.
+ *
+ * Read at arm's length, between sets, with one thumb. So: the number to lift is the biggest thing on the card, every
+ * target is at least 44px, the set buttons are 60, and nothing is grey that he needs to read. Same tokens as the rest
+ * of the site: one ink, rules instead of cards, green only for what is true right now. */
 
 .training {
-  --pad: 20px;
+  --pad: 18px;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
   font-family: var(--font-sans);
   color: var(--foreground);
   background: var(--background);
   min-height: 100dvh;
 }
 .training * { box-sizing: border-box; }
+.training .wrap { max-width: var(--measure); margin: 0 auto; padding: 0 var(--pad) 260px; }
+.training h1 { margin: 4px 0 0; }
+.training h2 { font-size: 19px; line-height: 1.3; font-weight: 600; margin: 0; }
+.training h3 { font-size: 17px; line-height: 1.3; font-weight: 600; margin: 0; }
+.training p { margin: 0; line-height: 1.5; }
+.training :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.training button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
-.training .wrap {
-  max-width: var(--measure);
-  margin: 0 auto;
-  padding: clamp(28px, 7vw, 52px) var(--pad) 140px;
-}
+/* ---- the three pages ---- */
+.gym-tabs { display: flex; border-bottom: 1px solid var(--border); margin: 0 calc(-1 * var(--pad)) 18px; padding: 0 calc(var(--pad) - 10px); }
+.gym-tabs a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 10px; font-size: 15px; color: var(--muted-foreground); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.gym-tabs a[aria-current] { color: var(--foreground); font-weight: 600; border-bottom-color: var(--foreground); }
 
-.training .eyebrow {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  display: block;
-  text-decoration: none;
-}
-/* AN EYEBROW THAT IS A LINK IS A TAP TARGET, and the two cases were styled identically.
- *
- * `.eyebrow` is a label on /health/login and a back link on /health/deep, and at 12px it renders 18px
- * tall either way. `probe-taps.mjs` caught the link one the day it was added, 18px against the 44px
- * floor, which is the one control on that page a thumb aims at.
- *
- * Scoped to `a.eyebrow` rather than `.eyebrow`, so the fix follows the thing that makes it a control
- * instead of following the class name. A label does not need 44px and giving it 44px would open a
- * hole in the middle of a login form. Any future eyebrow link is covered without anyone remembering. */
-.training a.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-.training a.eyebrow:hover { color: var(--foreground); }
+/* ---- the top ---- */
+.gym-when { font-size: 14px; color: var(--muted-foreground); }
+.gym-count { font-size: 15px; margin-top: 4px !important; color: var(--muted-foreground); }
+.gym-count b { color: var(--foreground); }
+.gym-review { margin-top: 12px !important; padding-left: 12px; border-left: 2px solid var(--foreground); font-size: 15px; }
+.gym-wait { margin-top: 12px !important; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: 14.5px; }
 
-/* h1 comes from globals.css: one scale for the whole site. */
-.training h2 { font-size: 17px; line-height: 1.3; font-weight: 600; margin: 0; }
-/* .lede, .count, .quiet, .live and .tnum are declared once in globals.css. */
+/* ---- a link that is a button ---- */
+.training .gym-link { border: 0; background: none; padding: 0; min-height: 44px; min-width: 44px; font-size: 15px; font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--border-strong); }
 
-/* ---- day tabs ---- */
-.training .tabs { display: flex; gap: 6px; margin-top: 18px; flex-wrap: wrap; }
-/* 44px, the site's tap floor. These were 35: four day tabs, at the top of the page he opens with
-   one hand between sets, under the floor every other control on the site keeps. Found the same way
-   the chips were, by measuring rather than looking, because 35px and 44px look identical. */
-.training .tab,
-.training .surf-tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 8px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--background);
-  color: var(--muted-foreground);
-  cursor: pointer;
-}
-.training .tab.on,
-.training .surf-tab.on { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
-/* A day done this round (src/lib/gym/round.mts), 2026-12-10. A tick in CSS, not in the text: the probe
-   finds tabs by their name. */
-.training .tab.done::after { content: "\2713"; margin-left: 6px; }
-.training .done-day { margin-top: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+/* ---- the four stops ---- */
+.gym-stops { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--border-strong); }
+.gym-stop { border-bottom: 1px solid var(--border-strong); scroll-margin-top: 0; }
+.training .gym-stop-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 10px 0; border: 0; border-radius: 0; background: none; text-align: left; font-weight: 400; }
+.gym-stop-n { flex: 0 0 26px; font-size: 17px; font-weight: 600; text-align: center; color: var(--muted-foreground); }
+.gym-stop.open .gym-stop-n { color: var(--foreground); }
+.gym-stop-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gym-stop-t b { font-size: 17px; font-weight: 600; }
+.gym-stop-t span { font-size: 14.5px; line-height: 1.4; color: var(--muted-foreground); }
+.gym-stop.over:not(.open) .gym-stop-t b { color: var(--muted-foreground); font-weight: 500; }
+.gym-stop-c { font-size: 14.5px; color: var(--muted-foreground); }
+.gym-stop-in { padding: 0 0 18px; }
+.gym-small { font-size: 14px; color: var(--muted-foreground); }
+.gym-small.live { color: var(--signal); }
 
-/* ---- progress ---- */
-.training .progress-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--muted-foreground);
-  margin-top: 16px;
-}
+/* ---- one lift ---- */
+.gym-lift { margin-top: 18px; scroll-margin-top: 12px; }
+.gym-lift-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gym-lift-top h3 { flex: 1 1 auto; }
+.gym-lift.off h3 { color: var(--muted-foreground); font-weight: 500; }
+.training .gym-weight { flex: 0 0 auto; min-height: 46px; padding: 6px 12px; font-size: 14.5px; font-weight: 400; }
+.gym-weight b { font-size: 22px; font-weight: 600; }
+.gym-sets { display: flex; gap: 8px; margin-top: 10px; }
+.training .gym-set { flex: 1 1 0; min-width: 0; min-height: 64px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-weight: 400; transition: transform 140ms var(--ease); }
+.gym-set b { font-size: 24px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gym-set small { font-size: 12.5px; color: var(--muted-foreground); white-space: nowrap; }
+.training .gym-set:active { transform: scale(0.97); }
+.training .gym-set.now { border: 2px solid var(--foreground); }
+.training .gym-set.did { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.gym-set.did small { color: inherit; opacity: 0.85; }
+.training .gym-set.sel { outline: 2px solid var(--signal); outline-offset: 2px; }
+.training .gym-more { flex: 0 0 46px; min-height: 64px; padding: 0; font-size: 22px; font-weight: 400; color: var(--muted-foreground); }
+.gym-lift-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 4px; }
 
-/* The streak fold (`.streakfold`) that shared this row was deleted unused on 2026-09-27. */
-/* The sets counter is the other child of the same flex row, and it wrapped to "0/42 / sets" the
- * moment the fold opened and took the width. Caught by looking at the open state, which is a state
- * no measurement of the closed page would ever have reached. */
-.training .progress-row > span:first-child { white-space: nowrap; }
+.gym-extra { margin-top: 28px; }
+.gym-end { margin-top: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.training .gym-finish { width: 100%; min-height: 54px; }
+.gym-ask { width: 100%; padding: 14px; border: 1px solid var(--foreground); border-radius: var(--radius); }
+.gym-two { display: flex; gap: 8px; margin-top: 12px; }
+.training .gym-two button { flex: 1 1 0; min-height: 50px; padding: 8px; }
+.gym-other { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; font-size: 15px; color: var(--muted-foreground); }
+.gym-other > span { flex: 1 0 100%; }
+.training .gym-other .gym-link { color: var(--foreground); }
 
-/* ---- THE SESSION LOG. Added 2026-08-27, Decision 7. ----
- *
- * `log-*` and not `ex-*`. On /gym, `.ex` means an exercise in today's workout and probe-gym.js
- * selects it to find the day's cards; `.exgroup-n` marks a day block and the probe counts them. A
- * history row is neither, so it gets its own names. Third time this rule has been paid for on this
- * surface (`.tab` vs `.surf-tab`, `swap-revert` vs `swap-toggle`, then `.ex` on a notes block).
- *
- * A GRID, NOT A TABLE ELEMENT, so the columns line up across rows at 390px without a wide table
- * forcing the page body to scroll sideways. `grid-template-columns` is set per surface below,
- * because a gym row and a run row carry different columns. `role="table"` keeps it announced
- * correctly to a screen reader, which a bare div grid would not be. */
-.training .log { margin-top: 26px; }
-.training .log-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  border-bottom: 1px solid var(--foreground);
-  padding-bottom: 6px;
-}
-/* 44px: measured at 16.5px on /gym. It is the link to the whole training record, so it is a
-   destination and not an annotation. inline-flex so it keeps sitting inside the row it belongs to. */
-.training .log-more {
-  color: var(--foreground);
-  text-transform: none;
-  letter-spacing: 0;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-.training .log-table { font-family: var(--font-mono); font-size: 12px; }
-.training .log-row {
-  display: grid;
-  gap: 8px;
-  align-items: baseline;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--border);
-}
-/* The header row is a label strip, not data: quieter, and it does not get its own rule under it. */
-.training .log-row-head {
-  border-bottom: 0;
-  padding: 6px 0 2px;
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-.training .log-date { white-space: nowrap; }
-.training .log-cell { color: var(--muted-foreground); }
-.training .log-cell.tnum { text-align: right; }
-/* A missing reading is drawn quieter than a real one, so scanning the column does not stop on it. */
-.training .log-none { opacity: 0.45; }
-.training .log-caption {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--muted-foreground);
-  margin-top: 8px;
-}
-.training .log-empty { font-size: 13.5px; line-height: 1.5; color: var(--muted-foreground); margin-top: 10px; }
+/* ---- a note ---- */
+.gym-note { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.gym-note label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 8px; }
+.gym-note textarea { display: block; width: 100%; padding: 12px; font: inherit; font-size: 16px; line-height: 1.45; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--background); color: inherit; resize: vertical; }
+.training .gym-note button { margin-top: 8px; min-height: 48px; }
+.gym-note .gym-small { margin-top: 8px; }
 
-/* Per-surface column widths. Date first, then the columns each surface actually has. */
-.training .log-gym .log-row { grid-template-columns: 52px 1fr 46px 62px; }
-/* A list spanning years prints "Aug 12 '24", which does not fit 52px at 12px mono. SessionLog adds
- * `log-years` when it decides to show the year, so the column widens with the format rather than
- * being sized by hand for the widest case a list might one day reach. */
-.training .log.log-years .log-row { grid-template-columns: 76px 1fr 46px 52px; }
-.training .log-gym.log-years .log-row { grid-template-columns: 76px 1fr 46px 62px; }
+/* ---- the bar at the bottom: this set, then what comes next ---- */
+.gym-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--background); border-top: 1px solid var(--foreground); padding: 10px var(--pad) calc(10px + env(safe-area-inset-bottom)); }
+.gym-bar > * { max-width: calc(var(--measure) - 2 * var(--pad)); margin-left: auto; margin-right: auto; }
+.gym-now { display: flex; align-items: center; gap: 12px; }
+.gym-bar.big .gym-now { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.gym-now p { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 16.5px; line-height: 1.3; }
+.gym-now p > span { font-size: 14.5px; color: var(--muted-foreground); }
+.gym-now p > b { font-weight: 600; }
+.gym-now b.live { font-size: 17px; }
+.training .gym-now button { flex: 0 0 104px; min-height: 54px; font-size: 18px; font-weight: 600; }
+.gym-fix-top { display: flex; align-items: center; gap: 16px; }
+.gym-fix-top > span { flex: 1 1 auto; font-size: 15px; line-height: 1.35; }
+.gym-fix-top em { font-style: normal; color: var(--muted-foreground); }
+.gym-reps { display: flex; gap: 5px; margin-top: 4px; }
+.training .gym-reps button { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0; font-size: 18px; font-variant-numeric: tabular-nums; }
+.training .gym-reps button.on { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.gym-kg { display: flex; gap: 8px; margin-top: 8px; }
+.training .gym-kg button { flex: 0 0 62px; min-height: 48px; padding: 0; font-size: 24px; font-weight: 400; }
+.gym-kg label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: 15px; color: var(--muted-foreground); cursor: text; }
+.gym-kg input { max-width: 110px; min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 22px; font-weight: 600; text-align: center; color: var(--foreground); outline: none; }
+.gym-kg label:focus-within { outline: 2px solid var(--signal); outline-offset: 1px; }
 
-/* /gym/log: ONE table with five columns, replacing the two-table version he read and rejected
- * ("all says strenght so whats the point"). Day is the flexible column because "Upper B" and a blank
- * both fit anything; the three numeric columns are fixed so they line up down the page. */
-.training .log-gymlog .log-row { grid-template-columns: 52px 1fr 44px 40px 56px; }
-.training .log-gymlog.log-years .log-row { grid-template-columns: 76px 1fr 44px 40px 56px; }
-/* A row with nothing to expand is a plain div, not a details. It must sit flush with the ones that
- * are, so the column grid is identical and only the cursor differs. */
-.training .log-plain > .log-row { cursor: default; }
-/* 44px to the thumb on /gym/log (2026-12-20 audit measured the rows at 37px and the back link at 19px). */
-.training .log-gymlog .log-row { padding: 13px 0; }
-.training .lede a.log-back { display: inline-block; padding: 12px 0; }
+/* ---- what opens over it ---- */
+.gym-sheet { position: fixed; inset: auto 0 0 0; width: 100%; max-width: var(--measure); max-height: 88dvh; margin: 0 auto; padding: 0; border: 0; border-top: 1px solid var(--foreground); background: var(--background); color: var(--foreground); overflow-y: auto; overscroll-behavior: contain; }
+.gym-sheet::backdrop { background: color-mix(in srgb, var(--foreground) 35%, transparent); }
+.gym-sheet-in { padding: 8px var(--pad) calc(24px + env(safe-area-inset-bottom)); }
+.gym-sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; }
+.gym-sheet h3 { margin-top: 18px; font-size: 15px; }
+.gym-sheet p { font-size: 16px; }
+.gym-sheet p a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+.training .gym-pick { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 60px; margin-top: 8px; text-align: left; font-weight: 400; }
+.gym-pick b { font-size: 17px; font-weight: 600; }
+.gym-pick span { font-size: 14.5px; opacity: 0.85; }
+.gym-find { margin-top: 18px; }
+.gym-find label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 8px; }
+.gym-find input { width: 100%; min-height: 50px; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--background); color: inherit; }
+.training .gym-hits button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; text-align: left; font-weight: 400; }
+.gym-hits b { font-size: 16px; font-weight: 500; }
+.gym-hits span { flex: 0 0 auto; font-size: 14px; color: var(--muted-foreground); }
 
+/* ---- after Finish ---- */
+.gym-sum { margin-top: 18px; border-top: 1px solid var(--border-strong); }
+.gym-sum-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15.5px; line-height: 1.4; }
+.gym-sum-name { font-weight: 500; }
+.gym-sum-did { text-align: right; }
+.gym-sum-next { grid-column: 1 / -1; font-size: 14.5px; color: var(--muted-foreground); }
+.gym-sum-next.live { color: var(--signal); font-weight: 500; }
+.gym-next { margin-top: 22px !important; font-size: 17px; }
 
-/* A row that opens into its sets. `display: block` and the two marker kills: a `summary` is
- * `list-item` by default, and the triangle would sit inside the first grid column and shove the date
- * out of alignment with the header row above it. The whole row is the hit target, which on a phone
- * matters more than a disclosure affordance: the rows are 30px+ tall and full width. */
-.training .log-detail > summary { display: block; cursor: pointer; list-style: none; }
-.training .log-detail > summary::-webkit-details-marker { display: none; }
-.training .log-detail > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
-/* Open rows get a hairline of emphasis on the left so it is obvious which one is expanded when two
- * are open at once. */
-.training .log-detail[open] > summary .log-row { border-bottom-color: var(--foreground); }
-.training .log-sets {
-  padding: 4px 0 12px 52px;
-  border-bottom: 1px solid var(--border);
-}
-.training .log-set-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 10px;
-  align-items: baseline;
-  padding: 4px 0;
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-.training .log-set-name { color: var(--foreground); }
-.training .log-set-vals { color: var(--muted-foreground); text-align: right; }
+/* ---- the program, to read ---- */
+.prog-glance { display: grid; gap: 18px; margin-top: 22px; }
+.prog .prog-glance h2 { margin: 0 0 4px; }
+.prog-glance ol { margin: 0; padding: 0; list-style: none; }
+.prog-glance li { padding: 4px 0; font-size: 16px; line-height: 1.4; }
+@media (min-width: 720px) { .prog-glance { grid-template-columns: repeat(3, 1fr); } }
+.prog h2 { margin-top: 40px; }
+.prog-lede { font-size: 17px; margin-top: 10px !important; }
+.prog-day { margin-top: 34px; padding-top: 14px; border-top: 2px solid var(--foreground); }
+.prog-day h2 { margin-top: 0; }
+.prog-place { margin-top: 22px !important; font-size: 14px; color: var(--muted-foreground); }
+.prog-lift { padding: 10px 0 12px; border-bottom: 1px solid var(--border); }
+.prog-lift-top { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.prog-lift-top span { flex: 0 0 auto; font-size: 15.5px; font-variant-numeric: tabular-nums; }
+.prog-lift p { font-size: 15px; margin-top: 3px; }
+.prog-lift .gym-small { font-size: 14px; }
+.prog-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.prog-list li { padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 15.5px; line-height: 1.5; }
+.prog-list b { font-weight: 600; }
+.prog-list a { display: inline-block; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }
+.prog-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 15px; }
+.prog-table th { text-align: left; font-weight: 500; font-size: 13.5px; color: var(--muted-foreground); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border-strong); }
+.prog-table td { padding: 9px 8px 9px 0; border-bottom: 1px solid var(--border); vertical-align: top; font-variant-numeric: tabular-nums; }
+.prog-table td:first-child { font-variant-numeric: normal; }
+.prog-table th:not(:first-child), .prog-table td:not(:first-child) { text-align: right; padding-right: 0; padding-left: 8px; }
+.prog-weeks { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 5px 5px; margin-top: 12px; align-items: center; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.prog-weeks > span { color: var(--muted-foreground); padding-right: 8px; }
+.prog-weeks > i { display: flex; align-items: center; justify-content: center; height: 30px; font-style: normal; font-size: 12.5px; border: 1px solid var(--border); border-radius: 2px; color: var(--muted-foreground); }
+.prog-weeks > i.did { background: var(--foreground); border-color: var(--foreground); color: var(--background); }
+.prog-weeks > i.today { border: 2px solid var(--signal); }
+.prog-weeks > i.test { border-color: var(--foreground); color: var(--foreground); }
 
-/* ---- blocks + exercises ---- */
-/* ---- a block reads as a block ----
-   The boundary between two blocks was a 30px margin, and the boundary between two exercises inside
-   one was a 1px hairline. The hierarchy was upside down, which is what "four exercises at the same
-   level and they were sort of inside one" describes. A block now opens with the same full-ink rule
-   the rest of the site opens a section with; the hairline stays for the rows underneath it. */
-.training .exgroup {
-  margin-top: 30px;
-  border-top: 1px solid var(--foreground);
-  padding-top: 13px;
-}
-.training .exgroup-label {
-  font-family: var(--font-mono);
-  /* 12px / 0.13em is the site's label, agreed by twelve other rules. This was the last surface
-     still setting its own. */
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  margin-bottom: 10px;
-}
-/* NO OPACITY HERE, and it is a contrast fix rather than a taste one.
- *
- * This is the `(Aug 25)`, `(all 10)`, `(475 swims...)` qualifier on every section heading across
- * all five training routes. It was `opacity: 0.7` on a `--muted-foreground` label at 12px, and
- * opacity multiplies at paint time: 0.7 of #72726f over #fdfdfc composites to #9c9b99, which is
- * 2.72:1 against the background. Lighthouse flagged five instances on /swim alone and it was the
- * only contrast failure it found on three pages.
- *
- * `--muted-foreground` on its own measures 4.74:1, over the 4.5:1 floor, and already reads as
- * secondary next to the heading beside it: the label is 12px uppercase mono and the qualifier is
- * lowercase, which is the distinction doing the actual work. The opacity was buying nothing that
- * the case change was not already buying, at the cost of legibility. */
-.training .exgroup-label .tag { text-transform: none; letter-spacing: normal; }
-/* Where he is, and how much is left, on a page that is six screens long. Full ink, because it is
-   the one part of the label that is a value rather than a name. */
-.training .exgroup-n {
-  color: var(--foreground);
-  margin-right: 9px;
-  letter-spacing: 0.06em;
-}
+/* ---- past workouts ---- */
+.past { margin-top: 18px; border-top: 1px solid var(--border-strong); }
+.past details, .past-row { border-bottom: 1px solid var(--border); }
+.past summary, .past-row { display: grid; grid-template-columns: 82px 1fr auto; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; font-size: 15.5px; line-height: 1.35; cursor: pointer; list-style: none; }
+.past summary::-webkit-details-marker { display: none; }
+.past-row { cursor: default; color: var(--muted-foreground); }
+.past-n { font-size: 14.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; text-align: right; }
+.past-in { padding: 0 0 14px; }
+.past-lift { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 5px 0; font-size: 15px; line-height: 1.4; }
+.past-lift span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.past-note { margin-top: 8px !important; padding-left: 12px; border-left: 2px solid var(--border-strong); font-size: 14.5px; white-space: pre-line; }
 
-/* How to run the block. The label alone said WHERE ("rack area") and never HOW, so a superset and
- * two straight exercises rendered identically. Sentence case on purpose: it is an instruction to
- * follow mid-set, not another mono heading to skim past. */
-.training .exgroup-how {
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--muted-foreground);
-  margin: -4px 0 10px;
+@media (min-width: 720px) {
+  .gym-tabs { margin-left: 0; margin-right: 0; padding: 0; }
+  .gym-tabs a:first-child { margin-left: -10px; }
 }
-
-/* A superset is one unit of work, so its exercises get a rule down the side tying them together.
- * Cheaper and quieter than a card, and it survives the monochrome palette. */
-/* The bracket holds the two exercises that share a rest window, and not the label above them:
-   wrapping the whole block made the label look like a parent of a nested thing. */
-.training .exgroup.tied .exlist { border-left: 2px solid var(--border); padding-left: 13px; }
-
-.training .ex { padding: 16px 0; border-top: 1px solid var(--border); }
-.training .ex:first-child { border-top: 0; }
-.training .ex-name { font-size: 16.5px; font-weight: 600; margin: 0 0 3px; }
-.training .ex-meta { font-family: var(--font-mono); font-size: 13px; color: var(--muted-foreground); margin-bottom: 8px; }
-/* WHY THE SECOND EXERCISE IS HERE. Sans, not mono: it is a sentence, and the site's type split puts
- * sentences in sans and data in mono. The one before it, `.ex-meta`, is mono 12px, so the change of
- * face is what separates "3x12, 45s rest" from the reason underneath it with no rule or box.
- *
- * NOT behind a `details`. That is the entire point of the field: the reason was already one tap away
- * under "Why this is here" and he asked for it five more times over nine days. Measured cost at
- * 390px, which is the only width that counts here: 6 partner rows per day, one to two lines each. */
-.training .ex-why { font-size: 13.5px; line-height: 1.5; color: var(--muted-foreground); margin: -2px 0 8px; }
-
-/* max-width: on the 1120 column a cue ran 150 characters a line. */
-.training .ex-cue { font-size: 14.5px; line-height: 1.55; color: var(--muted-foreground); margin-bottom: 10px; max-width: 62ch; }
-.training .ex-sub { font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); margin: 4px 0; }
-
-/* ---- notes he has written ----
- *
- * LOOKS LIKE AN EXERCISE CARD, DOES NOT ANSWER TO ONE. These declarations are `.ex`, `.ex-name` and
- * `.ex-meta` copied, and the copy is the point: `.ex` is what scripts/probe-gym.js selects to find
- * the exercises of the day, and the first version of this block reused it. Every test still passed,
- * and the harness's own cardNames() quietly went from 10 exercises to 28 because it was counting
- * his notes as exercises.
- *
- * That is the third time on this surface. `.tab` versus `.surf-tab` cost 17 failing tests, then
- * `swap-revert` versus `swap-toggle`, now this. A shared look is a CSS decision. A shared class name
- * is an API, and on /gym `.ex` means "an exercise in today's workout". */
-.training .note-row { padding: 16px 0; border-top: 1px solid var(--border); }
-.training .note-row:first-child { border-top: 0; }
-.training .note-body { font-size: 16.5px; font-weight: 600; margin: 0 0 3px; }
-.training .note-meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); }
-
-/* The suggestion is the most useful thing on this screen and deserves the emphasis, but a green
-   rule on nine blocks at once is structural decoration: after the third one the colour has stopped
-   meaning "true right now" and started meaning "block". Full-strength ink is the same emphasis
-   without spending the signal, which is what kitchen.css does for its heat blocks. */
-.training .ex-suggest {
-  border-left: 2px solid var(--foreground);
-  padding-left: 11px;
-  margin: 10px 0;
-  font-size: 14.5px;
+@media (prefers-reduced-motion: reduce) {
+  .training .gym-set { transition: none; }
 }
-.training .ex-suggest-why { display: block; color: var(--muted-foreground); font-size: 13px; margin-top: 2px; }
-
-/* Eight sessions of the top set. No text inside the SVG on purpose: a viewBox scales its own type,
-   which is how /health ended up drawing 6px axis labels on a phone. The numbers are HTML. */
-.training .trend { display: flex; align-items: center; gap: 9px; margin-top: 7px; }
-.training .trend svg { display: block; overflow: visible; }
-.training .trend path { fill: none; stroke: var(--foreground); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.training .trend circle { fill: var(--signal); }
-.training .trend-n { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted-foreground); }
-
-/* ---- set rows ---- */
-.training .sets { margin-top: 10px; }
-/* 2.75rem for the done column, not 2.4: the circle is the most-tapped control in the app and it
-   measured 38px, under the floor, while he is mid-set holding a phone in one hand. */
-.training .set-row { display: grid; grid-template-columns: 1.5rem 1fr 1fr 2.75rem; gap: 8px; align-items: center; padding: 6px 0; }
-.training .set-row .n { font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); }
-.training .set-row input[type='number'], .training .set-row input[type='text'] {
-  width: 100%;
-  font-family: var(--font-mono);
-  /* 16px. Below it, iOS zooms the whole page when the field takes focus, which mid-set means
-     losing your place in the workout to a pinch gesture. Three comments elsewhere in this repo
-     call this non-negotiable and this file was at 15. */
-  font-size: 16px;
-  /* 44px: it measured 43 with this padding (2026-12-03 phone audit), one under the tap floor. */
-  min-height: 44px;
-  padding: 9px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--background);
-  color: var(--foreground);
-}
-.training .set-row input:focus { outline: none; border-color: var(--foreground); }
-/* THE GHOST: a suggestion in an empty box, which a tick commits. Muted and italic so it can never be
-   read as a number he typed, which is upright full ink. Restored 2026-10-04 (gym-ux-decisions.md). */
-.training .set-row input.ghost::placeholder { color: var(--muted-foreground); font-style: italic; opacity: 1; }
-.training .set-hint { font-size: 12px; color: var(--muted-foreground); margin-top: 4px; }
-.training .set-row .done-toggle {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  border: 1px solid var(--border-strong);
-  background: var(--background);
-  cursor: pointer;
-}
-.training .set-row .done-toggle.on { background: var(--signal); border-color: var(--signal); }
-
-/* ---- swap picker ---- */
-/* Both of these are underlined text links rather than buttons on purpose, so they do not compete
-   with the set rows. They still have to be tappable: measured at 30px, under the floor. */
-.training .swap-toggle,
-.training .swap-revert,
-.training .ex-skip,
-.training .ex-unskip,
-.training .extra-rm,
-.training .logged-as-show,
-.training .exnote-move {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  min-width: 44px;
-  color: var(--muted-foreground);
-  background: none;
-  border: 0;
-  padding: 6px 0;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.training .swapped-note { font-family: var(--font-mono); font-size: 12px; color: var(--signal); margin-top: 4px; }
-/* Sets of this slot logged under another of its lifts (GymClient, since 2026-12-04): a fact about
-   today, so the signal colour, same as the swapped note. */
-/* A skipped card folds to this one line (GymClient, since 2026-12-04). */
-.training .ex-skipped { font-family: var(--font-mono); font-size: 13px; color: var(--muted-foreground); }
-.training .logged-as { font-family: var(--font-mono); font-size: 12px; color: var(--signal); margin-top: 4px; }
-.training .alt-chip.alt-back { color: var(--foreground); }
-/* "Other lift" (GymClient, since 2026-12-08): the chip that opens a search over every lift. */
-.training .alt-chip.alt-other { color: var(--foreground); }
-.training .alt-chip.alt-other.on { color: var(--signal); }
-.training .other-pick { display: flex; flex-direction: column; margin: 6px 0 8px; }
-.training .other-search {
-  width: 100%; padding: 10px 12px; font: inherit; font-size: 16px;
-  color: var(--foreground); background: var(--background);
-  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-}
-.training .other-search:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
-.training .other-opt {
-  min-height: 44px; padding: 10px 12px; text-align: left; font: inherit; font-size: 15px;
-  color: var(--foreground); background: none; cursor: pointer;
-  border: 0; border-bottom: 1px solid var(--border);
-}
-.training .other-typed { color: var(--muted-foreground); font-family: var(--font-mono); font-size: 13px; }
-.training .other-opt:disabled { color: var(--muted-foreground); cursor: default; }
-
-/* ---- rest timer bar. Sticky rather than fixed-overlay, same reasoning as .kos .rail. ---- */
-.training .timer-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 20;
-  background: var(--card);
-  border-top: 1px solid var(--foreground);
-  padding: 14px var(--pad) calc(14px + env(safe-area-inset-bottom));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: var(--measure);
-  margin: 0 auto;
-}
-.training .timer-bar.off { display: none; }
-.training .timer-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
-/* The next lift and its target, read while resting (2026-12-03 phone audit). Not uppercase 11px like
-   the label: it is the number he loads next. */
-.training .timer-next { font-family: var(--font-mono); font-size: 14px; color: var(--foreground); margin-top: 2px; }
-.training .timer-time { font-family: var(--font-mono); font-size: 30px; font-variant-numeric: tabular-nums; }
-.training .timer-time.go { color: var(--signal); }
-
-/* ---- warmup / cooldown / RIR ---- */
-.training details.fold { border-top: 1px solid var(--border); padding: 12px 0; }
-/* 44px, MEASURED AT 16.5px ON THE LIVE /gym PAGE on 2026-08-28 by scripts/probe-taps.mjs.
-   These are the warmup and cooldown blocks. They are opened mid-session with one hand, and this same
-   file gives `details.src.wk > summary` 44px and `details.cue > summary` 48px, so the floor was
-   applied to both neighbours and missed here. Named by 08-ux-ui P2-1 item 1 and then measured rather
-   than taken on trust. `display: flex` with `align-items: center` so the taller box centres its label
-   instead of hanging it at the top of 44px of nothing. */
-.training details.fold summary {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-}
-/* The technique cue on an exercise card, folded. Added 2026-08-27 from gym_note #12.
- *
- * DELIBERATELY LIGHTER THAN `.fold` ABOVE, which is the warmup and cooldown block on the same page:
- * that one carries a top border and 12px of vertical padding, and ten of those between ten exercise
- * cards would have added height to the page this change exists to shorten.
- *
- * 44px, not the 32px the tertiary `.src` citations use. This is a control he presses mid-session
- * with one hand, which is the same reason the day tabs went from 35px to 44px. */
-.training details.cuefold { margin: 0 0 8px; }
-.training details.cuefold > summary {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
-.training details.cuefold > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
-/* No bottom margin on the cue itself when it is open: the details already spaces what follows. */
-.training details.cuefold > .ex-cue { margin-bottom: 4px; }
-
-.training .warm-item { padding: 10px 0; border-top: 1px solid var(--border); }
-.training .warm-item:first-child { border-top: 0; }
-.training .warm-item .name { font-weight: 600; font-size: 14.5px; }
-.training .warm-item .cue { font-size: 13.5px; color: var(--muted-foreground); margin-top: 2px; }
-
-/* ---- controls ---- */
-/* The button is declared once in globals.css. All that is left here is the one thing that is
-   this surface's own: the primary action sits in a fixed bottom bar and shares its width. */
-.training button.primary, .training .btn.primary { flex: 1; }
-
-
-/* .not-here was declared here and in health.css, character for character, and used by neither.
-   The idiom it described is now `.empty` in globals.css. */
-
-
-/* ---- control edges and focus, propagated from kitchen.css 2026-08-14 ----
- *
- * --border measures 1.34:1 against the background, well under the 3:1 floor for a non-text control
- * edge. The kitchen found and fixed that on 2026-08-13 and the fix stayed inside kitchen.css, so
- * the other six surfaces kept the invisible edge and had no focus ring at all.
- *
- * Only CONTROL boundaries are raised. Rules between sections keep --border on purpose: a hairline
- * separating two paragraphs is not something you have to be able to find with your eye or your
- * thumb, and darkening every one of them would turn a quiet page into a grid.
- */
-
-.training a:focus-visible,
-.training button:focus-visible,
-.training input:focus-visible,
-.training select:focus-visible,
-.training summary:focus-visible {
-  outline: 2px solid var(--signal);
-  outline-offset: 2px;
-}
-
-/* ---- conditioning page (/gym/conditioning) ----
- *
- * Read in the morning before a treadmill or standing at the poolside, not between sets, so it is
- * allowed to be denser than the workout page. Reuses .exgroup / .ex from above rather than
- * inventing a second grouping idiom: it is the same content system, different cadence.
- *
- * Tables scroll INSIDE their own container. The run and swim ladders are the only wide things on
- * this site, and a page body that scrolls sideways on a phone is worse than a table that does. */
-
-/* NO FADE WHERE NOTHING SCROLLS, at any width, since 2026-09-11. The rule above faded every table
-   box under 720px whether or not its table overflowed, so the level table on /swim, which fits
-   390px exactly, lost the last digits of its 1,500 m column and he read it as cut off: "I can't
-   really see the whole table". A scroll-driven animation ties the fade to the box's own scroll
-   position; a box with nothing to scroll has an inactive timeline, so the fade never applies, and
-   it clears as the last column comes into view. Browsers without scroll timelines keep the rule
-   above. */
-@property --table-fade {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@keyframes table-fade {
-  from { --table-fade: 28px; }
-  to { --table-fade: 0px; }
-}
-
-.training ul.rules { margin: 12px 0 0; padding-left: 18px; }
-.training ul.rules li {
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--muted-foreground);
-  margin-top: 6px;
-}
-
-/* ---- note from the floor ---- */
-.training .note-box,
-.training .quick-box {
-  width: 100%;
-  font-family: var(--font-sans);
-  /* 16px, same non-negotiable as the set inputs: below it iOS zooms the page on focus, and here
-     that would happen the moment he taps the microphone to start talking. */
-  font-size: 16px;
-  line-height: 1.5;
-  padding: 11px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--background);
-  color: var(--foreground);
-  resize: vertical;
-}
-.training .quick-box:focus,
-.training .note-box:focus { outline: none; border-color: var(--foreground); }
-.training .note-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-.training .note-actions .btn { min-height: 44px; }
-.training .note-actions .btn:disabled { opacity: 0.45; cursor: default; }
-
-/* ---- inline links inside prose ----
- *
- * The systemic half of the 2026-08-16 report. /gym/conditioning shipped with its only entrance
- * being the word "conditioning" in a sentence, and inline links on this surface inherited the
- * paragraph's colour with no underline: "it's not evident that it's a clickable piece of text."
- * They were, in the strictest sense, invisible.
- *
- * Scoped to prose, so it cannot touch .tab, .btn, .eyebrow or the site header, all of which are
- * links that already announce themselves by shape. */
-.training .lede a,
-.training .ex-cue a,
-.training ul.rules a {
-  color: var(--foreground);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-}
-.training .lede a:hover,
-.training .ex-cue a:hover { text-decoration-thickness: 2px; }
-
-/* The second ending. Deliberately quieter than `.primary`: finishing is still the normal way out of
-   a session and "ran out of time" must not read as the easy option. */
-.training .ghost {
-  width: 100%;
-  background: transparent;
-  color: var(--muted-foreground);
-  border: 1px solid var(--border);
-  border-radius: 0;
-  padding: 12px 14px;
-  font: inherit;
-  font-size: 15px;
-  cursor: pointer;
-}
-.training .ghost:hover { color: var(--foreground); border-color: var(--foreground); }
-.training .ghost:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-
-/* An `.ex` that is a link, used on the conditioning overview to reach each plan. The row already
-   looks like a thing; this only stops the browser making it blue and underlined, and gives it the
-   focus state every other control here has. */
-.training a.ex { display: block; text-decoration: none; color: inherit; }
-.training a.ex:hover .ex-name { text-decoration: underline; }
-.training a.ex:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-
-.training details.src { margin-top: 8px; }
-.training details.src > summary {
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-  /* 44, NOT 32, since 2026-08-28. This was 32 "on purpose", and the note on `.src.wk` below recorded
-     the reasoning: bare `.src` summaries are tertiary "where this came from" citations under a cue,
-     and `.wk` existed to lift the one that is "the main way to read why the rule has the shape it
-     has".
-
-     The premise did not survive measurement. `scripts/probe-taps.mjs` at 390px found six of these on
-     /gym reading "Why this is here", which is not a tertiary citation: it is THE control that answers
-     the question he has asked more times than any other, and AGENTS.md devotes a section to how that
-     control fails to reach him. It also found "The rest of the numbers" on /swim. A tertiary citation
-     is still something a thumb has to hit between sets, and the existence of the `.wk` override was
-     already the admission that 32 was wrong wherever it mattered.
-
-     `.src.wk`'s own min-height is now redundant and is kept only as the record of which control
-     needed it first. Height cost measured after the change, not estimated. */
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
-.training details.src > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
-.training .src-body {
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--muted-foreground);
-  padding: 4px 0 6px;
-}
-.training .src-body a { color: var(--foreground); }
-.training details.cue { border-bottom: 1px solid var(--border); }
-.training details.cue > summary {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 6px 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-.training details.cue > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
-.training details.cue[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 10px; }
-
-/* ---- the integrated week ----
- *
- * Built 2026-08-21 for /gym/conditioning's overview tab, which until then knew nothing about the
- * lifting days. Same posture as the rest of this file: rules between rows, no cards, no shadows,
- * --signal reserved for a value that is true right now. Here that value is the consecutive-day
- * count, which is the one number on the page that changes daily and the one he is judging. */
-
-.training .standing {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  padding: 14px 0;
-  margin-top: 18px;
-}
-/* Past the rule is the one state that gets colour, on the left edge only. A red block behind a
-   number he sees every day would read as an alarm on a normal Tuesday. */
-.training .standing.over {
-  border-left: 3px solid var(--destructive);
-  padding-left: 12px;
-}
-
-/* What actually happened. One row per day, newest last, because a week is read forwards. */
-.training .actual { border-top: 1px solid var(--border); }
-
-/* The recovery notice. Copied in shape from .health .stale rather than shared, because the two
-   surfaces load different stylesheets and lifting the rule into globals.css to serve two callers
-   would put it in front of every page on the site. Same visual language on purpose: a
-   destructive-coloured left edge means "the thing below is not what it appears to be".
-   Here the claim being qualified is the day count above it: it is sessions, not recovery. */
-.training .stale {
-  border: 1px solid var(--destructive);
-  border-left-width: 3px;
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  margin-top: 16px;
-  font-size: 14.5px;
-  line-height: 1.5;
-}
-.training .stale .k {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--destructive);
-  margin-bottom: 4px;
-}
-.training .tier {
-  border-bottom: 1px solid var(--border);
-  padding: 10px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* The full ladder, collapsed. Its summary has to look like the section headings around it, because
-   it IS one: a heading that happens to open. */
-.training details.ladder-all > summary {
-  cursor: pointer;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.training details.ladder-all > summary:focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
-
-/* ---- one session, drawn ----
- *
- * Built 2026-08-22 from the per-second data the watch had always recorded and nothing had ever
- * read. Monochrome like everything else, and NO TEXT INSIDE ANY VIEWBOX: text in an SVG scales with
- * the box, and /health once rendered its axis labels at 6.1px on a phone for exactly that reason.
- * Every number sits in HTML beside the drawing at a real size. */
-
-.training .trace { margin-top: 14px; }
-.training .trace svg { display: block; overflow: visible; }
-
-
-/* ---- OFF-PLAN CAPTURE, added 2026-08-27 ------------------------------------------------------
- *
- * Sits directly above the note box and below the last block, so it is passed on the way to Finish
- * rather than hidden behind a tap. He named the failure himself: he does knee raises the plan never
- * asked for, the app cannot see them, and every completion number since has been measuring the plan
- * against itself. Reuses the note box's own metrics so it reads as part of the same footer. */
-.training .extra-box { margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--border); }
-.training .extra-name {
-  width: 100%; padding: 10px 12px; font: inherit; font-size: 15px;
-  color: var(--foreground); background: var(--background);
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
-}
-.training .extra-row { display: flex; gap: 8px; margin-top: 8px; align-items: stretch; }
-.training .extra-num {
-  flex: 1 1 0; min-width: 0; padding: 10px 12px; font: inherit; font-size: 15px;
-  color: var(--foreground); background: var(--background);
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
-}
-.training .extra-row .btn { flex: 0 0 auto; white-space: nowrap; }
-.training .extra-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-.training .extra-item {
-  font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px;
-  color: var(--muted-foreground);
-}
-.training .extra-name:focus-visible, .training .extra-num:focus-visible {
-  outline: 2px solid var(--signal); outline-offset: 1px;
-}
-/* A drawing under a cue, 2026-10-10 (ExerciseDiagram.tsx). Text inside the viewBox, so it keeps a
- * max-width: scaled up on desktop its 11px labels would be 30px. */
-.training .exdiag-fig { margin: 12px 0 4px; max-width: 380px; }
-.training .exdiag-fig figcaption {
-  font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--muted-foreground); margin-bottom: 4px;
-}
-.training .exdiag { width: 100%; height: auto; display: block; }
-.training .exdiag text { font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px; fill: var(--muted-foreground); }
-.training .exdiag-line { fill: none; stroke: var(--foreground); stroke-width: 1.5; }
-.training .exdiag-faint { fill: none; stroke: var(--muted-foreground); stroke-width: 1; stroke-dasharray: 3 3; }
-.training .exdiag-solid { fill: var(--foreground); stroke: none; }
-.training .exdiag-arrow { stroke: var(--foreground); stroke-width: 1.5; stroke-dasharray: 4 3; }
-/* The free day, 2026-10-10: one card per exercise he picked, the sets he did, one entry row whose
- * empty boxes show the set to repeat (the ghost, same look as a card's). */
-.training .free-card { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border); }
-.training .free-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
-.training .extra-num.free-ghost::placeholder { color: var(--muted-foreground); font-style: italic; opacity: 1; }
-/* Stations, 2026-11-02 (StationsTab.tsx). Every option is on the screen as a button, because what was
- * inside a dropdown he reported as missing. The clock sticks to the top because it is read from
- * across a room; work is the one state in --signal: a value that is true right now. */
-.training .st-step { margin: 30px 0 12px; font-size: 19px; font-weight: 600; }
-.training .st-choice { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.training .st-opt {
-  min-height: 44px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; text-align: left;
-  color: var(--foreground); background: var(--background);
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
-}
-.training .st-opt.on { background: var(--foreground); color: var(--background); border-color: var(--foreground); font-weight: 600; }
-.training .st-how { margin: 0; padding-left: 20px; list-style: decimal; font-size: 15px; line-height: 1.45; }
-.training .st-how li { margin-top: 6px; }
-.training .st-where { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
-.training .st-where th, .training .st-where td { padding: 8px 6px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.training .st-where th { font-weight: 600; }
-.training .st-where th:first-child, .training .st-where td:first-child { width: 44px; color: var(--muted-foreground); }
-.training .st-who { margin-top: 14px; }
-.training .st-name {
-  width: 130px; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 15px; font-weight: 600;
-  color: var(--foreground); background: var(--background);
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
-}
-.training .st-card { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
-.training .st-card-title { font-size: 16px; font-weight: 600; }
-.training .st-slot { margin-top: 14px; }
-.training .st-slot-head, .training .st-person-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.training .st-slot-head .quiet, .training .st-person-head .quiet { font-size: 12px; text-align: right; }
-.training .st-slot-label { font-size: 14px; font-weight: 600; }
-.training .st-warm { margin: 0 0 4px; padding-left: 18px; font-size: 15px; line-height: 1.6; }
-.training .st-go { width: 100%; margin: 14px 0 30px; min-height: 52px; font-size: 17px; }
-.training .st-clock {
-  position: sticky; top: 0; z-index: 5; margin-top: 14px; padding: 10px 0 12px;
-  background: var(--background); border-bottom: 1px solid var(--border);
-}
-.training .st-phase { font-weight: 600; font-size: 18px; }
-.training .st-clock-time { font-size: 72px; line-height: 1.05; font-weight: 600; }
-.training .st-clock.work .st-clock-time { color: var(--signal); }
-.training .st-sound { width: 100%; margin-top: 8px; min-height: 44px; }
-.training .st-log { margin-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-.training .st-log-q { font-size: 15px; font-weight: 600; }
-.training .st-person { margin-top: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
-.training .st-person-name { font-size: 13px; font-weight: 600; }
-.training .st-tag {
-  margin-top: 6px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px;
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground);
-}
-.training .st-now { font-size: 19px; font-weight: 600; line-height: 1.25; }
-.training .st-person.mine .st-now { font-size: 26px; }
-.training .st-hold { margin-top: 2px; font-size: 14px; }
-.training .st-then { margin-top: 4px; font-size: 13px; color: var(--muted-foreground); }
-.training .st-actions { display: flex; gap: 8px; margin: 16px 0 26px; }
-.training .st-actions button { min-height: 44px; flex: 1 1 0; white-space: nowrap; }
-.training .st-cue { margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--muted-foreground); }
-
-/* ---- what happened at this exercise, /gym, added 2026-08-31 ----------------------------------
- *
- * The collapsed control is ONE underlined text link, borrowing .swap-toggle's exact metrics so the
- * two controls at the foot of a card read as the same weight rather than competing. It is not
- * .swap-toggle: a shared look is a CSS decision and a shared class name is an API, which this file
- * has relearned three times (`.tab` vs `.surf-tab`, `swap-revert` vs `swap-toggle`, then `.ex` on a
- * notes block letting 22 tests pass against 28 cards where there are 10).
- *
- * 44px on every control here, unprompted, because scripts/probe-taps.mjs measures it and its first
- * full run found six `Why this is here` summaries at 32px on this very page: the one control that
- * answers the question he asks most. A control added without the floor is a finding waiting to be
- * printed.
- *
- * The textarea is 16px for the reason .note-box records: below 16 iOS zooms the page on focus, and
- * that would fire the moment he taps the keyboard microphone to start talking. */
-.training .exnote { margin-top: 2px; }
-.training .exnote-toggle {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  min-width: 44px;
-  color: var(--muted-foreground);
-  background: none;
-  border: 0;
-  padding: 6px 0;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.training .exnote-open {
-  margin-top: 8px;
-  padding: 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-}
-/* Wraps, because three labels at 14.5px do not fit 366px of content width on a 390px screen and the
-   page body must never scroll sideways. */
-.training .exnote-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.training .exnote-kind {
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: 14px;
-  color: var(--muted-foreground);
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-/* `--signal` is earned here: a selected kind is a value that is true right now, in this session,
-   about the note in the box beside it. */
-.training .exnote-kind.on {
-  color: var(--foreground);
-  border-color: var(--signal);
-  box-shadow: inset 0 0 0 1px var(--signal);
-}
-.training .exnote-box {
-  width: 100%;
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.5;
-  padding: 11px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--background);
-  color: var(--foreground);
-  resize: vertical;
-}
-.training .exnote-box:focus { outline: none; border-color: var(--foreground); }
-.training .exnote-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-.training .exnote-actions .btn { min-height: 44px; }
-.training .exnote-actions .btn:disabled { opacity: 0.45; cursor: default; }
-.training .exnote-cancel {
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: 14px;
-  color: var(--muted-foreground);
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.training .exnote-sent { font-family: var(--font-mono); font-size: 12px; margin-top: 4px; }
-.training .exnote-reads { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 13px; margin-top: 6px; }
-
-/* ---- filling an empty rest, 2026-09-05 -------------------------------------------------------
- *
- * Ten blocks in the week are one lift with nobody in the rest, and the most-repeated complaint in
- * the whole note log is about exactly that: six notes over twelve days, ending in "Why no superset
- * again?" written after he had supersetted three blocks himself. This is the control that lets him
- * do it in the app instead of in a note box.
- *
- * IT BORROWS .swap-toggle's METRICS AND NOT ITS CLASS. Same underlined 12px mono link with the same
- * 44px tap target, because it is the same kind of thing: a quiet control that must not compete with
- * the set rows. It gets its own name because a shared look is a CSS decision and a shared class name
- * is an API, which this file has now been bitten by three times (.tab/.surf-tab, swap-revert against
- * swap-toggle, and the notes block that borrowed .ex and made 10 cards read as 28).
- *
- * The "Take it out" control genuinely IS .swap-toggle, reused rather than copied: it is the same
- * action, undoing a choice he made on this card. */
-.training .fill { margin-top: 10px; }
-.training .fill-toggle {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--muted-foreground);
-  background: none;
-  border: 0;
-  padding: 6px 0;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.training .fill-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-/* One sentence saying what the list IS, and it earns its place where the note-box instructions did
-   not: "also this text is useless" was about a box whose placeholder already said what it was for.
-   This list is 20 to 40 exercise names with no visible reason for being those ones, and the fact
-   that every one can be done without walking away from the lift is the whole point of it. */
-.training .fill-opt {
-  text-align: left;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  background: var(--background);
-  cursor: pointer;
-  min-height: 44px;
-}
-.training .fill-opt:hover { border-color: var(--foreground); }
-.training .fill-opt-name { font-weight: 600; font-size: 14.5px; }
-.training .fill-opt-meta { font-size: 12.5px; margin-top: 2px; }
-/* Once chosen it is a unit of work sharing the lead lift's rest, so it gets the same rule down the
-   side that a prescribed superset gets. The two look alike because they ARE alike; the only
-   difference is who chose the partner, and the line under the name says which. */
-.training .fill.filled {
-  border-left: 2px solid var(--border-strong);
-  padding-left: 12px;
-  margin-top: 12px;
-}
-.training .fill-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.training .fill-name { font-weight: 600; font-size: 15px; }
-.training .fill-head .tag { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted-foreground); }
-
-/* ---- what he did last time, 2026-09-06 ---------------------------------------------------------
- * One line under the day title. His words: "I don't even know what I did last session." Mono like
- * the rest of the metadata on this page, muted, wrapping; the lift names and numbers carry tnum so
- * the columns of digits sit still. Nothing here is a control. */
-.training .lasttime {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--muted-foreground);
-  margin: 6px 0 0;
-}
-.training .lasttime-k { color: var(--foreground); text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; }
-
-/* ---- alternatives as visible chips, 2026-09-06 -------------------------------------------------
- * They were behind a tap and he read the one name on the card as a rule. A wrapping row of names, each
- * a 44px-tall target with the 12px mono link look every other secondary control here has, so ten
- * cards gain one line each rather than a paragraph. */
-.training .alt-chips { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; margin-top: 2px; }
-.training .alt-chips-k { font-family: var(--font-mono); font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.08em; }
-.training .alt-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  min-width: 44px;
-  color: var(--muted-foreground);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.training .alt-chip:hover { color: var(--foreground); }
-
-/* Two blocks side by side on the wide column (1120 above 1024), for the training pages that opted
-   into it. The charts with text inside the viewBox keep their max-width: scaled to 1120 their 9px
-   labels were 30px, which is the class of defect HealthCharts.tsx's header describes. */
-@media (min-width: 1024px) {
-  .training .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; align-items: start; }
-  .training .two > * { min-width: 0; }
-}
-
-/* Finish pressed with sets still to do asks once (GymClient, since 2026-12-08). */
-.training .finish-confirm .lede { margin-bottom: 10px; }

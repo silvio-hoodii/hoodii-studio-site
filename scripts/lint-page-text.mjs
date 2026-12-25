@@ -16,7 +16,7 @@
  * WHERE IT LOOKS. JSX text and string literals that are JSX children, in src/app and src/components,
  * via the TypeScript AST, so comments (where all of this belongs) are never read. And the content
  * JSON fields that actually render, named by path below. A research field that no longer renders,
- * like a cue's `grounding` or conditioning.json's `howItFits`, is not checked: it is the record.
+ * like a start weight's `from`, is not checked: it is the record.
  *
  * WHAT IT CANNOT SEE, said plainly: template literals built outside JSX and passed in as props, the
  * Neon rows behind the kitchen (dish notes are written in sessions, not in this repo), and any
@@ -49,11 +49,7 @@ export function findings(text) {
 
 /* The content fields that reach a page. A path is dotted keys with [n] for array items. */
 const CONTENT = [
-  ['content/gym/program.json', /^\.days\.\w+\.blocks\[\d+\]\.(?:why|exercises\[\d+\]\.(?:cue|whyHere|alts\[\d+\]\.cue))$/],
-  ['content/gym/alt-cues.json', /^\.cues\.[\w-]+$/],
-  ['content/gym/warmups.json', /^(?!.*\.\$)/],
-  ['content/gym/cooldowns.json', /^(?!.*\.\$)/],
-  ['content/gym/conditioning.json', /^\.(?:run|bike)\.(?:rules\[\d+\]|howHard\.\w+|cues\[\d+\]\.(?:cue|test|name)|weeks\[\d+\]\.(?:note|runs\[\d+\]\.day)|pace\.(?:run|walk|check)|protocol\.(?:structure|next|name))$|^\.slots\.(?:\w+\.what|poolTimes\.\w+)$/],
+  ['content/gym/program.json', /^\.days\.\w+\.(?:title|blocks\[\d+\]\.(?:place|exercises\[\d+\]\.(?:name|why|how|backup\.(?:name|how))))$|^\.rules\[\d+\]\.|^\.sources\[\d+\]\.(?:claim|limit)$/],
   ['content/swim/plan.json', /^\.(?:pullBuoyRule|structure\.note|theGoal\.(?:target|whatThatActuallyIs)|theOneTechniqueChange\.what|cues\[\d+\]\.(?:cue|test|name)|structure\.calibration\.(?:what|test)|structure\.ladder\[\d+\]\.(?:piece|rest|note))$/],
   ['content/swim/coaching.json', /^\.groups\[\d+\]\.items\[\d+\]\.(?:do|check|name)$/],
   ['content/swim/teaching.json', /^\.groups\[\d+\]\.items\[\d+\]\.(?:say|show|watch|see)$|^\.beforeYouStart\.body$/],
