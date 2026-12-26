@@ -32,6 +32,18 @@ export const LIGHT = {
   '--border': '#dddcda',
   '--input': '#dddcda',
   '--ring': '#72726f',
+  '--gym-ground': '#eaedef',
+  '--gym-card': '#ffffff',
+  '--gym-key': '#dbe0e4',
+  '--gym-well': '#f5f7f9',
+  '--gym-line': '#ccd2d6',
+  '--gym-ink': '#14191c',
+  '--gym-soft': '#4e575d',
+  '--gym-act': '#fecf16',
+  '--gym-on-act': '#1b1505',
+  '--gym-done': '#006e40',
+  '--gym-done-ground': '#cff2de',
+  '--gym-cut': '#b7191c',
 } as const;
 
 export const DARK = {
@@ -50,6 +62,18 @@ export const DARK = {
   '--border': '#ffffff1f',
   '--input': '#ffffff29',
   '--ring': '#81807e',
+  '--gym-ground': '#0d1011',
+  '--gym-card': '#181c1f',
+  '--gym-key': '#2f353a',
+  '--gym-well': '#08090b',
+  '--gym-line': '#33393e',
+  '--gym-ink': '#f4f5f6',
+  '--gym-soft': '#a9b2b9',
+  '--gym-act': '#fecf16',
+  '--gym-on-act': '#1b1505',
+  '--gym-done': '#58cf92',
+  '--gym-done-ground': '#173526',
+  '--gym-cut': '#fb9890',
 } as const;
 
 export type ColourToken = keyof typeof LIGHT;

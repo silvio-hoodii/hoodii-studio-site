@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import { nextTarget, workWeight, type Rx, type Turn } from './next.mts';
 import { dayAfter, mondays, weekOf, weekdays, weeks } from './rotation.mts';
 import { beside, down, kindOf, lighter, platesText, unitText, up, warmupText, type Gear } from './weights.mts';
-import { searchLifts, type Entry } from './search.mts';
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../../../content/gym/${f}`, import.meta.url), 'utf8'));
 const eqp = read('equipment.json'), cat = read('movements.json'), prog = read('program.json');
@@ -163,15 +162,6 @@ for (const [k, d] of Object.entries(prog.days) as [string, { blocks: { exercises
     if (bk !== 'body' && e.backup.start.w != null) ok(`${k} backup ${e.backup.id} can be loaded`, loadable(e.backup.start.w, bk));
   }
 }
-
-/* ---- finding a lift by typing, with his own words ---- */
-const index: Entry[] = [...V.values()].map((v) => ({ id: v.id, name: v.name }));
-const first = (q: string, k = 3) => searchLifts(q, index).slice(0, k).map((e) => e.id);
-for (const [q, id] of [['tricpe push', 'tricep-pushdown'], ['ches supported row', 'chest-supported-row'], ['rdl', 'romanian-deadlift'], ['goblet', 'heavy-goblet-squat'], ['db fly', 'db-fly'],
-  ['lat pull', 'lat-pulldown'], ['hip thr', 'machine-hip-thrust'], ['seated over head', 'db-seated-ohp'], ['leg ext', 'leg-extension'], ['farmers carry', 'farmer-carry'], ['dip', 'dip'], ['pull up', 'pullup'], ['ez curl', 'bb-curl'], ['sumo', 'sumo-goblet-squat'], ['hammer', 'db-hammer-curl']] as const) {
-  ok(`typing "${q}" finds ${id} (got ${first(q).join(', ')})`, searchLifts(q, index, () => 0, 8).some((e) => e.id === id));
-}
-eq('nonsense finds nothing', first('zzzz'), []);
 
 console.log(failed ? `${failed} of ${n} FAILED` : `${n} checks passed`);
 process.exit(failed ? 1 : 0);

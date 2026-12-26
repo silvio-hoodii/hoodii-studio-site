@@ -2,7 +2,8 @@
  *   node --experimental-strip-types src/lib/gym/session.test.ts */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildPlan, sayName, type Adjust, type Catalogue, type Equipment } from './plan.mts';
+import { searchLifts } from './search.mts';
+import { buildPlan, PARTS, sayName, type Adjust, type Catalogue, type Equipment } from './plan.mts';
 import type { Turn } from './next.mts';
 import { counts, doneIn, follow, fromSaved, lifts, merge, nextStep, numberOf, posOf, repsNow, setsOf, setsText, stepIn, weightNow, type DayState, type Mark } from './session.mts';
 import type { PlanLift, Program, SavedSet } from './types.ts';
@@ -61,6 +62,37 @@ ok('every lift of the catalogue can be found, once, with a clean name', () => {
   assert.equal(sayName('Single-Leg RDL'), 'Single-leg Romanian deadlift');
   assert.equal(sayName('EZ Bar Skullcrusher'), 'EZ bar skullcrusher');
 });
+
+/* ---- finding a lift by typing: over the list he really searches ---- */
+const found = (q: string) => searchLifts(q, others).map((l) => l.id);
+ok('his words, and what other people call them, find the lift near the top', () => {
+  const bad: string[] = [];
+  for (const [q, id, top] of [['seated shoulder press', 'db-seated-ohp', 2], ['seated shoulder press', 'machine-shoulder-press', 2], ['seate dhosulder press', 'db-seated-ohp', 3], ['seate dhosulder press', 'machine-shoulder-press', 6], ['shoulder press', 'machine-shoulder-press', 6], ['shoulder press', 'db-seated-ohp', 6],
+    ['shoulders', 'db-seated-ohp', 20], ['military press', 'bb-overhead-press', 6], ['ohp', 'bb-overhead-press', 6], ['tricpe push', 'tricep-pushdown', 2], ['ches supported row', 'chest-supported-row', 4], ['rdl', 'romanian-deadlift', 3], ['goblet', 'heavy-goblet-squat', 2], ['db fly', 'db-fly', 2],
+    ['lat pull', 'lat-pulldown', 6], ['hip thr', 'machine-hip-thrust', 6], ['seated over head', 'db-seated-ohp', 4], ['leg ext', 'leg-extension', 2], ['farmers carry', 'farmer-carry', 3], ['dip', 'dip', 3], ['pull up', 'pullup', 4], ['ez curl', 'bb-curl', 3], ['sumo', 'sumo-goblet-squat', 1], ['hammer', 'db-hammer-curl', 3],
+    ['leg press', 'leg-press', 1], ['bench', 'bb-bench-press', 12], ['butterfly', 'pec-deck', 3], ['skull crusher', 'ez-skullcrusher', 3], ['abductor', 'machine-hip-abduction', 6], ['preacher', 'ez-preacher-curl', 1], ['core', 'plank', 20], ['biceps', 'bicep-curl', 12], ['calves', 'standing-calf-raise', 4], ['plank', 'plank', 1]] as const) {
+    const at = found(q).indexOf(id); if (at < 0 || at >= top) bad.push(`"${q}" has ${id} at ${at + 1}, wanted in the first ${top}`);
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(!found('abduction').includes('machine-hip-adduction'), 'a real word is not a typo of another');
+  assert.deepEqual(found('zzzzzzzz'), []);
+});
+ok('every lift comes up for every word of its name, in any order, with a typo, with a space misplaced', () => {
+  const bad: string[] = [];
+  for (const l of others) {
+    const ws = l.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ');
+    const has = (q: string, top = Infinity) => { const at = found(q).indexOf(l.id); if (at < 0 || at >= top) bad.push(`${l.name}: "${q}" ${at < 0 ? 'finds nothing of it' : 'has it at ' + (at + 1)}`); };
+    for (const w of ws) if (w.length > 2) has(w);
+    has(ws.join(' '), 3); has([...ws].reverse().join(' '), 6); has(ws.join(''), 6);
+    ws.forEach((w, i) => { if (w.length >= 6) { has(ws.map((x, k) => (k === i ? x[0]! + x[2] + x[1] + x.slice(3) : x)).join(' '), 8); has(ws.map((x, k) => (k === i ? x.slice(0, -2) + x.slice(-1) : x)).join(' '), 8); } });
+    if (ws.length > 1 && ws.join('').length >= 10) has(ws[0]!.slice(0, -1) + ' ' + ws[0]!.slice(-1) + ws.slice(1).join(' '), 8);
+  }
+  assert.deepEqual(bad.slice(0, 25), [], `${bad.length} misses`);
+});
+ok('each part of the body lists its lifts', () => { const of = (x: string) => others.filter((l) => l.parts?.includes(x)).map((l) => l.id);
+  for (const x of PARTS) assert.ok(of(x).length >= 8, `${x}: ${of(x).length}`);
+  assert.ok(!of('Shoulders').includes('plank-shoulder-taps') && of('Shoulders').includes('machine-shoulder-press'));
+  const nowhere = others.filter((l) => !l.parts?.length).map((l) => l.id); assert.deepEqual(nowhere.filter((id) => !/carry|hold/.test(id)), [], 'in no part of the body'); });
 
 /* ---- the order of the sets ---- */
 ok('one set of each, round by round, then the next stop, 24 in all', () => {

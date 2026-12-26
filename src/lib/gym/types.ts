@@ -35,6 +35,10 @@ export interface Lift {
   seconds?: boolean; perSide?: boolean;
   /** The machine it takes up (heldBy), when it takes one. */
   held?: string | null;
+  /** What else it answers to in the search. */
+  words?: string[];
+  /** The parts of the body it is listed under: by its main muscles, never by its name. */
+  parts?: string[];
   how: string;
   reps: [number, number];
   target: Target;

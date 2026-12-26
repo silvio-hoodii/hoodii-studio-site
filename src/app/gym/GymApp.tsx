@@ -20,11 +20,14 @@ import { useTaps } from './use-taps';
  * something". That day he logged five sets and went back to three of them, because the page saved a set first and
  * let him correct it after. What it holds to:
  *
- *   Above: the workout, all of it, one line a lift. Below: the ONE set he is on. Nothing about another set is ever down there.
+ *   ONE LIST. The lift he is on is open in its place in the workout; every other lift is one line. Until that evening the list and a
+ *   panel shared the screen, both said the lift, and everything on it looked the same ("am i supposed to guessed").
+ *   One look, one meaning: yellow saves, a grey key changes something, a dark box is a value, green is done. Tokens: --gym-* in
+ *   globals.css. Nothing here may borrow a look that means something else.
  *   The numbers first, then Save. Nothing is saved that he has not seen.
- *   A number changes one way everywhere: tap the one beside it, or tap it and type (Panel.tsx).
+ *   A number changes one way everywhere: minus and plus, or tap it and type (Panel.tsx).
  *   Any lift is one tap away, in any order, and the page follows him. The pair alternates by itself until he goes past it.
- *   A set that was wrong: tap it, and the same panel fixes it. */
+ *   A set that was wrong: tap it, and the same card fixes it. */
 
 export interface Props {
   days: Record<DayKey, PlanDay>;
@@ -80,7 +83,7 @@ const NOTHING: DayState = { rows: {}, extras: {} };
 /** A saved set, open to be fixed. */
 interface Fix extends Place { idx: number; w: number | null; r: number }
 /** The set just saved: said, and taken back with one tap. */
-interface Last extends Place { idx: number; key: string; lift: Lift; w: number | null; r: number }
+interface Last extends Place { idx: number; key: string; lift: Lift; w: number | null; r: number; gone?: boolean }
 
 const uiKey = (d: string) => `gym:ui2:${d}`;
 const logKey = (d: string) => `gym:log2:${d}`;
@@ -95,6 +98,10 @@ function sweep(date: string) {
   } catch { /* nothing kept */ }
 }
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+/** One set in words: "28 kg × 11". A bare "28 × 11" does not say which one is the weight. */
+const inWords = (l: Lift, w: number | null, r: number) => (w != null && w > 0 && l.kind !== 'body' ? `${Math.round(w * 100) / 100} kg × ${r}${l.seconds ? ' s' : ''}` : `${r} ${l.seconds ? 'seconds' : 'reps'}`);
+/** How long the yellow button says "Saved" and takes no second press. */
+const HOLD = 900;
 const nowMs = () => Date.now();
 const noteId = (date: string) => `note:${date}:${nowMs()}:${Math.random().toString(36).slice(2, 8)}`;
 const never = () => () => {};
@@ -120,6 +127,9 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const [fix, setFix] = useState<Fix | null>(null);
   const [last, setLast] = useState<Last | null>(null);
   const [typing, setTyping] = useState<Typing | null>(null);
+  /* Just saved: the button turns green and says so, right under his thumb. Without it the next lift of a pair looks like nothing happened. */
+  const [ok, setOk] = useState(false);
+  useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), HOLD); return () => clearTimeout(t); }, [ok]);
   const [sheet, setSheet] = useState<{ kind: 'how' | 'swap'; place: string } | { kind: 'add' } | null>(null);
   const [finished, setFinished] = useState(endedAtLoad);
   const [review2, setLookBack] = useState(false);
@@ -208,7 +218,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     for (const d of [...Object.values(days).filter((x) => x.key !== key), day]) for (const l of liftsOf(d)) m.set(l.id, l);
     return m;
   }, [others, days, day, key]);
-  const everyLift = useMemo(() => [...byId.values()], [byId]);
+  const everyLift = useMemo(() => { const w = new Map(others.map((l) => [l.id, l])); return [...byId.values()].map((l) => ({ ...l, words: w.get(l.id)?.words, parts: w.get(l.id)?.parts })); }, [byId, others]);
   const own = useCallback((id: string, name: string): Lift => byId.get(id) ?? {
     id, name, kind: 'pin', unit: 'kg', how: '', reps: [8, 12], target: { w: null, r: 10, why: '', move: 'start' }, turns: [], known: [],
   }, [byId]);
@@ -246,7 +256,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const left = rest ? rest.until - (now || rest.until - rest.total) : 0;
   const resting = !!rest && left > 0;
 
-  /* ---- the set in the panel ---- */
+  /* ---- the set in the card ---- */
   const plan = at && !at.extra ? planLift(at.id) : undefined;
   const row = at ? (at.extra ? state.extras : state.rows)[at.id] : undefined;
   const fixing = fix && at && fix.id === at.id && fix.extra === at.extra ? fix : null;
@@ -259,7 +269,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const idx = fixing ? fixing.idx : slot(row);
   const w0 = fixing ? fixing.w : lift ? weightNow(lift, row, ui.weight[lift.id]) : null;
   const r0 = fixing ? fixing.r : lift ? repsNow(lift, row, ui.reps[lift.id]) : 0;
-  const t = typed(typing);
+  const t = typed(typing), nonsense = !!typing?.text && t == null;
   const w = typing?.what === 'w' && t != null ? t : w0, r = typing?.what === 'r' && t != null ? t : r0;
 
   /** What he chose, before it is saved. */
@@ -291,10 +301,11 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   /** A second tap within a second is a slip of the thumb: the button already means the next set. */
   const lastDone = useRef(0);
   function saveSet() {
-    if (!at || !lift || nowMs() - lastDone.current < 900) return;
+    if (!at || !lift || nonsense || nowMs() - lastDone.current < HOLD) return;
     /* No weight known: the keys open once. Saved again without one, it goes without: some lifts here have none. */
     if (w == null && lift.kind !== 'body' && !fixing && typing?.what !== 'w') { setTyping({ what: 'w', text: '' }); return; }
     lastDone.current = nowMs();
+    navigator.vibrate?.(15); setOk(true);
     setNotice(null); setAsking(false); setTyping(null);
     const k = post(at, idx, lift, lift.kind === 'body' ? null : w, r, true);
     drop(`finish:${date}:${key}`);
@@ -310,19 +321,34 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     const mine: Row = Object.assign([...(row ?? [])], { [idx - 1]: { ex: id, name: lift.name, w, r, done: true, at: 0 } });
     let next: Place | null = at, rest = 90;
     if (at.extra) { if (doneIn(mine).length >= 3) next = null; } else {
-      /* Two machines after a swap: one lift to its end, then the other. */
-      const b = blockOf(at.id), [one, two] = day.blocks[b]!.lifts.map((l) => liftAt(l).held), f = follow(day, { ...state.rows, [at.id]: mine }, ui.skip, { block: b, lift: day.blocks[b]!.lifts.findIndex((l) => l.id === at.id) }, !!ui.alone[b] || apart(one, two));
-      next = f ? { id: day.blocks[f.block]!.lifts[f.lift]!.id, extra: false } : null;
-      rest = f?.rest ? day.blocks[b]!.rest : 0;
+      const f = ahead(at.id, mine);
+      next = f ? { id: f.id, extra: false } : null;
+      rest = f?.rest ?? 0;
     }
     setUi((u) => { const reps = { ...u.reps }; delete reps[id]; return { ...u, at: next, weight: { ...u.weight, [id]: w }, reps }; });
     startRest(rest);
   }
+  /** What follows a lift once `mine` are its sets, and the seconds of rest before it. The button and the line under it both read this. */
+  function ahead(id: string, mine: Row): { id: string; rest: number } | null {
+    /* Two machines after a swap: one lift to its end, then the other. */
+    const b = blockOf(id), block = day.blocks[b]!, [one, two] = block.lifts.map((l) => liftAt(l).held);
+    const f = follow(day, { ...state.rows, [id]: mine }, ui.skip, { block: b, lift: block.lifts.findIndex((l) => l.id === id) }, !!ui.alone[b] || apart(one, two));
+    return f ? { id: day.blocks[f.block]!.lifts[f.lift]!.id, rest: f.rest ? block.rest : 0 } : null;
+  }
   /** The set of a moment ago, or the one open to be fixed. */
-  function takeBack(p: Place, i: number, l: Lift) {
-    post(p, i, l, null, null, false);
-    setUi((u) => ({ ...u, at: { id: p.id, extra: p.extra } }));
-    setFix(null); setLast(null); setTyping(null); startRest(0);
+  function takeBack(p: Place, i: number, l: Lift, w: number | null, r: number) {
+    const k = post(p, i, l, null, null, false);
+    lastDone.current = 0; setOk(false);
+    /* Its numbers stay in the boxes: he took it back to correct one of them, not to start again. */
+    setUi((u) => ({ ...u, at: { id: p.id, extra: p.extra }, weight: { ...u.weight, [l.id]: w }, reps: { ...u.reps, [l.id]: r } }));
+    setFix(null); setTyping(null); startRest(0);
+    return k;
+  }
+  /** Delete a set, and the way back from it. */
+  function remove(p: Place, i: number, l: Lift, m: Mark) { const k = takeBack(p, i, l, m.w, m.r!); setLast({ ...p, idx: i, key: k, lift: l, w: m.w, r: m.r!, gone: true }); }
+  function undo(x: Last) {
+    if (x.gone) post(x, x.idx, x.lift, x.w, x.r, true); else takeBack(x, x.idx, x.lift, x.w, x.r);
+    setLast(null);
   }
   function startRest(seconds: number) {
     const ms = nowMs();
@@ -334,7 +360,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   /** He goes to a lift himself. From one of a pair to the other: from then on that pair goes one lift at a time. */
   function go(id: string, extra: boolean) {
     settle(); setFix(null); setLast(null);
-    lastDone.current = 0; /* he moved: the next press is meant */
+    lastDone.current = 0; setOk(false); /* he moved: the next press is meant */
     const b = extra ? -1 : blockOf(id), past = b >= 0 && !!at && !at.extra && at.id !== id && blockOf(at.id) === b;
     setUi((u) => ({ ...u, at: { id, extra }, skip: { ...u.skip, [id]: false }, alone: past ? { ...u.alone, [b]: true } : u.alone }));
   }
@@ -361,16 +387,26 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     setTyping(null); setFix(null); setSheet(null); setLast(null);
     setUi((u) => ({ ...u, extra: [...new Set([...u.extra, id])], at: { id, extra: true }, own: name ? { ...u.own, [id]: name } : u.own }));
   }
-  /* The line of the lift he is on stays in sight above the panel. */
-  const atId = at?.id;
+  /* The open card always comes to the same place, the top, so the yellow button is under his thumb in the same spot each time. The
+     first screen stays at its top until he has done something. */
+  const atId = at?.id, opened = useRef<string | null>(null);
   useEffect(() => {
-    if (!ready || !atId) return;
-    const line = document.querySelector('.gym-row[aria-current]')?.getBoundingClientRect(), top = document.querySelector('.gym-bar')?.getBoundingClientRect().top ?? window.innerHeight;
-    if (line && (line.top < 0 || line.bottom > top)) window.scrollBy({ top: line.top - Math.max(60, top / 3), behavior: 'smooth' });
-  }, [atId, ready]);
+    if (!ready || shown) { opened.current = null; return; }
+    const before = opened.current, now = atId ?? 'end';
+    opened.current = now;
+    if (before === now || (before == null && !started)) return;
+    const still = before == null || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelector(atId ? '.gym-card' : '.gym-end')?.scrollIntoView({ block: 'start', behavior: still ? 'instant' : 'smooth' });
+  }, [atId, ready, shown, started]);
+  /* The number keys make the card taller than what is left of the first screen: then it comes to the top, button and all. */
+  const keys = !!typing;
+  useEffect(() => {
+    const save = keys ? document.querySelector('.gym-save')?.getBoundingClientRect() : null;
+    if (save && save.bottom > window.innerHeight - 8) document.querySelector('.gym-card')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [keys]);
 
   async function finish() {
-    lastDone.current = 0;
+    lastDone.current = 0; setOk(false);
     setAsking(false); setFix(null); setLast(null); setTyping(null); startRest(0); setNotice(null);
     setFinished(true); setLookBack(false);
     window.scrollTo({ top: 0 });
@@ -410,7 +446,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     return (
       <>
         <p className="gym-wait" role="alert">No signal, and this page is from {dateText}. Today&apos;s opens as soon as there is signal.</p>
-        <button type="button" className="gym-finish" onClick={() => void check()}>Try again</button>
+        <button type="button" onClick={() => void check()}>Try again</button>
       </>
     );
   }
@@ -466,50 +502,111 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   /* ---- the workout ---- */
   const first = day.blocks[0]!.lifts[0]!;
   const warm = at?.id === first.id && !doneIn(row).length && lift ? warmupText(w, lift.kind, gear) : null;
-  const unitOf = (l: Lift) => (l.seconds ? 'seconds' : l.perSide ? 'reps each side' : 'reps');
-  const line = (p: Place, l: Lift, planned: number) => {
-    const rw = (p.extra ? state.extras : state.rows)[p.id], did = doneIn(rw).length, off = !p.extra && !!ui.skip[p.id], on = at?.id === p.id && at.extra === p.extra;
-    const say = weightNow(l, rw, ui.weight[l.id]);
-    return (
-      <button type="button" key={p.id} className={`gym-row${did >= planned ? ' did' : ''}${off ? ' off' : ''}`} data-row={p.id} data-tap={`lift ${l.id}`} aria-current={on ? 'true' : undefined} onClick={() => go(p.id, p.extra)}>
-        <span>{l.name}</span>
-        <span className="tnum">{off ? 'Skipped' : did >= planned ? `${did} ✓` : did ? `${did} of ${planned}` : `${say != null ? `${num(say)} × ` : ''}${repsNow(l, rw, ui.reps[l.id])}${l.seconds ? ' s' : ''}`}</span>
-      </button>
-    );
-  };
   const planned = plan ? plan.sets : 3, did = doneIn(row).length;
   const boxes = Math.min(MOST, Math.max(planned, row?.length ?? 0, idx));
   const known = lift ? [...lift.known, ...setsOf(state, lift.id).flatMap((s) => (s.w ? [s.w] : []))] : [];
-  /* Two each way: from 64 to 77 is one tap. */
-  const two = (dir: 0 | 1) => { const a = lift ? beside(w0, lift.kind, gear, known)[dir] : null, b = lift && a != null ? beside(a, lift.kind, gear, known)[dir] : null; return [a, b].flatMap((x) => (x == null ? [] : [x])); };
+  /* Plates carried by hand go in plates, not in the steps of the dumbbell rack. */
+  const carried = !!lift && lift.kind === 'db' && /with plates/i.test(lift.name), sizes = [...gear.plates].sort((a, b) => a - b);
+  const [below, above] = !lift || w == null ? [null, null] : carried ? [sizes.filter((x) => x < w).at(-1) ?? null, sizes.find((x) => x > w) ?? null] : beside(w, lift.kind, gear, known);
   const one = lift?.seconds ? 5 : 1;
-  const plates = lift ? platesText(w, lift.kind, gear) : null;
+  const load = lift ? platesText(w, lift.kind, gear)?.replace('the bar and ', '') ?? null : null;
+  const plates = load?.endsWith(' on each side') ? `Each side: ${load.replace(' on each side', '')} plates` : load && load.charAt(0).toUpperCase() + load.slice(1);
   const why = !lift || did || fixing || lift.target.w !== w0 ? null : plan?.note && lift.id === plan.id ? plan.note : lift.target.pin ? lift.target.why : lift.target.move === 'up' ? 'Up from last time.' : null;
   const place = plan ? day.blocks[blockOf(plan.id)]!.place : null;
-  const instead = plan && lift && lift.id !== plan.id ? `Instead of ${low(plan.name)}` : place && lift && !place.toLowerCase().startsWith(lift.name.toLowerCase()) ? place : null;
-  const lines = [instead, plates && plates.charAt(0).toUpperCase() + plates.slice(1), warm && `Warm up first: ${warm}`, why?.replace(/\.$/, '')].filter(Boolean);
+  const where = plan && lift && lift.id !== plan.id ? `Instead of ${low(plan.name)}` : place && lift && !place.toLowerCase().startsWith(lift.name.toLowerCase()) ? place : null;
+  const before = lift?.turns[0];
+  const lines = [where, before && `Last time ${setsText(before.sets, lift?.seconds)}`, why?.replace(/\.$/, '')].filter(Boolean);
+  /* What the number is, in words, so nobody has to know what "each" belongs to. */
+  const held = lift && /kettlebell/i.test(lift.name) ? 'kettlebell' : 'dumbbell';
+  const weightName = !lift ? '' : carried ? 'Weight in each hand' : { bar: 'Weight, bar included', fixed: 'Weight of the bar', db: lift.unit === 'kg each' ? `Weight of each ${held}` : `Weight of the ${held}`, side: 'Weight on each side', total: 'Weight, both sides together', pin: 'Weight on the machine', body: '' }[lift.kind];
+  const repsName = lift?.seconds ? 'Seconds' : lift?.perSide ? 'Reps on each side' : 'Reps';
+  /* What the yellow button leads to: the pair alternates, and nobody should have to know that. */
+  const filled: Row = lift ? Object.assign([...(row ?? [])], { [idx - 1]: { ex: lift.id, name: lift.name, w, r, done: true, at: 0 } }) : [];
+  const then = !at || !plan || !lift || fixing || typing ? null : ahead(at.id, filled);
+  const thenLift = then && planLift(then.id);
+  const thenText = !at || !plan || fixing || typing ? null : !then || !thenLift ? 'This is the last set of the workout.'
+    : `After this: ${then.rest ? `rest ${clock(then.rest * 1000)}, then ` : ''}${then.id === at.id ? `set ${slot(filled)}` : `${low(liftAt(thenLift).name)}${then.rest || blockOf(then.id) !== blockOf(at.id) ? '' : ', right away'}`}.`;
+  /* Said where he is looking, under the button he just pressed. */
+  const told = notice ? <p className="gym-wait" role="alert">{notice}</p> : null;
+  const saved_ = last && !typing && !fixing ? (
+    <p className="gym-saved" role="status"><span className="tnum">{last.gone ? 'Deleted' : !owed.has(last.key) ? 'Saved' : error ? 'Kept on this phone' : 'Saving'}: {low(last.lift.name)}, set {last.idx}, <b>{inWords(last.lift, last.w, last.r)}</b></span><button type="button" onClick={() => undo(last)}>Undo</button></p>
+  ) : null;
+
+  const card = at && lift ? (
+    <section className="gym-card" key="card" aria-label={lift.name} data-row={at.id} data-done={did} aria-current="true" data-lift={lift.id} data-n={idx}>
+      <div className="gym-title"><h2>{lift.name}</h2>{typing && <button type="button" data-tap="keys done" onClick={settle}>Done</button>}</div>
+      {!typing && lines.length > 0 && <p className="gym-small tnum">{lines.join('. ')}.</p>}
+      {!typing && !fixing && (
+        <div className="gym-tools">
+          {(plan || lift.how) && <button type="button" onClick={() => { settle(); setSheet({ kind: 'how', place: at.id }); }}>How to do it</button>}
+          {plan && did < planned && <button type="button" onClick={() => { settle(); setSheet({ kind: 'swap', place: at.id }); }}>Swap exercise</button>}
+          {at.extra && !did && <button type="button" onClick={() => { setTyping(null); setUi((u) => ({ ...u, at: null, extra: u.extra.filter((x) => x !== at.id) })); }}>Remove</button>}
+        </div>
+      )}
+      {/* The same height as the row it stands in for, so the yellow button stays where his thumb knows it. */}
+      {!typing && fixing && <div className="gym-tools"><p>Fixing set {idx}</p><button type="button" onClick={() => { setTyping(null); setFix(null); }}>Cancel</button></div>}
+      {!typing && warm && <p className="gym-warm tnum"><b>Warm up first:</b> {warm}.</p>}
+      {!typing && (
+        <div className="gym-sets">
+          {Array.from({ length: boxes }, (_, i) => i + 1).map((i) => {
+            const m = row?.[i - 1], on = i === idx;
+            return isDone(m)
+              ? <button type="button" key={i} data-set={`${at.id}:${i}`} data-tap={`fix set ${i}`} className={`did tnum${on ? ' on' : ''}`} aria-label={`${m.name}, set ${i} done: ${setsText([{ w: m.w, r: m.r! }])}. Tap to fix it`} onClick={() => { setTyping(null); setLast(null); setFix(on && fixing ? null : { ...at, idx: i, w: m.w, r: m.r! }); }}><b>{inWords(lift, m.w, m.r!)}</b><span>✓ Set {i}, <u>edit</u></span></button>
+              : <span key={i} data-set={`${at.id}:${i}`} className={on ? 'on' : ''}>Set {i}</span>;
+          })}
+        </div>
+      )}
+      {lift.kind !== 'body' && <Pick what="w" label={weightName} hint={plates} value={w0} unit="kg" below={below} above={above} typing={typing} onPick={(v) => pickNumber('w', v)} onType={() => openKeys('w')} />}
+      <Pick what="r" label={repsName} value={r0} unit="" below={r0 - one > 0 ? r0 - one : null} above={r0 + one} typing={typing} onPick={(v) => pickNumber('r', v)} onType={() => openKeys('r')} />
+      {typing && <Pad typing={typing} onChange={(text) => setTyping({ ...typing, text })} />}
+      <button type="button" className={`gym-save primary${ok ? ' ok' : ''}`} aria-disabled={ok} disabled={idx > MOST || nonsense} data-next data-tap={fixing ? 'save fix' : 'save set'} onClick={saveSet}>
+        {ok ? '✓ Saved' : nonsense ? 'That is not a number' : idx > MOST ? `${MOST} sets is the most` : <><b>{fixing ? 'Save' : 'Log'} set {idx}</b><span className="tnum">{lift.name}, {w == null && lift.kind !== 'body' ? 'no weight yet' : inWords(lift, w, r)}</span></>}
+      </button>
+      {fixing && (
+        <button type="button" className="gym-cut" onClick={() => { if (fixMark) remove(at, idx, lift, fixMark); }}>Delete set {idx}</button>
+      )}
+      {/* Under the button, so the button never moves. */}
+      {!typing && !fixing && rest && (
+        <p className={`gym-rest${resting ? '' : ' over'}`}><span>{resting ? `Rest before set ${idx}` : 'Rest is over'}</span>{resting && <><i aria-hidden="true"><i style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / rest.total))})` }} /></i><b role="timer" className="tnum">{clock(left)}</b></>}</p>
+      )}
+      {thenText && <p className="gym-then">{thenText}</p>}
+      {told}
+      {saved_}
+    </section>
+  ) : null;
+
+  const line = (p: Place, l: Lift, planned: number) => {
+    if (card && at?.id === p.id && at.extra === p.extra) return card;
+    const rw = (p.extra ? state.extras : state.rows)[p.id], did = doneIn(rw).length, off = !p.extra && !!ui.skip[p.id], full = did >= planned;
+    const say = weightNow(l, rw, ui.weight[l.id]);
+    return (
+      <button type="button" key={p.id} className={`gym-row${full ? ' did' : ''}${off ? ' off' : ''}`} data-row={p.id} data-done={did} data-tap={`lift ${l.id}`} onClick={() => go(p.id, p.extra)}>
+        <span>
+          <b>{l.name}</b>
+          <span className="tnum">{off ? 'Skipped' : full ? `${did} sets done` : `${did ? `${did} of ${planned} sets done` : `${planned} sets`}, ${say != null ? `${num(say)} ${l.unit} × ` : ''}${repsNow(l, rw, ui.reps[l.id])}${l.seconds ? ' seconds' : ' reps'}`}</span>
+        </span>
+        {full ? <i className="gym-tick" aria-hidden="true">✓</i> : <i className="gym-open" aria-hidden="true">›</i>}
+      </button>
+    );
+  };
 
   return (
     <>
       {banner}
-      <p className="gym-when">{weekText}</p>
       <h1>{day.title}</h1>
-      <p className="gym-count tnum">{started ? <><b>{n.done}</b> of {n.planned} sets{n.extra ? `, plus ${n.extra}` : ''}</> : <>{n.planned} sets, about {Math.round(n.planned * 3 / 5) * 5} minutes</>}</p>
-      {review && !started && <p className="gym-review">{review}</p>}
-      {notice && <p className="gym-wait" role="alert">{notice}</p>}
+      <p className="gym-count tnum">{started ? <><b>{n.done}</b> of {n.planned} sets{n.extra ? `, plus ${n.extra}` : ''}</> : <>{n.planned} sets, about {Math.round(n.planned * 3 / 5) * 5} minutes. {weekText}.</>}</p>
+      {started && <div className="gym-progress" aria-hidden="true"><i style={{ transform: `scaleX(${n.done / n.planned})` }} /></div>}
 
       <ol className="gym-list">
-        {day.blocks.map((b, i) => <li key={i}>{b.lifts.map((l) => line({ id: l.id, extra: false }, liftAt(l), l.sets))}</li>)}
-        {extraIds.length > 0 && <li>{extraIds.map((id) => line({ id, extra: true }, extraLift(id), 3))}</li>}
+        {day.blocks.map((b, i) => <li key={i}>{b.lifts.length > 1 && <p className="gym-pair">{ui.alone[i] || apart(liftAt(b.lifts[0]!).held, liftAt(b.lifts[1]!).held) ? 'One, then the other' : 'Superset: one set of each, then rest'}</p>}{b.lifts.map((l) => line({ id: l.id, extra: false }, liftAt(l), l.sets))}{i === 0 && review && !started && <p className="gym-review">{review}</p>}</li>)}
+        {extraIds.length > 0 && <li><p className="gym-pair">Added today</p>{extraIds.map((id) => line({ id, extra: true }, extraLift(id), 3))}</li>}
       </ol>
 
       <div className="gym-end">
-        <button type="button" className="gym-link" onClick={() => setSheet({ kind: 'add' })}>Add a lift</button>
-        {!started && (
-          <p className="gym-other"><span>Another workout today:</span>{Object.values(days).filter((d) => d.key !== key).map((d) => (
-            <button type="button" className="gym-link" key={d.key} onClick={() => { setUi((u) => ({ ...u, day: d.key, at: null, alone: {} })); setState({ rows: {}, extras: {} }); setFix(null); setTyping(null); window.scrollTo({ top: 0 }); }}>{d.title}</button>
-          ))}</p>
-        )}
+        {started && !at && <button type="button" className="gym-save primary" onClick={() => void finish()}>Every set is done. Finish</button>}
+        {!at && told}
+        {!at && saved_}
+        <button type="button" onClick={() => setSheet({ kind: 'add' })}>Add an exercise</button>
         {asking ? (
           <div className="gym-ask" role="alertdialog" aria-label="Finish now?">
             <p>{n.planned - n.done} {n.planned - n.done === 1 ? 'set is' : 'sets are'} not done.{n.done + n.extra < countsFrom ? ` With under ${countsFrom} sets, ${due === key ? 'this workout comes again next time' : `the next workout is still: ${days[due].title}`}.` : ''}</p>
@@ -519,48 +616,15 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
             </div>
           </div>
         ) : started && step ? (
-          <button type="button" className="gym-finish" onClick={() => setAsking(true)}>Finish workout</button>
+          <button type="button" onClick={() => setAsking(true)}>Finish workout</button>
         ) : null}
+        {!started && (
+          <div className="gym-other"><p>Do another workout today</p>{Object.values(days).filter((d) => d.key !== key).map((d) => (
+            <button type="button" key={d.key} onClick={() => { setUi((u) => ({ ...u, day: d.key, at: null, alone: {} })); setState({ rows: {}, extras: {} }); setFix(null); setTyping(null); window.scrollTo({ top: 0 }); }}>{d.title}</button>
+          ))}</div>
+        )}
       </div>
       {note}
-
-      {(at || started) && (
-        <div className="gym-bar" role="region" aria-label="This set" data-lift={lift?.id} data-n={at ? idx : undefined}>
-          {at && lift ? (
-            <>
-              <div className="gym-top">
-                <h2>{lift.name}</h2>
-                {(plan || lift.how) && <button type="button" className="gym-link" onClick={() => { settle(); setSheet({ kind: 'how', place: at.id }); }}>How to</button>}
-                {plan && !fixing && did < planned && <button type="button" className="gym-link" onClick={() => { settle(); setSheet({ kind: 'swap', place: at.id }); }}>Swap</button>}
-                {at.extra && !did && <button type="button" className="gym-link" onClick={() => { setTyping(null); setUi((u) => ({ ...u, at: null, extra: u.extra.filter((x) => x !== at.id) })); }}>Remove</button>}
-              </div>
-              {!typing && lines.length > 0 && <p className="gym-small tnum">{lines.join('. ')}.</p>}
-              <div className="gym-sets">
-                {Array.from({ length: boxes }, (_, i) => i + 1).map((i) => {
-                  const m = row?.[i - 1], on = i === idx;
-                  return isDone(m)
-                    ? <button type="button" key={i} data-set={`${at.id}:${i}`} data-tap={`fix set ${i}`} className={`did tnum${on ? ' on' : ''}`} aria-label={`${m.name}, set ${i}: ${setsText([{ w: m.w, r: m.r! }])}. Tap to fix it`} onClick={() => { setTyping(null); setLast(null); setFix(on && fixing ? null : { ...at, idx: i, w: m.w, r: m.r! }); }}>{setsText([{ w: m.w, r: m.r! }], lift.seconds)}</button>
-                    : <span key={i} data-set={`${at.id}:${i}`} className={on ? 'on' : ''}>Set {i}</span>;
-                })}
-              </div>
-              {lift.kind !== 'body' && <Pick what="w" value={w0} unit={lift.unit} below={two(0)} above={two(1)} typing={typing} onPick={(v) => pickNumber('w', v)} onType={() => openKeys('w')} />}
-              <Pick what="r" value={r0} unit={unitOf(lift)} below={[r0 - one, r0 - 2 * one].filter((x) => x > 0)} above={[r0 + one, r0 + 2 * one]} typing={typing} onPick={(v) => pickNumber('r', v)} onType={() => openKeys('r')} />
-              {typing && <Pad typing={typing} onChange={(text) => setTyping({ ...typing, text })} />}
-              <button type="button" className="gym-save primary" disabled={idx > MOST} data-next data-tap={fixing ? 'save fix' : 'save set'} onClick={saveSet}>{fixing ? `Fix set ${idx}` : idx > MOST ? `${MOST} sets is the most` : `Save set ${idx}`}</button>
-            </>
-          ) : <button type="button" className="gym-finish primary" onClick={() => void finish()}>Every set is done. Finish</button>}
-          <div className="gym-foot">
-            {fixing && at && lift ? (
-              <><button type="button" className="gym-link" onClick={() => takeBack(at, idx, lift)}>Delete set {idx}</button><button type="button" className="gym-link" onClick={() => { setTyping(null); setFix(null); }}>Cancel</button></>
-            ) : (
-              <>
-                {last ? <span className="gym-last tnum" role="status">{!owed.has(last.key) ? 'Saved' : error ? 'Kept on this phone' : 'Saving'}: {low(last.lift.name)} {setsText([{ w: last.w, r: last.r }], last.lift.seconds)} <button type="button" className="gym-link" onClick={() => takeBack(last, last.idx, last.lift)}>Undo</button></span> : <span />}
-                {resting ? <span className="gym-rest">Rest <b role="timer" className="tnum">{clock(left)}</b></span> : rest ? <span className="gym-rest">Rest is over</span> : null}
-              </>
-            )}
-          </div>
-        </div>
-      )}
 
       {sheet?.kind === 'how' && (() => { const l = planLift(sheet.place), x = l ? liftAt(l) : extraLift(sheet.place); return <HowSheet lift={x} why={l && x.id === l.id ? l.why : null} onClose={() => setSheet(null)} />; })()}
       {sheet?.kind === 'swap' && (() => { const l = planLift(sheet.place)!; const x = liftAt(l); return (

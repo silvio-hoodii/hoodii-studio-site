@@ -1,28 +1,39 @@
 'use client';
 
-/* THE NUMBERS OF ONE SET. A number is changed one way: tap the one beside it, or tap it and type. The buttons beside it
- * say the number they give, never "+": on a machine a plus is a guess (weights.mts, `beside`). The keys are the page's own,
- * so the phone's keyboard never covers the button that saves. */
+/* THE NUMBERS OF ONE SET. Three shapes, and each always means the same (2026-12-26: "am i supposed to guessed by size and being
+ * center that the log number is the one in center?"):
+ *
+ *   a grey key      changes something. Minus and plus say the number they give: on a machine a bare plus is a guess (weights.mts)
+ *   a dark box      is the value that gets saved, with its name above it and a pencil in it: tap it and type
+ *   the yellow bar  saves it (GymApp.tsx), and nothing else on the page is yellow
+ *
+ * The number keys are the page's own, so the phone's keyboard never covers the button that saves. */
 
 export interface Typing { what: 'w' | 'r'; text: string }
 const show = (n: number) => String(Math.round(n * 100) / 100);
 
-/** `below` and `above`: nearest first, two of each at most. */
-export function Pick({ what, value, unit, below, above, typing, onPick, onType }: {
-  what: 'w' | 'r'; value: number | null; unit: string; below: number[]; above: number[];
+export function Pick({ what, label, hint, value, unit, below, above, typing, onPick, onType }: {
+  what: 'w' | 'r'; label: string; hint?: string | null; value: number | null; unit: string; below: number | null; above: number | null;
   typing: Typing | null; onPick: (n: number) => void; onType: () => void;
 }) {
-  const on = typing?.what === what, name = what === 'w' ? 'weight' : unit;
-  const side = (n: number | undefined, where: string, k: number) => (n == null
-    ? <span key={`${where}${k}`} />
-    : <button key={`${where}${k}`} type="button" className="tnum" data-tap={`${where} ${what === 'w' ? 'weight' : 'reps'} ${show(n)}`} aria-label={`${show(n)} ${unit}`} onClick={() => onPick(n)}>{show(n)}</button>);
+  const on = typing?.what === what, kind = what === 'w' ? 'weight' : 'reps', shown = on && typing.text ? typing.text : value == null ? null : show(value);
+  const side = (n: number | null, sign: string, where: string) => (
+    <button type="button" className="gym-key" disabled={n == null} data-to={n == null ? undefined : show(n)} data-tap={n == null ? undefined : `${where} ${kind} ${show(n)}`}
+      aria-label={n == null ? `No ${where} ${kind} known` : `Change to ${show(n)}`} onClick={() => { if (n != null) onPick(n); }}>
+      <b aria-hidden="true">{sign}</b>{n != null && <span className="tnum" aria-hidden="true">to {show(n)}</span>}
+    </button>
+  );
   return (
-    <div className={`gym-num${on ? ' on' : ''}`} data-num={what}>
-      {[1, 0].map((k) => side(below[k], 'lower', k))}
-      <button type="button" className="gym-num-now tnum" data-tap={`type ${what === 'w' ? 'weight' : 'reps'}`} aria-expanded={on} aria-label={`${value == null ? 'No' : show(value)} ${name}. Tap to type it`} onClick={onType}>
-        <b>{on && typing.text ? typing.text : value == null ? '?' : show(value)}</b> <span>{unit}</span>
-      </button>
-      {[0, 1].map((k) => side(above[k], 'higher', k))}
+    <div className="gym-num" data-num={what}>
+      <p className="gym-num-label"><b>{label}</b>{hint && <span className="tnum">{hint}</span>}</p>
+      <div className="gym-step">
+        {side(below, '−', 'lower')}
+        <button type="button" className={`gym-val${on ? ' on' : ''}`} data-tap={`type ${kind}`} aria-expanded={on} aria-label={`${label}: ${shown ?? 'not set'} ${shown ? unit : ''}. Tap to type`} onClick={onType}>
+          {shown == null ? <em>{on ? 'Type it' : 'Tap to type'}</em> : <><strong className="tnum">{shown}</strong>{unit && <span>{unit}</span>}</>}
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-5L16.5 3.5l4 4L9 19z" /></svg>
+        </button>
+        {side(above, '+', 'higher')}
+      </div>
     </div>
   );
 }

@@ -1,95 +1,141 @@
-/* THE GYM. Three pages: today, the program, past workouts. Rewritten 2026-12-24 with the app.
+/* THE GYM. Three pages: today, the program, past workouts. Drawn again on 2026-12-26.
  *
- * Read at arm's length, between sets, with one thumb. So: the number to lift is the biggest thing on the card, every
- * target is at least 44px, the set buttons are 60, and nothing is grey that he needs to read. Same tokens as the rest
- * of the site: one ink, rules instead of cards, green only for what is true right now. */
+ * Read at arm's length, between sets, with one tired thumb. ONE LOOK, ONE MEANING, everywhere on the three pages:
+ *   yellow (--gym-act)   the button that saves or finishes. One on a screen.
+ *   green (--gym-done)   done.
+ *   grey key             tap it, something changes or opens. Nothing that only informs is ever a grey key.
+ *   dark box (well)      a value he can type.
+ *   plain text           information.
+ * The names every other page uses (--background, --primary) are mapped onto the gym's palette here, once. */
 
 .training {
-  --pad: 18px;
+  --pad: 14px;
+  --radius: 12px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --background: var(--gym-ground);
+  --foreground: var(--gym-ink);
+  --card: var(--gym-card);
+  --muted: var(--gym-key);
+  --muted-foreground: var(--gym-soft);
+  --border: var(--gym-line);
+  --border-strong: var(--gym-line);
+  --primary: var(--gym-act);
+  --primary-foreground: var(--gym-on-act);
+  --signal: var(--gym-done);
+  --destructive: var(--gym-cut);
+  --font-sans: var(--font-barlow);
   font-family: var(--font-sans);
+  font-weight: 500;
   color: var(--foreground);
   background: var(--background);
   min-height: 100dvh;
 }
 .training * { box-sizing: border-box; }
-.training .wrap { max-width: var(--measure); margin: 0 auto; padding: 0 var(--pad) 380px; }
-.training h1 { margin: 4px 0 0; }
-.training h2 { font-size: 19px; line-height: 1.3; font-weight: 600; margin: 0; }
-.training h3 { font-size: 17px; line-height: 1.3; font-weight: 600; margin: 0; }
-.training p { margin: 0; line-height: 1.5; }
-.training :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-.training button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.training .wrap { max-width: var(--measure); margin: 0 auto; padding: 0 var(--pad) 55dvh; }
+.training h1 { margin: 6px 0 0; font-size: 25px; font-weight: 700; letter-spacing: 0; }
+.training h2 { font-size: 23px; line-height: 1.15; font-weight: 700; margin: 0; }
+.training h3 { font-size: 18px; line-height: 1.3; font-weight: 700; margin: 0; }
+.training p { margin: 0; line-height: 1.45; }
+.training b { font-weight: 700; }
+.training :focus-visible { outline: 3px solid var(--foreground); outline-offset: 2px; }
+.training button { min-height: 48px; border: 0; background: var(--gym-key); font-size: 16px; font-weight: 700; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 140ms var(--ease); }
+.training button:active:not(:disabled) { transform: scale(0.97); }
+.training button.primary { background: var(--primary); color: var(--primary-foreground); }
+
+/* The way to the other pages of the site, at the very bottom. */
+.training .site-header { border: 0; }
 
 /* ---- the three pages ---- */
-.gym-tabs { display: flex; border-bottom: 1px solid var(--border); margin: 0 calc(-1 * var(--pad)) 18px; padding: 0 calc(var(--pad) - 10px); }
-.gym-tabs a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 10px; font-size: 15px; color: var(--muted-foreground); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.gym-tabs a[aria-current] { color: var(--foreground); font-weight: 600; border-bottom-color: var(--foreground); }
+.gym-tabs { display: flex; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - 10px); }
+.gym-tabs a { display: inline-flex; align-items: center; min-height: 46px; padding: 0 10px; font-size: 16px; color: var(--muted-foreground); text-decoration: none; }
+.gym-tabs a[aria-current] { color: var(--foreground); font-weight: 700; }
 
 /* ---- the top ---- */
-.gym-when { font-size: 14px; color: var(--muted-foreground); }
-.gym-count { font-size: 15px; margin-top: 4px !important; color: var(--muted-foreground); }
+.gym-when { font-size: 15px; color: var(--muted-foreground); }
+.gym-count { font-size: 15px; margin-top: 2px !important; color: var(--muted-foreground); }
 .gym-count b { color: var(--foreground); }
-.gym-review { margin-top: 12px !important; padding-left: 12px; border-left: 2px solid var(--foreground); font-size: 15px; }
-.gym-wait { margin-top: 12px !important; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: 14.5px; }
+.gym-progress { height: 6px; margin-top: 8px; border-radius: 3px; background: var(--gym-key); overflow: hidden; }
+.gym-progress i { display: block; height: 100%; background: var(--gym-done); transform-origin: left; transition: transform 240ms var(--ease); }
+.gym-review { margin-top: 12px !important; padding: 12px 14px; border-radius: var(--radius); background: var(--card); font-size: 16px; }
+.gym-wait { margin-top: 12px !important; padding: 12px 14px; border-radius: var(--radius); box-shadow: inset 0 0 0 1.5px var(--foreground); font-size: 16px; }
+.gym-small { font-size: 15px; color: var(--muted-foreground); }
+.training .gym-link { border: 0; background: none; padding: 0; min-height: 44px; min-width: 44px; font-size: 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 
-/* ---- a link that is a button ---- */
-.training .gym-link { border: 0; background: none; padding: 0; min-height: 44px; min-width: 44px; font-size: 15px; font-weight: 500; text-align: left; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--border-strong); }
+/* ---- the workout: one list, the lift he is on open in its place ---- */
+.gym-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.gym-list li { display: flex; flex-direction: column; gap: 6px; }
+.gym-pair { font-size: 14px; color: var(--muted-foreground); }
+.training .gym-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 62px; padding: 8px 14px; background: var(--card); text-align: left; font-weight: 500; }
+.gym-row > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.gym-row b { font-size: 17px; }
+.gym-row > span > span { font-size: 15px; color: var(--muted-foreground); }
+.gym-row.did b, .gym-row.off b { color: var(--muted-foreground); }
+.gym-row i { flex: 0 0 auto; font-style: normal; }
+.gym-open { font-size: 26px; line-height: 1; color: var(--muted-foreground); }
+.gym-tick { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--gym-done); color: var(--background); font-size: 16px; font-weight: 700; }
 
-/* ---- the workout, one line a lift ---- */
-.gym-list { list-style: none; margin: 12px calc(-1 * var(--pad)) 0; padding: 0; border-top: 1px solid var(--border-strong); }
-.gym-list li { padding: 3px 0; border-bottom: 1px solid var(--border-strong); }
-.training .gym-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 46px; padding: 6px var(--pad); border: 0; border-radius: 0; background: none; text-align: left; font-size: 16.5px; line-height: 1.3; font-weight: 500; }
-.gym-row span:last-child { flex: 0 0 auto; font-size: 15px; font-weight: 400; color: var(--muted-foreground); }
-.training .gym-row.did, .training .gym-row.off { color: var(--muted-foreground); font-weight: 400; }
-.training .gym-row[aria-current] { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
-.gym-row[aria-current] span:last-child { color: inherit; }
-.gym-small { font-size: 14px; color: var(--muted-foreground); }
-
-.gym-end { margin-top: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.training .gym-finish { width: 100%; min-height: 54px; }
-.gym-ask { width: 100%; padding: 14px; border: 1px solid var(--foreground); border-radius: var(--radius); }
-.gym-two { display: flex; gap: 8px; margin-top: 12px; }
+/* ---- the open card: the one set he is on ---- */
+.gym-card { scroll-margin-top: 8px; padding: 14px; border-radius: 18px; background: var(--card); box-shadow: 0 0 0 2px var(--foreground); }
+.gym-card > .gym-small { margin-top: 3px; }
+.gym-tools { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.gym-tools p { flex: 1 1 0; font-size: 18px; font-weight: 700; }
+.training .gym-tools button { flex: 1 1 0; min-height: 44px; padding: 0 8px; font-size: 15px; }
+.gym-warm { margin-top: 10px !important; font-size: 15px; }
+.gym-sets { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; }
+.gym-sets > * { flex: 1 0 auto; min-width: 74px; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; line-height: 1.2; color: var(--muted-foreground); white-space: nowrap; border-bottom: 4px solid var(--border); }
+.gym-sets > .on { color: var(--foreground); font-weight: 700; border-bottom-color: var(--foreground); }
+.training .gym-sets > .did { padding: 0 6px; border: 0; background: var(--gym-done-ground); color: var(--gym-done); font-weight: 500; font-size: 13px; }
+.gym-sets > .did b { font-size: 15px; }
+.training .gym-sets > .did.on { box-shadow: inset 0 0 0 2.5px var(--gym-done); }
+.gym-rest { display: flex; align-items: center; gap: 12px; min-height: 28px; margin-top: 12px !important; font-size: 16px; }
+.gym-rest > i { flex: 1 1 auto; height: 6px; border-radius: 3px; background: var(--gym-key); overflow: hidden; }
+.gym-rest > i > i { display: block; height: 100%; background: var(--foreground); transform-origin: left; transition: transform 500ms linear; }
+.gym-rest b { font-family: var(--font-figures); font-size: 24px; line-height: 1; }
+.gym-rest.over { font-weight: 700; }
+.gym-num { margin-top: 12px; }
+.gym-num-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px !important; font-size: 16px; }
+.gym-num-label span { font-size: 15px; color: var(--muted-foreground); }
+.gym-step { display: grid; grid-template-columns: 74px 1fr 74px; gap: 8px; height: 60px; }
+.training .gym-key { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 0; line-height: 1; }
+.gym-key b { font-size: 25px; line-height: 0.95; }
+.gym-key span { margin-top: 3px; font-size: 15px; font-weight: 500; }
+.training .gym-key:disabled { opacity: 0.35; }
+.training .gym-val { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 100%; padding: 0; background: var(--gym-well); box-shadow: inset 0 0 0 1.5px var(--border); font-size: 17px; font-weight: 500; color: var(--muted-foreground); }
+.training .gym-val.on { box-shadow: inset 0 0 0 3px var(--foreground); }
+.gym-val strong { font-family: var(--font-figures); font-size: 42px; line-height: 1; font-weight: 700; color: var(--foreground); }
+.gym-val em { font-style: normal; font-size: 18px; font-weight: 700; color: var(--foreground); }
+.gym-val svg { position: absolute; top: 8px; right: 8px; }
+.gym-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+.training .gym-pad button { min-height: 50px; padding: 0; font-family: var(--font-figures); font-size: 25px; }
+.training .gym-save { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 68px; margin-top: 14px; padding: 0 10px; border-radius: 14px; font-size: 21px; line-height: 1.2; }
+.gym-save span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15.5px; font-weight: 500; }
+.training .gym-save.ok { background: var(--gym-done); color: var(--background); }
+.gym-then { margin-top: 10px !important; font-size: 15px; text-align: center; color: var(--muted-foreground); }
+.gym-two { display: flex; gap: 8px; margin-top: 10px; }
 .training .gym-two button { flex: 1 1 0; min-height: 50px; padding: 8px; }
-.gym-other { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; font-size: 15px; color: var(--muted-foreground); }
-.gym-other > span { flex: 1 0 100%; }
-.training .gym-other .gym-link { color: var(--foreground); }
+.training .gym-cut { display: block; margin: 16px auto 0; padding: 0 20px; background: none; color: var(--destructive); text-decoration: underline; text-underline-offset: 4px; }
+.gym-saved { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px !important; padding-top: 4px; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.3 !important; }
+.gym-saved b { white-space: nowrap; }
+.training .gym-saved button { flex: 0 0 auto; min-width: 76px; min-height: 44px; padding: 0 12px; }
+.gym-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.training .gym-title button { flex: 0 0 auto; min-height: 44px; }
 
-/* ---- a note ---- */
-.gym-note { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
-.gym-note label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 8px; }
-.gym-note textarea { display: block; width: 100%; padding: 12px; font: inherit; font-size: 16px; line-height: 1.45; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--background); color: inherit; resize: vertical; }
-.training .gym-note button { margin-top: 8px; min-height: 48px; }
+/* ---- under the list ---- */
+.gym-end { scroll-margin-top: 8px; margin-top: 22px; display: flex; flex-direction: column; gap: 10px; }
+.gym-end > button { width: 100%; min-height: 54px; }
+.gym-ask { padding: 14px; border-radius: 16px; background: var(--card); }
+.gym-other { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.gym-other p { color: var(--muted-foreground); }
+.gym-note { margin-top: 26px; }
+.gym-note label { display: block; font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+.gym-note textarea { display: block; width: 100%; padding: 12px 14px; font: inherit; font-size: 17px; line-height: 1.4; border: 0; box-shadow: inset 0 0 0 1.5px var(--border); border-radius: var(--radius); background: var(--gym-well); color: inherit; resize: vertical; }
+.training .gym-note button { margin-top: 8px; }
 .gym-note .gym-small { margin-top: 8px; }
-
-/* ---- the panel at the bottom: the one set he is on ---- */
-.gym-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--background); border-top: 2px solid var(--foreground); padding: 2px var(--pad) calc(0px + env(safe-area-inset-bottom)); }
-.gym-bar > * { max-width: calc(var(--measure) - 2 * var(--pad)); margin-left: auto; margin-right: auto; }
-.gym-top { display: flex; align-items: center; gap: 18px; }
-.gym-top h2 { flex: 1 1 auto; font-size: 20px; line-height: 1.2; }
-.training .gym-top .gym-link { flex: 0 0 auto; }
-.gym-sets { display: flex; gap: 6px; overflow-x: auto; }
-.training .gym-sets > * { flex: 1 0 auto; min-width: 62px; min-height: 44px; padding: 0 2px; display: flex; align-items: center; justify-content: center; border: 0; border-bottom: 3px solid var(--border); border-radius: 0; background: none; font-size: 15px; font-weight: 400; color: var(--muted-foreground); white-space: nowrap; }
-.training .gym-sets > .did { color: var(--foreground); border-bottom-color: var(--foreground); font-weight: 600; }
-.training .gym-sets > .on { color: var(--foreground); border-bottom-color: var(--signal); font-weight: 600; }
-.gym-num { display: grid; grid-template-columns: 1fr 1fr 1.9fr 1fr 1fr; height: 52px; margin-top: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
-.gym-num.on { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
-.training .gym-num button { min-height: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; font-size: 18px; font-weight: 400; color: var(--foreground); }
-.training .gym-num .gym-num-now { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding-top: 8px; border-left: 1px solid var(--border-strong); border-right: 1px solid var(--border-strong); font-size: 13px; line-height: 1.1; color: var(--muted-foreground); }
-.gym-num-now b { font-size: 28px; font-weight: 600; color: var(--foreground); }
-.gym-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
-.training .gym-pad button { min-height: 46px; padding: 0; font-size: 22px; font-weight: 500; }
-.training .gym-save { width: 100%; min-height: 56px; margin-top: 6px; font-size: 19px; font-weight: 600; }
-.gym-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14.5px; color: var(--muted-foreground); }
-.gym-last { min-width: 0; }
-.training .gym-foot .gym-link { color: var(--foreground); font-size: 14.5px; }
-.gym-last .gym-link { margin-left: 8px; }
-.gym-rest { flex: 0 0 auto; }
-.gym-rest b { font-size: 18px; color: var(--signal); }
+@media (prefers-reduced-motion: reduce) { .training button, .gym-progress i, .gym-rest > i > i { transition: none; } }
 
 /* ---- what opens over it ---- */
-.gym-sheet { position: fixed; inset: auto 0 0 0; width: 100%; max-width: var(--measure); max-height: 88dvh; margin: 0 auto; padding: 0; border: 0; border-top: 1px solid var(--foreground); background: var(--background); color: var(--foreground); overflow-y: auto; overscroll-behavior: contain; }
-.gym-sheet::backdrop { background: color-mix(in srgb, var(--foreground) 35%, transparent); }
+.gym-sheet { position: fixed; inset: auto 0 0 0; width: 100%; max-width: var(--measure); max-height: 88dvh; margin: 0 auto; padding: 0; border: 0; border-radius: 20px 20px 0 0; background: var(--card); color: var(--foreground); overflow-y: auto; overscroll-behavior: contain; }
+.gym-sheet::backdrop { background: color-mix(in srgb, var(--gym-well) 72%, transparent); }
 .gym-sheet-in { padding: 8px var(--pad) calc(24px + env(safe-area-inset-bottom)); }
 .gym-sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; }
 .gym-sheet h3 { margin-top: 18px; font-size: 15px; }
@@ -99,14 +145,22 @@
 .gym-pick b { font-size: 17px; font-weight: 600; }
 .gym-pick span { font-size: 14.5px; opacity: 0.85; }
 .gym-find { margin-top: 18px; }
+.gym-sheet.tall { height: 96dvh; max-height: 96dvh; }
+.gym-find { scroll-margin-top: 8px; min-height: 90dvh; }
+.gym-parts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.training .gym-parts button { min-height: 44px; padding: 0 14px; }
+.training .gym-parts [aria-pressed='true'] { background: var(--foreground); color: var(--background); }
+.gym-found { margin-top: 12px !important; color: var(--muted-foreground); }
 .gym-find label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 8px; }
-.gym-find input { width: 100%; min-height: 50px; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--background); color: inherit; }
+.gym-find input { width: 100%; min-height: 54px; padding: 10px 14px; font: inherit; font-size: 17px; border: 0; box-shadow: inset 0 0 0 1.5px var(--border); border-radius: var(--radius); background: var(--gym-well); color: inherit; }
+.training .gym-skip { width: 100%; min-height: 50px; margin-top: 18px; }
 .training .gym-hits button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; text-align: left; font-weight: 400; }
 .gym-hits b { font-size: 16px; font-weight: 500; }
 .gym-hits span { flex: 0 0 auto; font-size: 14px; color: var(--muted-foreground); }
 
 /* ---- after Finish ---- */
-.gym-sum { margin-top: 18px; border-top: 1px solid var(--border-strong); }
+.gym-sum { margin-top: 16px; padding: 4px 14px; border-radius: 16px; background: var(--card); }
+.gym-sum-row:last-child { border-bottom: 0; }
 .gym-sum-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15.5px; line-height: 1.4; }
 .gym-sum-name { font-weight: 500; }
 .gym-sum-did { text-align: right; }
@@ -147,7 +201,7 @@
 .prog-weeks > i.test { border-color: var(--foreground); color: var(--foreground); }
 
 /* ---- past workouts ---- */
-.past { margin-top: 18px; border-top: 1px solid var(--border-strong); }
+.past { margin-top: 16px; padding: 4px 14px; border-radius: 16px; background: var(--card); }
 .past details, .past-row { border-bottom: 1px solid var(--border); }
 .past summary, .past-row { display: grid; grid-template-columns: 82px 1fr auto; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; font-size: 15.5px; line-height: 1.35; cursor: pointer; list-style: none; }
 .past summary::-webkit-details-marker { display: none; }

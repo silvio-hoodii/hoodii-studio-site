@@ -36,6 +36,17 @@ Each has the thing that enforces it. A rule without one is only advice.
   from what he logs; an unknown pin is asked for, never guessed. A "6.8 kg" step was once shown.
 - **He may be training when a fix is ready: ship it** ("if there a rule that dont update while im.iseing it, fix it"), with
   `GYM_GUARD_OFF=1`, after the phone test. His sets are on the phone and in the database, and a page opened again shows them.
+- **The look, 2026-12-26 (his words: "everything looks the same").** One look has one meaning. Yellow: the one button that saves or
+  finishes, and it says what it saves. Green: done. Grey key: a tap changes or opens something. Dark box with a pencil: a value he
+  can type, its name above it. Plain text: information. Minus and plus say the number they lead to ("to 30"). The yellow button
+  stays at the same height through resting and fixing, and nothing that deletes is ever where it was. The colours are the
+  `--gym-*` tokens in `globals.css`; the type is Barlow. His page is 384 x 671, not 750.
+- **The search answers to how people talk (his words: "trying every single word in there and it doesn't show up").** A lift is found by
+  its name, the catalogue's name, what people call it (`CALLED` in `search.mts`), its muscles and its equipment, with typos and
+  misplaced spaces, and every match is listed. `session.test.ts` types every word of every lift. Never cap the list.
+- **Button tests do not prove a screen.** Before shipping a new one: photograph it at 384 x 671, give one picture each to readers who
+  know nothing ("what would you tap if you lifted 30"), and an adversary the code. On 2026-12-26 they found a delete button under
+  his thumb after 46 of 51 tests had passed.
 - **Read what he tapped before changing the screen:** `node scripts/gym-taps.mjs`. The page records every tap by name on his own
   device (`use-taps.ts`, table `gym_tap`), never what he types.
 - **Fix a complaint by taking something away or changing it, never by adding a control.**

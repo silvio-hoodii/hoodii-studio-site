@@ -26,8 +26,9 @@ export function killTree(child) {
   else child.kill('SIGKILL');
 }
 
-/** 384 x 750 is what his S24 Ultra gives a page in Chrome with its bars showing. */
-export async function phone({ width = 384, height = 750, dark = false } = {}) {
+/** 384 x 671 is what his S24 Ultra gives a page in Chrome with its bars showing, measured on his own screenshot of
+ *  2026-12-26. It was 750 here until then, so everything looked roomier in the tests than in his hand. */
+export async function phone({ width = 384, height = 671, dark = false } = {}) {
   const exe = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && existsSync(p));
@@ -103,8 +104,8 @@ export async function phone({ width = 384, height = 750, dark = false } = {}) {
         : `[...(document.querySelector(${JSON.stringify(target.in ?? 'body')}) ?? document).querySelectorAll('button, a, summary, label')].filter((e) => e.offsetParent !== null || e.closest('dialog')).find((e) => e.innerText.replace(/\\s+/g, ' ').trim()${target.exact ? ' === ' : '.includes('}${JSON.stringify(target.text)}${target.exact ? '' : ')'})`;
       const at = await p.eval(`(async () => {
         const e = ${find}; if (!e) return 'missing';
-        const inBar = e.closest('.gym-bar, dialog');
-        const r0 = e.getBoundingClientRect(), bar = document.querySelector('.gym-bar')?.getBoundingClientRect().top ?? innerHeight;
+        const inBar = e.closest('dialog');
+        const r0 = e.getBoundingClientRect(), bar = innerHeight;
         if (!inBar && (r0.top < 0 || r0.bottom > bar)) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); const b = e.getBoundingClientRect(); if (b.bottom > bar) window.scrollBy({ top: (b.top + b.bottom) / 2 - bar / 2, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 60)); }
         /* a page still scrolling: nobody hits a button that moves, so wait until it stands still */
         for (let last = NaN, i = 0; i < 40; i++) { const t = e.getBoundingClientRect().top; if (t === last) break; last = t; await new Promise((r) => setTimeout(r, 50)); }

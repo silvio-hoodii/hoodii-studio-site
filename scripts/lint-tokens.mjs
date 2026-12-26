@@ -168,7 +168,7 @@ export function declaredTokens(cssSources, extra = []) {
 
 /* Declared by `next/font/google` in src/app/layout.tsx, not by a stylesheet, and consumed by
  * `@theme inline`. A CSS-only sweep cannot see them. */
-const EXTERNAL_TOKENS = ['--font-plex-sans', '--font-plex-mono'];
+const EXTERNAL_TOKENS = ['--font-plex-sans', '--font-plex-mono', '--font-barlow', '--font-figures'];
 
 /** Names referenced by `var(--x)` on a line. Handles a fallback: `var(--x, 12px)`. */
 export function tokenRefs(line) {

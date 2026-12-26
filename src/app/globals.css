@@ -130,6 +130,22 @@
 
   /* The space above a section block. Was 22, 30, 40, 44 and 56 across seven surfaces. */
   --gap: clamp(28px, 6vw, 44px);
+
+  /* ---- the gym's palette (2026-12-26, his words: "if the limitation is the design tokens redesign everything") ----
+     One job a colour, read at arm's length: act = the one button that saves, done = finished, key = a thing that can be tapped,
+     well = a value that can be typed. training.css maps the site's names onto these. */
+  --gym-ground: oklch(0.945 0.004 240);
+  --gym-card: oklch(1 0 0);
+  --gym-key: oklch(0.905 0.008 240);
+  --gym-well: oklch(0.975 0.003 240);
+  --gym-line: oklch(0.86 0.008 240);
+  --gym-ink: oklch(0.21 0.01 240);
+  --gym-soft: oklch(0.45 0.015 240);
+  --gym-act: oklch(0.87 0.175 92);
+  --gym-on-act: oklch(0.2 0.03 90);
+  --gym-done: oklch(0.47 0.12 158);
+  --gym-done-ground: oklch(0.93 0.045 160);
+  --gym-cut: oklch(0.5 0.19 27);
 }
 
 /* Was `.dark`, a class nothing ever added. See the note on `@custom-variant dark` at the top.
@@ -159,6 +175,19 @@
     --border: oklch(1 0 0 / 12%);
     --input: oklch(1 0 0 / 16%);
     --ring: oklch(0.6 0.004 100);
+
+    --gym-ground: oklch(0.17 0.005 240);
+    --gym-card: oklch(0.225 0.008 240);
+    --gym-key: oklch(0.325 0.012 240);
+    --gym-well: oklch(0.14 0.004 240);
+    --gym-line: oklch(0.34 0.012 240);
+    --gym-ink: oklch(0.97 0.002 240);
+    --gym-soft: oklch(0.76 0.014 240);
+    --gym-act: oklch(0.87 0.175 92);
+    --gym-on-act: oklch(0.2 0.03 90);
+    --gym-done: oklch(0.77 0.14 158);
+    --gym-done-ground: oklch(0.3 0.045 160);
+    --gym-cut: oklch(0.78 0.12 25);
     /* Restated rather than inherited: a custom property resolves its var()s against the element it
        is declared on, so the :root copy would still be mixing the light foreground and background. */
     --border-strong: color-mix(in srgb, var(--foreground) 32%, var(--background));

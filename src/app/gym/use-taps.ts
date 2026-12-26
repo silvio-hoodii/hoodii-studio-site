@@ -32,7 +32,7 @@ export function useTaps(date: string, on: boolean) {
     const tap = (e: MouseEvent) => {
       const t = e.target instanceof Element ? e.target : null;
       const b = t?.closest('button, a, summary, label, input, textarea');
-      const bar = document.querySelector<HTMLElement>('.gym-bar');
+      const bar = document.querySelector<HTMLElement>('.gym-card');
       const what = b ? b.getAttribute('data-tap') ?? (b.matches('input, textarea') ? `box ${b.id}` : b.getAttribute('aria-label') ?? (b as HTMLElement).innerText ?? '') : `nothing: ${t?.closest('[class]')?.getAttribute('class') ?? ''}`;
       write([...read(), { at: Date.now(), what: what.replace(/\s+/g, ' ').slice(0, 80), lift: bar?.dataset.lift ?? null, set: Number(bar?.dataset.n) || null, x: Math.round(e.clientX), y: Math.round(e.clientY), h: window.innerHeight }]);
     };
