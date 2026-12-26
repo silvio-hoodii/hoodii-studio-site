@@ -70,6 +70,6 @@ ok('three workouts nobody read: one email, not one for each workout after it', (
   assert.deepEqual([tellHim([p(), p()]), tellHim([p(), p(), p()]), tellHim([p(), p('x'), p(), p()]), tellHim([p(), p(), p(), p()])], [false, true, false, true]);
 });
 ok('no answer at all is refused', () => assert.equal(accept('Credit balance is too low', facts).ok, false));
-ok('the plain line is made of facts', () => assert.equal(plainLine(facts), 'Squat day: 4 of 24 sets. Next time back squat goes up to 85.'));
+ok('the plain line is made of facts', () => assert.equal(plainLine(facts), 'Squat, back, chest: 4 of 24 sets. Next time back squat goes up to 85.'));
 ok('his note goes to the reader, the inner fields do not', () => { const p = prompt(facts); assert.ok(p.includes('Left knee hurt')); assert.ok(!p.includes('nextW')); });
 if (!process.exitCode) console.log(`${n} checks passed`);

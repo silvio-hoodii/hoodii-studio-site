@@ -554,7 +554,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
       <div className="gym-end">
         {asking ? (
           <div className="gym-ask" role="alertdialog" aria-label="Finish now?">
-            <p>{n.planned - n.done} {n.planned - n.done === 1 ? 'set is' : 'sets are'} not done.{n.done + n.extra < countsFrom ? ` With under ${countsFrom} sets, ${due === key ? `${low(day.title)} comes again next time` : `${low(days[due].title)} still comes next`}.` : ''}</p>
+            <p>{n.planned - n.done} {n.planned - n.done === 1 ? 'set is' : 'sets are'} not done.{n.done + n.extra < countsFrom ? ` With under ${countsFrom} sets, ${due === key ? 'this workout comes again next time' : `the next workout is still: ${days[due].title}`}.` : ''}</p>
             <div className="gym-two">
               <button type="button" className="primary" onClick={() => void finish()}>Finish anyway</button>
               <button type="button" onClick={() => setAsking(false)}>Keep going</button>

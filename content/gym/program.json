@@ -242,7 +242,7 @@
  },
  "days": {
   "w1": {
-   "title": "Squat day",
+   "title": "Squat, back, chest",
    "blocks": [
     {
      "place": "Squat rack",
@@ -432,7 +432,7 @@
    ]
   },
   "w2": {
-   "title": "Deadlift day",
+   "title": "Deadlift, shoulders, back",
    "blocks": [
     {
      "place": "Squat rack",
@@ -626,7 +626,7 @@
    ]
   },
   "w3": {
-   "title": "Hip thrust day",
+   "title": "Hip thrust, chest, back",
    "blocks": [
     {
      "place": "Hip thrust machine, the one with the pin",

@@ -407,7 +407,7 @@ const tests = {
     await fresh(); assert.equal(await p.text('h1'), program.days.w1.title);
     /* Another one picked and left early: what was due is still due, and it says so. */
     await p.tap({ text: program.days.w2.title, in: '.gym-other' }); await p.tap('[data-next]'); await landedOnce(1);
-    await p.tap({ text: 'Finish workout' }); assert.match(await p.text('.gym-ask'), /squat day still comes next/); await p.tap({ text: 'Finish anyway' });
+    await p.tap({ text: 'Finish workout' }); assert.match(await p.text('.gym-ask'), new RegExp(`the next workout is still: ${program.days.w1.title}`)); await p.tap({ text: 'Finish anyway' });
     await p.until("document.querySelector('.gym-sum')", 'the summary'); assert.match(await p.text('.gym-next'), new RegExp(`${program.days.w1.title} comes next`));
   },
   async 'what he did last time sets today, and says why'() {
