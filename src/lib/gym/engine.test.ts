@@ -86,6 +86,12 @@ for (const plate of [10, 15, 20]) for (let base = plate; base < plate + 15; base
 }
 eq('beside a bar, a dumbbell and the empty bar', [beside(80, 'bar', gear), beside(10, 'db', gear), beside(20, 'bar', gear)], [[75, 85], [9, 12], [null, 25]]);
 eq('a tie goes to the heavier weight', workWeight([{ w: 80, r: 8 }, { w: 90, r: 6 }]), 90);
+{ /* his own sets of 2026-12-26 */
+  const g: Gear = { bar: 20, plates: [20, 15, 10, 5, 2.5], dumbbells: [26, 28, 30] }, next = (reps: [number, number], ...s: [number, number][]) => { const t = nextTarget({ sets: 3, reps, kind: 'pin', start: { w: null, r: reps[0] } }, [{ date: '2026-12-26', sets: s.map(([w, r]) => ({ w, r })) }], '2026-12-31', g); return [t.w, t.r].join(' x '); };
+  eq('worked up to 84 for the same ten: 84 next, not 77', next([8, 12], [64, 10], [77, 10], [84, 10]), '84 x 10');
+  eq('started too heavy and came down: the weight he could do, never the one he got 4 at', next([12, 20], [70, 9], [63, 4], [50, 12]).split(' x ')[0], '50');
+  eq('a heavy last set with fewer reps still moves nothing', next([6, 10], [80, 9], [80, 9], [100, 6]).split(' x ')[0], '80');
+}
 eq('three different weights: the one in the middle', workWeight([{ w: 60, r: 9 }, { w: 70, r: 8 }, { w: 80, r: 5 }]), 70);
 /* Doing more is never answered with less: a set added, a set heavier, a rep more. Thousands of made-up workouts. */
 for (const rx of [squat, curl]) for (let i = 0; i < 4000; i++) {

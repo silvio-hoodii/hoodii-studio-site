@@ -40,6 +40,20 @@ export function workWeight(sets: DoneSet[]): number | null {
   return w.length ? w[Math.floor(w.length / 2)]! : null;
 }
 
+/** The weight the next workout starts from. The middle one, except when his own sets say it is wrong (December 26):
+ *  he went UP and the heaviest set had as many reps as any lighter one (64, 77, 84, ten each): the lighter ones were not work, it is 84;
+ *  he came DOWN because the middle one was too heavy (70 x 9, 63 x 4, 50 x 12, of 12 to 20): it is the heaviest he could do, 50. */
+function baseWeight(sets: DoneSet[], lo: number): { w: number | null; climbed: boolean } {
+  const mid = workWeight(sets);
+  if (mid == null) return { w: null, climbed: false };
+  const at = sets.filter((s): s is { w: number; r: number } => s.w != null), top = Math.max(...at.map((s) => s.w));
+  const best = Math.max(...at.filter((s) => s.w === top).map((s) => s.r)), under = at.filter((s) => s.w < top);
+  if (top > mid && best >= lo && under.every((s) => s.r <= best)) return { w: top, climbed: true };
+  const could = at.filter((s) => s.r >= lo).map((s) => s.w);
+  if (could.length && at.filter((s) => s.w === mid).length === 1 && !could.some((x) => x >= mid)) return { w: Math.max(...could), climbed: false };
+  return { w: mid, climbed: false };
+}
+
 /** What `r` reps at `from` are worth at the lighter weight `to`. */
 const worth = (r: number, from: number, to: number) => Math.floor(30 * ((from / to) * (1 + r / 30) - 1) + 1e-6);
 
@@ -59,7 +73,7 @@ export function nextTarget(rx: Rx, turns: Turn[], today: string, gear: Gear, kno
   const last = done[0];
   if (!last) return { w: rx.start.w, r: rx.start.r, move: 'start', why: 'Your starting weight.' };
 
-  const weightOf = (t: Turn) => (rx.kind === 'body' ? null : workWeight(t.sets));
+  const weightOf = (t: Turn) => (rx.kind === 'body' ? null : baseWeight(t.sets, lo).w);
   const w = rx.kind === 'body' ? null : weightOf(last) ?? rx.start.w;
   const reps = judged(rx, last.sets, w);
   const low = reps.length ? reps[reps.length - 1]! : lo;
@@ -92,6 +106,7 @@ export function nextTarget(rx: Rx, turns: Turn[], today: string, gear: Gear, kno
     if (l < w) return { w: l, r: hi, move: 'down', why: 'Three workouts without a gain: a little lighter, more reps, then up again.' };
   }
 
+  if (w != null && baseWeight(last.sets, lo).climbed && reps.length < rx.sets) return { w, r: inRange(low), move: 'same', why: `You worked up to this one, so now all ${rx.sets} sets at it.` };
   if (low < lo) return { w, r: lo, move: 'same', why: `Same weight. Get every set to ${REP_WORD(lo, rx.unit)} first.` };
   return { w, r: inRange(low + one), move: 'same', why: reps.length < rx.sets && low >= hi ? `Same weight, this time in all ${rx.sets} sets.` : `Your lowest set was ${low}, so this time ${inRange(low + one)}.` };
 }
