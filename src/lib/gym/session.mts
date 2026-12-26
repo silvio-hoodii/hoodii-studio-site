@@ -84,24 +84,32 @@ export function stepIn(day: PlanDay, block: number, rows: Record<string, Row>, s
   return null;
 }
 
-/** The next set of the workout: the stop he is at first, then the first one with sets left. */
-export function nextStep(day: PlanDay, rows: Record<string, Row>, skipped: Record<string, boolean>, at: number): Step | null {
-  const here = stepIn(day, at, rows, skipped);
-  if (here) return here;
-  for (let i = 0; i < day.blocks.length; i++) { const s = stepIn(day, i, rows, skipped); if (s) return s; }
+/** THE NEXT SET OF THE WORKOUT: the stop he is at, then FORWARD, and round to the ones before it at the end. A lift he walked away
+ *  from without a set (`left`: the machine was taken, or he did not feel like it) waits until everything else is done. It went
+ *  back to the first unfinished lift until December 26, and one plank he had passed over came back after every lift of the day. */
+export function nextStep(day: PlanDay, rows: Record<string, Row>, skipped: Record<string, boolean>, at: number, left: Record<string, boolean> = {}): Step | null {
+  const n = day.blocks.length, from = Math.max(0, at);
+  const both = { ...skipped }; for (const id in left) if (left[id]) both[id] = true;
+  for (const no of [both, skipped]) for (let k = 0; k < n; k++) { const s = stepIn(day, (from + k) % n, rows, no); if (s) return s; }
   return null;
+}
+/** The stop of his newest set, for when he comes back from a lift he added. */
+export function lastBlock(day: PlanDay, rows: Record<string, Row>): number {
+  let best = 0, when = -1;
+  day.blocks.forEach((b, i) => { for (const l of b.lifts) for (const m of doneIn(rows[l.id])) if (m.at > when) { when = m.at; best = i; } });
+  return best;
 }
 
 /** THE LIFT AFTER A SET, and whether he rests first. `rows` already hold the set. The pair alternates by itself; `alone` is true
  *  once he has gone from one to the other by hand, and then a lift goes on to its end. (December 26: three hip thrusts in a
  *  row, and the page put the plank between them each time.) Null when nothing is left. */
-export function follow(day: PlanDay, rows: Record<string, Row>, skipped: Record<string, boolean>, at: { block: number; lift: number }, alone: boolean): { block: number; lift: number; rest: boolean } | null {
+export function follow(day: PlanDay, rows: Record<string, Row>, skipped: Record<string, boolean>, at: { block: number; lift: number }, alone: boolean, left: Record<string, boolean> = {}): { block: number; lift: number; rest: boolean } | null {
   const pair = day.blocks[at.block]!.lifts, other = 1 - at.lift, n = (i: number) => (pair[i] ? doneIn(rows[pair[i].id]).length : 0);
   const has = (i: number) => !!pair[i] && !skipped[pair[i]!.id] && n(i) < pair[i].sets;
   if (!alone && has(other) && n(other) <= n(at.lift)) return { block: at.block, lift: other, rest: n(other) === n(at.lift) };
   if (has(at.lift)) return { ...at, rest: true };
   if (has(other)) return { block: at.block, lift: other, rest: true };
-  const s = nextStep(day, rows, skipped, at.block);
+  const s = nextStep(day, rows, skipped, at.block, left);
   return s ? { block: s.block, lift: s.lift, rest: false } : null;
 }
 

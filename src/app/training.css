@@ -152,7 +152,7 @@
 .training .gym-parts [aria-pressed='true'] { background: var(--foreground); color: var(--background); }
 .gym-found { margin-top: 12px !important; color: var(--muted-foreground); }
 .gym-find label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 8px; }
-.gym-find input { width: 100%; min-height: 54px; padding: 10px 14px; font: inherit; font-size: 17px; border: 0; box-shadow: inset 0 0 0 1.5px var(--border); border-radius: var(--radius); background: var(--gym-well); color: inherit; }
+.gym-find input { position: sticky; top: 8px; z-index: 2; width: 100%; min-height: 54px; padding: 10px 14px; font: inherit; font-size: 17px; border: 0; box-shadow: inset 0 0 0 1.5px var(--border); border-radius: var(--radius); background: var(--gym-well); color: inherit; }
 .training .gym-skip { width: 100%; min-height: 50px; margin-top: 18px; }
 .training .gym-hits button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; text-align: left; font-weight: 400; }
 .gym-hits b { font-size: 16px; font-weight: 500; }

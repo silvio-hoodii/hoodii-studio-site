@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { searchLifts } from './search.mts';
 import { buildPlan, PARTS, sayName, type Adjust, type Catalogue, type Equipment } from './plan.mts';
 import type { Turn } from './next.mts';
-import { counts, doneIn, follow, fromSaved, lifts, merge, nextStep, numberOf, posOf, repsNow, setsOf, setsText, stepIn, weightNow, type DayState, type Mark } from './session.mts';
+import { counts, doneIn, follow, fromSaved, lastBlock, lifts, merge, nextStep, numberOf, posOf, repsNow, setsOf, setsText, stepIn, weightNow, type DayState, type Mark } from './session.mts';
 import type { PlanLift, Program, SavedSet } from './types.ts';
 
 const read = <T,>(f: string): T => JSON.parse(readFileSync(new URL(`../../../content/gym/${f}`, import.meta.url), 'utf8')) as T;
@@ -94,7 +94,25 @@ ok('each part of the body lists its lifts', () => { const of = (x: string) => ot
   assert.ok(!of('Shoulders').includes('plank-shoulder-taps') && of('Shoulders').includes('machine-shoulder-press'));
   const nowhere = others.filter((l) => !l.parts?.length).map((l) => l.id); assert.deepEqual(nowhere.filter((id) => !/carry|hold/.test(id)), [], 'in no part of the body'); });
 
+ok('every lift of the program has others that train the same, without its machine', () => {
+  const by = new Map(others.map((l) => [l.id, l])), bad: string[] = [];
+  for (const d of Object.values(days)) for (const l of lifts(d)) { const x = by.get(l.id)!; if (!others.some((o) => o.id !== l.id && o.move === x.move && (!o.held || o.held !== x.held))) bad.push(l.id); }
+  assert.deepEqual(bad, []);
+});
+
 /* ---- the order of the sets ---- */
+ok('December 26: a plank he passed over does not come back until the rest is done', () => {
+  const d = days.w3, three = (id: string, at: number): Mark[] => [0, 1, 2].map((i) => ({ ex: id, name: id, w: 50, r: 10, done: true, at: at + i }));
+  const [thrust, plank] = d.blocks[0]!.lifts, [press, row] = d.blocks[1]!.lifts;
+  const rows: Record<string, Mark[]> = { [thrust!.id]: three(thrust!.id, 1) }, left = { [plank!.id]: true };
+  const id = (s: { block: number; lift: number } | null) => s && d.blocks[s.block]!.lifts[s.lift]!.id;
+  assert.equal(id(nextStep(d, rows, {}, lastBlock(d, rows), left)), press!.id);
+  rows[press!.id] = three(press!.id, 10); rows[row!.id] = three(row!.id, 20);
+  assert.equal(lastBlock(d, rows), 1);
+  assert.equal(id(nextStep(d, rows, {}, 1)), d.blocks[2]!.lifts[0]!.id, 'forward, even when he did not walk away from it');
+  for (const b of d.blocks.slice(2)) for (const l of b.lifts) rows[l.id] = three(l.id, 30);
+  assert.equal(id(nextStep(d, rows, {}, 4, left)), plank!.id, 'and it is not lost');
+});
 ok('one set of each, round by round, then the next stop, 24 in all', () => {
   const rows: DayState['rows'] = {}; const seen: string[] = [];
   for (let s = nextStep(w1, rows, {}, 0); s; s = nextStep(w1, rows, {}, s.block)) {

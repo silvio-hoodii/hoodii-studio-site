@@ -44,6 +44,10 @@ Each has the thing that enforces it. A rule without one is only advice.
 - **The search answers to how people talk (his words: "trying every single word in there and it doesn't show up").** A lift is found by
   its name, the catalogue's name, what people call it (`CALLED` in `search.mts`), its muscles and its equipment, with typos and
   misplaced spaces, and every match is listed. `session.test.ts` types every word of every lift. Never cap the list.
+- **What comes next goes forward** (`nextStep`). From the stop of his newest set to the end, then round to what is left; a lift he walked away
+  from without a set waits until last. On 2026-12-26 it went back to one passed-over plank after every lift of the day.
+- **A taken machine needs no typing.** Swap lists every lift with the same movement, what needs the same machine last. He also logs three
+  sets at once at the end of a lift: between sets of one lift the button waits 0.3 s, not 0.9.
 - **After a deploy, open the live page once and look at it.** On 2026-12-26 every check was green and the live page had no colours: Vercel
   had reused an old stylesheet. Builds no longer reuse that cache, and `lint-built-css.mjs` stops a build without its colours.
 - **Button tests do not prove a screen.** Before shipping a new one: photograph it at 384 x 671, give one picture each to readers who

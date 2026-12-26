@@ -5,7 +5,7 @@ import SaveBlocked from '@/components/SaveBlocked';
 import { nextTarget } from '@/lib/gym/next.mts';
 import { dayAfter, type DayKey } from '@/lib/gym/rotation.mts';
 import {
-  counts, doneIn, follow, fromSaved, isDone, lifts as liftsOf, low, merge, nextStep, num, numberOf, posOf, repsNow, setsOf, setsText, weightNow,
+  counts, doneIn, follow, fromSaved, isDone, lifts as liftsOf, low, merge, lastBlock, nextStep, num, numberOf, posOf, repsNow, setsOf, setsText, weightNow,
   type DayState, type Mark, type Row,
 } from '@/lib/gym/session.mts';
 import type { Lift, PlanDay, PlanLift, SavedSet } from '@/lib/gym/types';
@@ -57,6 +57,8 @@ interface Ui {
   /** Place in the plan -> the lift he is doing there instead. */
   swap: Record<string, string>;
   skip: Record<string, boolean>;
+  /** Lifts he walked away from before their first set: they wait until the rest is done. */
+  left?: Record<string, boolean>;
   /** Lifts he added, in order. */
   extra: string[];
   /** A weight and reps he set for the next set, by lift. */
@@ -100,8 +102,9 @@ function sweep(date: string) {
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 /** One set in words: "28 kg × 11". A bare "28 × 11" does not say which one is the weight. */
 const inWords = (l: Lift, w: number | null, r: number) => (w != null && w > 0 && l.kind !== 'body' ? `${Math.round(w * 100) / 100} kg × ${r}${l.seconds ? ' s' : ''}` : `${r} ${l.seconds ? 'seconds' : 'reps'}`);
-/** How long the yellow button says "Saved" and takes no second press. */
-const HOLD = 900;
+/** How long the yellow button says "Saved" and takes no second press. Short when the next set is of the same lift: he logs three in a
+ *  row at the end of one, and two of his five taps were lost on December 26. Long when another lift takes its place. */
+const HOLD = 900, SAME_LIFT = 300;
 const nowMs = () => Date.now();
 const noteId = (date: string) => `note:${date}:${nowMs()}:${Math.random().toString(36).slice(2, 8)}`;
 const never = () => () => {};
@@ -128,8 +131,8 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const [last, setLast] = useState<Last | null>(null);
   const [typing, setTyping] = useState<Typing | null>(null);
   /* Just saved: the button turns green and says so, right under his thumb. Without it the next lift of a pair looks like nothing happened. */
-  const [ok, setOk] = useState(false);
-  useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), HOLD); return () => clearTimeout(t); }, [ok]);
+  const [ok, setOk] = useState(0);
+  useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(0), ok); return () => clearTimeout(t); }, [ok]);
   const [sheet, setSheet] = useState<{ kind: 'how' | 'swap'; place: string } | { kind: 'add' } | null>(null);
   const [finished, setFinished] = useState(endedAtLoad);
   const [review2, setLookBack] = useState(false);
@@ -218,7 +221,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     for (const d of [...Object.values(days).filter((x) => x.key !== key), day]) for (const l of liftsOf(d)) m.set(l.id, l);
     return m;
   }, [others, days, day, key]);
-  const everyLift = useMemo(() => { const w = new Map(others.map((l) => [l.id, l])); return [...byId.values()].map((l) => ({ ...l, words: w.get(l.id)?.words, parts: w.get(l.id)?.parts })); }, [byId, others]);
+  const everyLift = useMemo(() => { const w = new Map(others.map((l) => [l.id, l])); return [...byId.values()].map((l) => ({ ...l, words: w.get(l.id)?.words, parts: w.get(l.id)?.parts, move: w.get(l.id)?.move })); }, [byId, others]);
   const own = useCallback((id: string, name: string): Lift => byId.get(id) ?? {
     id, name, kind: 'pin', unit: 'kg', how: '', reps: [8, 12], target: { w: null, r: 10, why: '', move: 'start' }, turns: [], known: [],
   }, [byId]);
@@ -240,7 +243,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const blockOf = (id: string) => day.blocks.findIndex((b) => b.lifts.some((l) => l.id === id));
   const chosen = ui.at && (ui.at.extra ? extraIds.includes(ui.at.id) : !!planLift(ui.at.id) && !ui.skip[ui.at.id]) ? ui.at : null;
   const n = counts(day, state);
-  const step = nextStep(day, state.rows, ui.skip, chosen && !chosen.extra ? blockOf(chosen.id) : 0);
+  const step = nextStep(day, state.rows, ui.skip, chosen && !chosen.extra ? blockOf(chosen.id) : lastBlock(day, state.rows), ui.left);
   const at: Place | null = chosen ?? (step ? { id: day.blocks[step.block]!.lifts[step.lift]!.id, extra: false } : null);
   const started = n.done + n.extra > 0;
   const shown = finished && !review2;
@@ -299,13 +302,13 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   }
 
   /** A second tap within a second is a slip of the thumb: the button already means the next set. */
-  const lastDone = useRef(0);
+  const lastDone = useRef(0), hold = useRef(HOLD);
   function saveSet() {
-    if (!at || !lift || nonsense || nowMs() - lastDone.current < HOLD) return;
+    if (!at || !lift || nonsense || nowMs() - lastDone.current < hold.current) return;
     /* No weight known: the keys open once. Saved again without one, it goes without: some lifts here have none. */
     if (w == null && lift.kind !== 'body' && !fixing && typing?.what !== 'w') { setTyping({ what: 'w', text: '' }); return; }
     lastDone.current = nowMs();
-    navigator.vibrate?.(15); setOk(true);
+    navigator.vibrate?.(15); setOk(HOLD); hold.current = HOLD;
     setNotice(null); setAsking(false); setTyping(null);
     const k = post(at, idx, lift, lift.kind === 'body' ? null : w, r, true);
     drop(`finish:${date}:${key}`);
@@ -326,19 +329,20 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
       rest = f?.rest ?? 0;
     }
     setUi((u) => { const reps = { ...u.reps }; delete reps[id]; return { ...u, at: next, weight: { ...u.weight, [id]: w }, reps }; });
+    if (next?.id === at.id) { hold.current = SAME_LIFT; setOk(SAME_LIFT); }
     startRest(rest);
   }
   /** What follows a lift once `mine` are its sets, and the seconds of rest before it. The button and the line under it both read this. */
   function ahead(id: string, mine: Row): { id: string; rest: number } | null {
     /* Two machines after a swap: one lift to its end, then the other. */
     const b = blockOf(id), block = day.blocks[b]!, [one, two] = block.lifts.map((l) => liftAt(l).held);
-    const f = follow(day, { ...state.rows, [id]: mine }, ui.skip, { block: b, lift: block.lifts.findIndex((l) => l.id === id) }, !!ui.alone[b] || apart(one, two));
+    const f = follow(day, { ...state.rows, [id]: mine }, ui.skip, { block: b, lift: block.lifts.findIndex((l) => l.id === id) }, !!ui.alone[b] || apart(one, two), ui.left);
     return f ? { id: day.blocks[f.block]!.lifts[f.lift]!.id, rest: f.rest ? block.rest : 0 } : null;
   }
   /** The set of a moment ago, or the one open to be fixed. */
   function takeBack(p: Place, i: number, l: Lift, w: number | null, r: number) {
     const k = post(p, i, l, null, null, false);
-    lastDone.current = 0; setOk(false);
+    lastDone.current = 0; setOk(0);
     /* Its numbers stay in the boxes: he took it back to correct one of them, not to start again. */
     setUi((u) => ({ ...u, at: { id: p.id, extra: p.extra }, weight: { ...u.weight, [l.id]: w }, reps: { ...u.reps, [l.id]: r } }));
     setFix(null); setTyping(null); startRest(0);
@@ -360,9 +364,14 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   /** He goes to a lift himself. From one of a pair to the other: from then on that pair goes one lift at a time. */
   function go(id: string, extra: boolean) {
     settle(); setFix(null); setLast(null);
-    lastDone.current = 0; setOk(false); /* he moved: the next press is meant */
+    lastDone.current = 0; setOk(0); /* he moved: the next press is meant */
     const b = extra ? -1 : blockOf(id), past = b >= 0 && !!at && !at.extra && at.id !== id && blockOf(at.id) === b;
-    setUi((u) => ({ ...u, at: { id, extra }, skip: { ...u.skip, [id]: false }, alone: past ? { ...u.alone, [b]: true } : u.alone }));
+    setUi((u) => ({ ...u, at: { id, extra }, left: walked(id), skip: { ...u.skip, [id]: false }, alone: past ? { ...u.alone, [b]: true } : u.alone }));
+  }
+  /** He goes to another lift: the one he leaves without a set is not put in front of him again until the end. */
+  function walked(to: string): Record<string, boolean> {
+    const from = at && !at.extra && at.id !== to && !doneIn(state.rows[at.id]).length ? { [at.id]: true } : {};
+    return { ...ui.left, ...from, [to]: false };
   }
   /** Where a lift already is today: the number of its pair, or 0 for one he added. */
   const placeOf = (id: string): number | null => {
@@ -379,13 +388,13 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     setUi((u) => ({ ...u, swap: { ...u.swap, [place]: id }, own: name ? { ...u.own, [id]: name } : u.own }));
   }
   function skip(place: string) {
-    const skips = { ...ui.skip, [place]: true }, next = nextStep(day, state.rows, skips, blockOf(place));
+    const skips = { ...ui.skip, [place]: true }, next = nextStep(day, state.rows, skips, blockOf(place), ui.left);
     setTyping(null); setFix(null); setSheet(null);
     setUi((u) => ({ ...u, skip: skips, at: next ? { id: day.blocks[next.block]!.lifts[next.lift]!.id, extra: false } : null }));
   }
   function add(id: string, name?: string) {
     setTyping(null); setFix(null); setSheet(null); setLast(null);
-    setUi((u) => ({ ...u, extra: [...new Set([...u.extra, id])], at: { id, extra: true }, own: name ? { ...u.own, [id]: name } : u.own }));
+    setUi((u) => ({ ...u, extra: [...new Set([...u.extra, id])], left: walked(id), at: { id, extra: true }, own: name ? { ...u.own, [id]: name } : u.own }));
   }
   /* The open card always comes to the same place, the top, so the yellow button is under his thumb in the same spot each time. The
      first screen stays at its top until he has done something. */
@@ -406,7 +415,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   }, [keys]);
 
   async function finish() {
-    lastDone.current = 0; setOk(false);
+    lastDone.current = 0; setOk(0);
     setAsking(false); setFix(null); setLast(null); setTyping(null); startRest(0); setNotice(null);
     setFinished(true); setLookBack(false);
     window.scrollTo({ top: 0 });
@@ -512,7 +521,9 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const load = lift ? platesText(w, lift.kind, gear)?.replace('the bar and ', '') ?? null : null;
   const plates = load?.endsWith(' on each side') ? `Each side: ${load.replace(' on each side', '')} plates` : load && load.charAt(0).toUpperCase() + load.slice(1);
   const why = !lift || did || fixing || lift.target.w !== w0 ? null : plan?.note && lift.id === plan.id ? plan.note : lift.target.pin ? lift.target.why : lift.target.move === 'up' ? 'Up from last time.' : null;
-  const place = plan ? day.blocks[blockOf(plan.id)]!.place : null;
+  /* The second of a pair that needs nothing of its own is done beside the first: a plank is not "Hip thrust machine". */
+  const stop = plan ? day.blocks[blockOf(plan.id)]! : null;
+  const place = !stop ? null : stop.lifts[0]!.id !== plan!.id && !plan!.held ? `Stay at the ${low(stop.place.split(',')[0]!)}` : stop.place;
   const where = plan && lift && lift.id !== plan.id ? `Instead of ${low(plan.name)}` : place && lift && !place.toLowerCase().startsWith(lift.name.toLowerCase()) ? place : null;
   const before = lift?.turns[0];
   const lines = [where, before && `Last time ${setsText(before.sets, lift?.seconds)}`, why?.replace(/\.$/, '')].filter(Boolean);
@@ -559,7 +570,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
       {lift.kind !== 'body' && <Pick what="w" label={weightName} hint={plates} value={w0} unit="kg" below={below} above={above} typing={typing} onPick={(v) => pickNumber('w', v)} onType={() => openKeys('w')} />}
       <Pick what="r" label={repsName} value={r0} unit="" below={r0 - one > 0 ? r0 - one : null} above={r0 + one} typing={typing} onPick={(v) => pickNumber('r', v)} onType={() => openKeys('r')} />
       {typing && <Pad typing={typing} onChange={(text) => setTyping({ ...typing, text })} />}
-      <button type="button" className={`gym-save primary${ok ? ' ok' : ''}`} aria-disabled={ok} disabled={idx > MOST || nonsense} data-next data-tap={fixing ? 'save fix' : 'save set'} onClick={saveSet}>
+      <button type="button" className={`gym-save primary${ok ? ' ok' : ''}`} aria-disabled={!!ok} disabled={idx > MOST || nonsense} data-next data-tap={fixing ? 'save fix' : 'save set'} onClick={saveSet}>
         {ok ? '✓ Saved' : nonsense ? 'That is not a number' : idx > MOST ? `${MOST} sets is the most` : <><b>{fixing ? 'Save' : 'Log'} set {idx}</b><span className="tnum">{lift.name}, {w == null && lift.kind !== 'body' ? 'no weight yet' : inWords(lift, w, r)}</span></>}
       </button>
       {fixing && (

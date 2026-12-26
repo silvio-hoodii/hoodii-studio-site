@@ -39,6 +39,8 @@ export interface Lift {
   words?: string[];
   /** The parts of the body it is listed under: by its main muscles, never by its name. */
   parts?: string[];
+  /** The movement it is: another lift with the same one can stand in for it. */
+  move?: string;
   how: string;
   reps: [number, number];
   target: Target;

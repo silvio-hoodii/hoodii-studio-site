@@ -266,6 +266,24 @@ const tests = {
     await type_(' '); await p.tap({ text: 'Shoulders' }); assert.ok(await there('machine-shoulder-press')); await p.eval(`document.querySelector('[data-hit="machine-shoulder-press"]').scrollIntoView({ block: 'center' })`); await sleep(200); await p.tap('[data-hit="machine-shoulder-press"]');
     assert.match(await panel(), /^Machine shoulder press /);
   },
+  async 'December 26 again: passes over the plank, adds a lift, logs its three sets at once, and goes forward'() {
+    db.workouts = [{ date: daysAgo(1), day: 'w2', ended: true, sets: 24 }]; await fresh();
+    const L = lifts('w3'), [thrust, plank, press] = L; await pick(thrust.id);
+    assert.equal(await p.eval("document.querySelector('.gym-card').dataset.lift"), thrust.id);
+    await type('w', '60'); await p.tap(SAVE); await sleep(1000); /* now the plank is open, with no set */
+    await p.tap({ text: 'Add an exercise' }); await p.tap('#gym-find');
+    /* his keyboard keeps the word open until he taps an answer, and he has scrolled the answers a little */
+    await p.send('Input.imeSetComposition', { text: 'curl', selectionStart: 4, selectionEnd: 4 }); await sleep(500);
+    await p.eval("document.querySelector('.gym-sheet').scrollBy(0, 90)"); await sleep(100);
+    await p.tap('[data-hit="bicep-curl"]'); assert.equal(await p.eval("document.querySelector('.gym-card')?.dataset.lift"), 'bicep-curl', 'the first tap on an answer counts');
+    const n = sets().length; if ((await value('w')) == null || (await value('w')) === '') await type('w', '20');
+    for (let i = 0; i < 3; i++) { await p.tap(SAVE); await sleep(450); }
+    assert.equal(sets().length, n + 3, 'three quick taps are three sets'); await sleep(900);
+    assert.notEqual(await p.eval("document.querySelector('.gym-card').dataset.lift"), plank.id, 'the plank is not put back in front of him');
+    await pick(press.id); await p.tap({ text: 'Swap', in: '.gym-card' }); const others_ = await p.eval("document.querySelectorAll('.gym-sheet .gym-hits button').length");
+    assert.ok(others_ >= 5, `a taken bench: ${others_} others to tap without typing`); await p.key('Escape');
+    await pick(plank.id); assert.match(await panel(), /^Plank with shoulder taps Stay at the hip thrust machine/);
+  },
   async 'the button never moves under his thumb, and says Saved right there'() {
     const at = () => p.eval("(() => { const b = document.querySelector('.gym-save').getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; })()");
     await fresh(); await pick(row.id); await sleep(700); const [top, bottom] = await at();

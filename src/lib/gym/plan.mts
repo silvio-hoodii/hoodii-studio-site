@@ -53,8 +53,9 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
   for (const m of Object.values(catalogue.movements)) for (const v of m.variants) if (!variants.has(v.id)) variants.set(v.id, v);
 
   /* What a lift answers to in the search besides its name: the catalogue's name, its muscles, its equipment. */
-  const words = new Map<string, string[]>(), parts = new Map<string, string[]>();
+  const words = new Map<string, string[]>(), parts = new Map<string, string[]>(), move = new Map<string, string>();
   for (const [id, m] of Object.entries(catalogue.movements)) for (const v of m.variants) if (!words.has(v.id)) {
+    move.set(v.id, id);
     parts.set(v.id, PARTS.filter((x) => (m.primary ?? []).some((p) => SAID[p]?.split(' ').includes(x.toLowerCase()))));
     words.set(v.id, [v.name, v.implement ?? '', ...(m.primary ?? []).map((x) => SAID[x] ?? x), ...(id === 'push-vertical' ? ['overhead shoulder press'] : []), ...(v.station ? [stations[v.station]?.name.replace(/[,(].*/, '') ?? ''] : [])]);
   }
@@ -104,7 +105,7 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
     const n = named.get(v.id);
     return {
       id: v.id, name: n?.name ?? sayName(v.name), held: heldBy(v), kind: k, unit: unitText(v.id, k),
-      ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(v.id) ? { perSide: true } : {}), how: n?.how ?? '', reps, words: words.get(v.id), parts: parts.get(v.id),
+      ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(v.id) ? { perSide: true } : {}), how: n?.how ?? '', reps, words: words.get(v.id), parts: parts.get(v.id), move: move.get(v.id),
       target: nextTarget({ sets: 3, reps, kind: k, unit: seconds ? 's' : undefined, start: { w: null, r: seconds ? 40 : 10 } }, list, date, gear, kn),
       turns: list, known: kn,
     };
