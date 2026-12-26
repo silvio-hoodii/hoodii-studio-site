@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   /* One header fewer on every response, and one fewer thing telling a scanner what to try. */
   poweredByHeader: false,
 
+  /* Every production build starts from the source. With the cache on, Vercel shipped the previous globals.css beside a new
+   * gym stylesheet on 2026-12-26 and the page went live with no colours. scripts/lint-built-css.mjs checks the result. */
+  experimental: { turbopackFileSystemCacheForBuild: false },
+
   /* `/favicon.ico` is a convention older than the `<link rel="icon">` tag and plenty of crawlers,
    * link-preview bots and feed readers still request it blindly at the site root.
    *

@@ -44,6 +44,8 @@ Each has the thing that enforces it. A rule without one is only advice.
 - **The search answers to how people talk (his words: "trying every single word in there and it doesn't show up").** A lift is found by
   its name, the catalogue's name, what people call it (`CALLED` in `search.mts`), its muscles and its equipment, with typos and
   misplaced spaces, and every match is listed. `session.test.ts` types every word of every lift. Never cap the list.
+- **After a deploy, open the live page once and look at it.** On 2026-12-26 every check was green and the live page had no colours: Vercel
+  had reused an old stylesheet. Builds no longer reuse that cache, and `lint-built-css.mjs` stops a build without its colours.
 - **Button tests do not prove a screen.** Before shipping a new one: photograph it at 384 x 671, give one picture each to readers who
   know nothing ("what would you tap if you lifted 30"), and an adversary the code. On 2026-12-26 they found a delete button under
   his thumb after 46 of 51 tests had passed.

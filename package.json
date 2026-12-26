@@ -10,7 +10,7 @@
     "validate:swim": "node content/swim/validate.mjs",
     "lint:auth": "node scripts/lint-auth.mjs",
     "lint:tokens": "node scripts/lint-tokens.mjs",
-    "build": "pnpm gates && next build",
+    "build": "pnpm gates && next build && node scripts/lint-built-css.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
