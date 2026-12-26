@@ -5,23 +5,26 @@ import SaveBlocked from '@/components/SaveBlocked';
 import { nextTarget } from '@/lib/gym/next.mts';
 import { dayAfter, type DayKey } from '@/lib/gym/rotation.mts';
 import {
-  counts, doneIn, fromSaved, isDone, lifts as liftsOf, low, merge, nextStep, num, numberOf, posOf, restAfter, setsOf, setsText, stepIn, weightNow,
-  type DayState, type Mark, type Row, type Step,
+  counts, doneIn, follow, fromSaved, isDone, lifts as liftsOf, low, merge, nextStep, num, numberOf, posOf, repsNow, setsOf, setsText, weightNow,
+  type DayState, type Mark, type Row,
 } from '@/lib/gym/session.mts';
 import type { Lift, PlanDay, PlanLift, SavedSet } from '@/lib/gym/types';
-import { down, platesText, up, warmupText, type Gear } from '@/lib/gym/weights.mts';
+import { apart, beside, platesText, warmupText, type Gear } from '@/lib/gym/weights.mts';
 import { ringIn, stopRing, useWakeLock } from './clock-kit';
+import { Pad, Pick, typed, type Typing } from './Panel';
 import { AddSheet, HowSheet, SwapSheet } from './Sheets';
 import { useSaves, type Refused } from './use-saves';
+import { useTaps } from './use-taps';
 
-/* THE WORKOUT, ONE SCREEN. Rebuilt 2026-12-24 on his words: "the app requires so much thinking and scrolling and
- * swapping". What it holds to:
+/* THE WORKOUT, ONE SCREEN. The logging was rebuilt on 2026-12-26, two days after the page, on his words: "so many steps to log
+ * something". That day he logged five sets and went back to three of them, because the page saved a set first and
+ * let him correct it after. What it holds to:
  *
- *   One tap is a set. The weight and the reps are already there; the bar at the bottom fixes what was different.
- *   The bar at the bottom always says what comes next, or how much rest is left.
- *   One stop is open: the one he is at. It never closes with sets left in it.
- *   Another lift is one tap: the backup chosen in advance. Searching is for anything else.
- *   Nothing is asked twice, and nothing is on the screen that he does not use in the gym. */
+ *   Above: the workout, all of it, one line a lift. Below: the ONE set he is on. Nothing about another set is ever down there.
+ *   The numbers first, then Save. Nothing is saved that he has not seen.
+ *   A number changes one way everywhere: tap the one beside it, or tap it and type (Panel.tsx).
+ *   Any lift is one tap away, in any order, and the page follows him. The pair alternates by itself until he goes past it.
+ *   A set that was wrong: tap it, and the same panel fixes it. */
 
 export interface Props {
   days: Record<DayKey, PlanDay>;
@@ -43,6 +46,8 @@ export interface Props {
   countsFrom: number;
   /** One line about the last workout, when somebody wrote one. */
   review: string | null;
+  /** His own device: what he taps is kept (use-taps.ts). */
+  mine: boolean;
 }
 
 interface Ui {
@@ -51,10 +56,13 @@ interface Ui {
   skip: Record<string, boolean>;
   /** Lifts he added, in order. */
   extra: string[];
-  /** A weight he set for the next sets, by lift. */
+  /** A weight and reps he set for the next set, by lift. */
   weight: Record<string, number | null>;
-  /** Extra rounds he asked for, by place. */
-  more: Record<string, number>;
+  reps: Record<string, number>;
+  /** The lift he is on: his own pick, or the one that follows. Null: the first with sets left. */
+  at: Place | null;
+  /** Pairs he goes through one lift at a time, by the number of the pair. */
+  alone: Record<number, boolean>;
   /** Names of lifts that are in no list, by id. */
   own: Record<string, string>;
   rest: { until: number; total: number } | null;
@@ -63,10 +71,16 @@ interface Ui {
   first: Record<string, number>;
   day?: DayKey;
 }
-const EMPTY_UI: Ui = { swap: {}, skip: {}, extra: [], weight: {}, more: {}, own: {}, rest: null, first: {} };
+/** Set 11 is the number of the same lift in a second place (numberOf), so a place holds ten. */
+const MOST = 10;
+/** `extra` when it is a lift he added. */
+interface Place { id: string; extra: boolean }
+const EMPTY_UI: Ui = { swap: {}, skip: {}, extra: [], weight: {}, reps: {}, at: null, alone: {}, own: {}, rest: null, first: {} };
 const NOTHING: DayState = { rows: {}, extras: {} };
-/** One set on the screen: which place, which number. `extra` when it is a lift he added. */
-interface Sel { place: string; idx: number | null; extra: boolean }
+/** A saved set, open to be fixed. */
+interface Fix extends Place { idx: number; w: number | null; r: number }
+/** The set just saved: said, and taken back with one tap. */
+interface Last extends Place { idx: number; key: string; lift: Lift; w: number | null; r: number }
 
 const uiKey = (d: string) => `gym:ui2:${d}`;
 const logKey = (d: string) => `gym:log2:${d}`;
@@ -91,7 +105,7 @@ export default function GymApp(p: Props) {
   return <Workout key={ready ? 'phone' : 'server'} {...p} ready={ready} />;
 }
 
-function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, saved, ended: endedAtLoad, weekText, countsFrom, review, ready }: Props & { ready: boolean }) {
+function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, saved, ended: endedAtLoad, weekText, countsFrom, review, mine, ready }: Props & { ready: boolean }) {
   const [ui, setUiState] = useState<Ui>(() => ({ ...EMPTY_UI, ...(ready ? readJson<Ui>(uiKey(date)) ?? {} : {}) }));
   const setUi = useCallback((f: (u: Ui) => Ui) => setUiState((u) => { const n = f(u); writeJson(uiKey(date), n); return n; }), [date]);
 
@@ -103,11 +117,9 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
     const server = fromSaved(day, saved);
     return ready ? merge(server, readJson<DayState>(logKey(date)) ?? NOTHING) : server;
   });
-  const [open, setOpen] = useState(() => {
-    const i = day.blocks.findIndex((_, n) => stepIn(day, n, state.rows, ui.skip));
-    return i < 0 ? 0 : i;
-  });
-  const [sel, setSel] = useState<Sel | null>(null);
+  const [fix, setFix] = useState<Fix | null>(null);
+  const [last, setLast] = useState<Last | null>(null);
+  const [typing, setTyping] = useState<Typing | null>(null);
   const [sheet, setSheet] = useState<{ kind: 'how' | 'swap'; place: string } | { kind: 'add' } | null>(null);
   const [finished, setFinished] = useState(endedAtLoad);
   const [review2, setLookBack] = useState(false);
@@ -121,6 +133,7 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const [said, setSaid] = useState<{ id: string; text: string }[]>(() => (ready ? readJson<{ id: string; text: string }[]>(saidKey(date)) ?? [] : []));
 
   useEffect(() => { if (ready) sweep(date); }, [ready, date]);
+  useTaps(date, ready && mine);
 
   const mark = useCallback((place: string, idx: number, m: Mark, extra: boolean) => {
     setState((now) => {
@@ -212,8 +225,13 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const extraLift = (id: string): Lift => own(id, ui.own[id] ?? doneIn(state.extras[id])[0]?.name ?? id);
   const inUse = new Set([...liftsOf(day).flatMap((l) => [l.id, liftAt(l).id]), ...extraIds]);
 
+  /* ---- where he is ---- */
+  const planLift = (id: string) => liftsOf(day).find((l) => l.id === id);
+  const blockOf = (id: string) => day.blocks.findIndex((b) => b.lifts.some((l) => l.id === id));
+  const chosen = ui.at && (ui.at.extra ? extraIds.includes(ui.at.id) : !!planLift(ui.at.id) && !ui.skip[ui.at.id]) ? ui.at : null;
   const n = counts(day, state);
-  const step = nextStep(day, state.rows, ui.skip, open);
+  const step = nextStep(day, state.rows, ui.skip, chosen && !chosen.extra ? blockOf(chosen.id) : 0);
+  const at: Place | null = chosen ?? (step ? { id: day.blocks[step.block]!.lifts[step.lift]!.id, extra: false } : null);
   const started = n.done + n.extra > 0;
   const shown = finished && !review2;
   useWakeLock(started && !shown);
@@ -228,114 +246,132 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
   const left = rest ? rest.until - (now || rest.until - rest.total) : 0;
   const resting = !!rest && left > 0;
 
-  /* ---- a set ---- */
-  function post(place: string, idx: number, l: Lift, w: number | null, r: number | null, done: boolean, extra: boolean) {
-    const at = nowMs(), n = numberOf(state, place, extra, idx, l.id), k = `set:${date}:${l.id}:${n}`;
-    const cur = (extra ? state.extras : state.rows)[place]?.[idx - 1];
-    const first = ui.first[k] ?? (isDone(cur) && cur.ex === l.id ? 0 : at);
+  /* ---- the set in the panel ---- */
+  const plan = at && !at.extra ? planLift(at.id) : undefined;
+  const row = at ? (at.extra ? state.extras : state.rows)[at.id] : undefined;
+  const fixing = fix && at && fix.id === at.id && fix.extra === at.extra ? fix : null;
+  const fixMark = fixing ? row?.[fixing.idx - 1] ?? null : null;
+  const lift: Lift | null = !at ? null
+    : fixMark ? (fixMark.ex === plan?.id ? plan! : fixMark.ex === plan?.backup.id ? plan!.backup : own(fixMark.ex, fixMark.name))
+      : plan ? liftAt(plan) : extraLift(at.id);
+  /* The first empty one: he may have taken back the first of three. */
+  const slot = (r: Row | undefined) => { const i = Array.from({ length: (r?.length ?? 0) + 1 }, (_, k) => k).find((k) => !isDone(r?.[k])); return (i ?? 0) + 1; };
+  const idx = fixing ? fixing.idx : slot(row);
+  const w0 = fixing ? fixing.w : lift ? weightNow(lift, row, ui.weight[lift.id]) : null;
+  const r0 = fixing ? fixing.r : lift ? repsNow(lift, row, ui.reps[lift.id]) : 0;
+  const t = typed(typing);
+  const w = typing?.what === 'w' && t != null ? t : w0, r = typing?.what === 'r' && t != null ? t : r0;
+
+  /** What he chose, before it is saved. */
+  function choose(what: 'w' | 'r', v: number) {
+    if (!lift) return;
+    const id = lift.id;
+    if (fixing) setFix({ ...fixing, [what]: v });
+    else setUi((u) => (what === 'w' ? { ...u, weight: { ...u.weight, [id]: v } } : { ...u, reps: { ...u.reps, [id]: v } }));
+  }
+  /** The keys close, and what was typed stays. */
+  function settle() { if (typing && t != null) choose(typing.what, t); setTyping(null); }
+  function pickNumber(what: 'w' | 'r', v: number) { if (typing && typing.what !== what) settle(); else setTyping(null); choose(what, v); }
+  function openKeys(what: 'w' | 'r') { const same = typing?.what === what; settle(); if (!same) setTyping({ what, text: '' }); }
+
+  function post(p: Place, i: number, l: Lift, weight: number | null, reps: number | null, done: boolean): string {
+    const ms = nowMs(), num = numberOf(state, p.id, p.extra, i, l.id), k = `set:${date}:${l.id}:${num}`;
+    const cur = (p.extra ? state.extras : state.rows)[p.id]?.[i - 1];
+    const first = ui.first[k] ?? (isDone(cur) && cur.ex === l.id ? 0 : ms);
     if (ui.first[k] == null) setUi((u) => ({ ...u, first: { ...u.first, [k]: first } }));
-    mark(place, idx, { ex: l.id, name: l.name, w, r, done, at, n }, extra);
+    mark(p.id, i, { ex: l.id, name: l.name, w: weight, r: reps, done, at: ms, n: num }, p.extra);
     void save(k, '/gym/api/set', {
-      date, day: key, dayTitle: day.title, exerciseId: l.id, exerciseName: l.name, setIdx: n, weight: w, reps: r, done,
-      swappedFrom: !extra && place !== l.id ? place : null, suggW: l.target.w, suggR: l.target.r,
+      date, day: key, dayTitle: day.title, exerciseId: l.id, exerciseName: l.name, setIdx: num, weight, reps, done,
+      swappedFrom: !p.extra && p.id !== l.id ? p.id : null, suggW: l.target.w, suggR: l.target.r,
       ...(first ? { ifEmptyAt: new Date(first).toISOString() } : {}),
     });
+    return k;
   }
 
-  function tap(place: string, idx: number, l: Lift, row: Row | undefined, extra: boolean, at: Step | null) {
-    setNotice(null);
-    setAsking(false);
-    if (isDone(row?.[idx - 1])) { setSel({ place, idx, extra }); return; }
-    const w = weightNow(l, row, ui.weight[l.id]);
-    post(place, idx, l, w, l.target.r, true, extra);
-    setSel({ place, idx, extra });
-    /* A Finish still on this phone is taken back, also after the page was opened again and no longer knows of it. */
+  /** A second tap within a second is a slip of the thumb: the button already means the next set. */
+  const lastDone = useRef(0);
+  function saveSet() {
+    if (!at || !lift || nowMs() - lastDone.current < 900) return;
+    /* No weight known: the keys open once. Saved again without one, it goes without: some lifts here have none. */
+    if (w == null && lift.kind !== 'body' && !fixing && typing?.what !== 'w') { setTyping({ what: 'w', text: '' }); return; }
+    lastDone.current = nowMs();
+    setNotice(null); setAsking(false); setTyping(null);
+    const k = post(at, idx, lift, lift.kind === 'body' ? null : w, r, true);
     drop(`finish:${date}:${key}`);
     if (finished) { setFinished(false); setLookBack(false); }
-    if (extra || !at) { startRest(extra ? 90 : 0); return; }
-    /* What comes after this one, with it already counted. */
-    const rows = { ...state.rows, [place]: Object.assign([...(row ?? [])], { [idx - 1]: { ex: l.id, name: l.name, w, r: l.target.r, done: true, at: 0 } }) };
-    const next = nextStep(day, rows, ui.skip, at.block);
-    startRest(restAfter(at, next, day.blocks[at.block]!.rest));
-    if (next) { if (next.block !== at.block) setOpen(next.block); reveal(next); }
+    const id = lift.id;
+    if (fixing) {
+      setFix(null);
+      /* The newest set fixed: the next one follows it. */
+      if (fixing.idx === (row?.length ?? 0)) setUi((u) => { const reps = { ...u.reps }; delete reps[id]; return { ...u, weight: { ...u.weight, [id]: w }, reps }; });
+      return;
+    }
+    setLast({ ...at, idx, key: k, lift, w: lift.kind === 'body' ? null : w, r });
+    const mine: Row = Object.assign([...(row ?? [])], { [idx - 1]: { ex: id, name: lift.name, w, r, done: true, at: 0 } });
+    let next: Place | null = at, rest = 90;
+    if (at.extra) { if (doneIn(mine).length >= 3) next = null; } else {
+      /* Two machines after a swap: one lift to its end, then the other. */
+      const b = blockOf(at.id), [one, two] = day.blocks[b]!.lifts.map((l) => liftAt(l).held), f = follow(day, { ...state.rows, [at.id]: mine }, ui.skip, { block: b, lift: day.blocks[b]!.lifts.findIndex((l) => l.id === at.id) }, !!ui.alone[b] || apart(one, two));
+      next = f ? { id: day.blocks[f.block]!.lifts[f.lift]!.id, extra: false } : null;
+      rest = f?.rest ? day.blocks[b]!.rest : 0;
+    }
+    setUi((u) => { const reps = { ...u.reps }; delete reps[id]; return { ...u, at: next, weight: { ...u.weight, [id]: w }, reps }; });
+    startRest(rest);
   }
-  /** The next set in sight above the bar. The screen stays still when it already is. */
-  function reveal(s: Step) {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const r = document.querySelector(`[data-set="${day.blocks[s.block]!.lifts[s.lift]!.id}:${s.set}"]`)?.getBoundingClientRect();
-      const top = document.querySelector('.gym-bar')?.getBoundingClientRect().top ?? window.innerHeight;
-      if (!r || r.top < 0 || r.bottom > top) document.getElementById(`stop-${s.block}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }));
-  }
-  /** The button in the bar: the next set, done as written. A second tap within a second is a slip of the thumb. */
-  const lastDone = useRef(0);
-  function doNext() {
-    if (!step || nowMs() - lastDone.current < 900) return;
-    lastDone.current = nowMs();
-    const place = day.blocks[step.block]!.lifts[step.lift]!;
-    if (open !== step.block) setOpen(step.block);
-    tap(place.id, step.set, liftAt(place), state.rows[place.id], false, step);
+  /** The set of a moment ago, or the one open to be fixed. */
+  function takeBack(p: Place, i: number, l: Lift) {
+    post(p, i, l, null, null, false);
+    setUi((u) => ({ ...u, at: { id: p.id, extra: p.extra } }));
+    setFix(null); setLast(null); setTyping(null); startRest(0);
   }
   function startRest(seconds: number) {
-    const at = nowMs();
-    if (seconds > 0) { ringIn(seconds); setNow(at); } else stopRing();
-    setUi((u) => ({ ...u, rest: seconds > 0 ? { until: at + seconds * 1000, total: seconds * 1000 } : null }));
-  }
-
-  /* ---- the bar at the bottom ---- */
-  const selRow = sel ? (sel.extra ? state.extras : state.rows)[sel.place] : undefined;
-  const selMark = sel?.idx != null ? selRow?.[sel.idx - 1] ?? null : null;
-  const selPlan = sel && !sel.extra ? liftsOf(day).find((l) => l.id === sel.place) : undefined;
-  const selLift: Lift | null = !sel ? null
-    : selMark ? (selMark.ex === selPlan?.id ? selPlan! : selMark.ex === selPlan?.backup.id ? selPlan!.backup : own(selMark.ex, selMark.name))
-      : selPlan ? liftAt(selPlan) : extraLift(sel.place);
-  const selW = selMark ? selMark.w : selLift ? weightNow(selLift, selRow, ui.weight[selLift.id]) : null;
-
-  function setWeight(w: number | null) {
-    if (!sel || !selLift) return;
-    if (selMark && sel.idx != null) post(sel.place, sel.idx, selLift, w, selMark.r, true, sel.extra);
-    const id = selLift.id;
-    setUi((u) => ({ ...u, weight: { ...u.weight, [id]: w } }));
-  }
-  function setReps(r: number) { if (sel?.idx != null && selLift && selMark) post(sel.place, sel.idx, selLift, selMark.w, r, true, sel.extra); }
-  function undo() {
-    if (sel?.idx == null || !selLift) return;
-    post(sel.place, sel.idx, selLift, null, null, false, sel.extra);
-    startRest(0);
-    setSel(null);
+    const ms = nowMs();
+    if (seconds > 0) { ringIn(seconds); setNow(ms); } else stopRing();
+    setUi((u) => ({ ...u, rest: seconds > 0 ? { until: ms + seconds * 1000, total: seconds * 1000 } : null }));
   }
 
   /* ---- another lift ---- */
-  /** Where a lift already is today: the number of its stop, or 0 for one he added. */
+  /** He goes to a lift himself. From one of a pair to the other: from then on that pair goes one lift at a time. */
+  function go(id: string, extra: boolean) {
+    settle(); setFix(null); setLast(null);
+    lastDone.current = 0; /* he moved: the next press is meant */
+    const b = extra ? -1 : blockOf(id), past = b >= 0 && !!at && !at.extra && at.id !== id && blockOf(at.id) === b;
+    setUi((u) => ({ ...u, at: { id, extra }, skip: { ...u.skip, [id]: false }, alone: past ? { ...u.alone, [b]: true } : u.alone }));
+  }
+  /** Where a lift already is today: the number of its pair, or 0 for one he added. */
   const placeOf = (id: string): number | null => {
     const b = day.blocks.findIndex((x) => x.lifts.some((l) => l.id === id || liftAt(l).id === id));
     return b >= 0 ? b + 1 : extraIds.includes(id) ? 0 : null;
   };
   function goTo(id: string) {
-    const at = placeOf(id);
-    setSheet(null); setSel(null);
-    if (at) setOpen(at - 1);
-    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(at ? `stop-${at - 1}` : `extra-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })));
+    const p = liftsOf(day).find((l) => l.id === id || liftAt(l).id === id);
+    setSheet(null);
+    go(p ? p.id : id, !p);
   }
   function swapTo(place: string, id: string, name?: string) {
-    setUi((u) => ({ ...u, swap: { ...u.swap, [place]: id }, skip: { ...u.skip, [place]: false }, own: name ? { ...u.own, [id]: name } : u.own }));
-    setSheet(null); setSel(null);
+    setTyping(null); setFix(null); setSheet(null);
+    setUi((u) => ({ ...u, swap: { ...u.swap, [place]: id }, own: name ? { ...u.own, [id]: name } : u.own }));
   }
-  function skip(place: string, yes: boolean) {
-    const skips = { ...ui.skip, [place]: yes };
-    setUi((u) => ({ ...u, skip: skips }));
-    setSheet(null); setSel(null);
-    const next = nextStep(day, state.rows, skips, open);
-    if (next && next.block !== open) setOpen(next.block);
+  function skip(place: string) {
+    const skips = { ...ui.skip, [place]: true }, next = nextStep(day, state.rows, skips, blockOf(place));
+    setTyping(null); setFix(null); setSheet(null);
+    setUi((u) => ({ ...u, skip: skips, at: next ? { id: day.blocks[next.block]!.lifts[next.lift]!.id, extra: false } : null }));
   }
   function add(id: string, name?: string) {
-    setUi((u) => ({ ...u, extra: [...new Set([...u.extra, id])], own: name ? { ...u.own, [id]: name } : u.own }));
-    setSheet(null);
-    requestAnimationFrame(() => document.getElementById(`extra-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    setTyping(null); setFix(null); setSheet(null); setLast(null);
+    setUi((u) => ({ ...u, extra: [...new Set([...u.extra, id])], at: { id, extra: true }, own: name ? { ...u.own, [id]: name } : u.own }));
   }
+  /* The line of the lift he is on stays in sight above the panel. */
+  const atId = at?.id;
+  useEffect(() => {
+    if (!ready || !atId) return;
+    const line = document.querySelector('.gym-row[aria-current]')?.getBoundingClientRect(), top = document.querySelector('.gym-bar')?.getBoundingClientRect().top ?? window.innerHeight;
+    if (line && (line.top < 0 || line.bottom > top)) window.scrollBy({ top: line.top - Math.max(60, top / 3), behavior: 'smooth' });
+  }, [atId, ready]);
 
   async function finish() {
-    setAsking(false); setSel(null); startRest(0); setNotice(null);
+    lastDone.current = 0;
+    setAsking(false); setFix(null); setLast(null); setTyping(null); startRest(0); setNotice(null);
     setFinished(true); setLookBack(false);
     window.scrollTo({ top: 0 });
     void sendNote();
@@ -378,74 +414,6 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
       </>
     );
   }
-
-  const rowOf = (place: string, l: Lift, planned: number, row: Row | undefined, extra: boolean, block: number, liftIdx: number) => {
-    const total = Math.max(planned + (ui.more[place] ?? 0), row?.length ?? 0);
-    const full = doneIn(row).length >= total;
-    return (
-      <div className="gym-sets">
-        {Array.from({ length: total }, (_, i) => i + 1).map((idx) => {
-          const m = row?.[idx - 1];
-          const did = isDone(m);
-          const isNext = !extra && step?.block === block && step.lift === liftIdx && step.set === idx;
-          const unit = l.seconds ? 'sec' : l.perSide ? 'each side' : 'reps';
-          return (
-            <button
-              key={idx} type="button" data-set={`${place}:${idx}`}
-              className={`gym-set${did ? ' did' : ''}${isNext ? ' now' : ''}${sel?.place === place && sel.idx === idx ? ' sel' : ''}`}
-              aria-label={did ? `${m.name}, set ${idx}: ${setsText([{ w: m.w, r: m.r! }])}. Tap to change` : `${l.name}, set ${idx}: tap when you did ${l.target.r} ${unit}`}
-              onClick={() => tap(place, idx, l, row, extra, extra ? null : { block, lift: liftIdx, set: idx })}
-            >
-              <b>{did ? num(m.r!) : l.target.r}</b>
-              <small>{did ? (m.w != null && m.w > 0 ? `${num(m.w)} kg` : 'done') : unit}</small>
-            </button>
-          );
-        })}
-        {full && total < 8 && (
-          <button type="button" className="gym-more" aria-label={`One more set of ${l.name}`} onClick={() => setUi((u) => ({ ...u, more: { ...u.more, [place]: total - planned + 1 } }))}>+</button>
-        )}
-      </div>
-    );
-  };
-
-  const card = (place: string, l: Lift, planned: number, row: Row | undefined, extra: boolean, block: number, liftIdx: number, plan?: PlanLift) => {
-    const w = weightNow(l, row, ui.weight[l.id]);
-    const before = plan ? doneIn(row).filter((m) => m.ex !== l.id) : [];
-    const plates = platesText(w, l.kind, gear);
-    const skipped = !!ui.skip[place];
-    return (
-      <div className={`gym-lift${skipped ? ' off' : ''}`} key={place} id={extra ? `extra-${place}` : undefined} data-lift={l.id}>
-        <div className="gym-lift-top">
-          <h3>{l.name}</h3>
-          {l.kind !== 'body' && !skipped && (
-            <button type="button" className="gym-weight tnum" onClick={() => setSel({ place, idx: null, extra })} aria-label={w == null ? `Set the weight for ${l.name}` : `${num(w)} ${l.unit}. Tap to change the weight`}>
-              {w == null ? 'Set the weight' : <><b>{num(w)}</b> {l.unit}</>}
-            </button>
-          )}
-        </div>
-        {skipped ? (
-          <p className="gym-small">Skipped today. <button type="button" className="gym-link" onClick={() => skip(place, false)}>Bring it back</button></p>
-        ) : (
-          <>
-            {plates && <p className="gym-small tnum">{plates.charAt(0).toUpperCase() + plates.slice(1)}</p>}
-            {plan && (l.id !== plan.id || before.length > 0) && (
-              <p className="gym-small">
-                {l.id !== plan.id ? `Instead of ${low(plan.name)}. ` : ''}
-                {[...new Set(before.map((m) => m.ex))].map((ex) => { const s = before.filter((m) => m.ex === ex); return `Already done: ${low(plan.id === ex ? plan.name : s[0]!.name)} ${setsText(s.map((m) => ({ w: m.w, r: m.r! })), l.seconds)}. `; })}
-              </p>
-            )}
-            {l.target.w === w && !doneIn(row).length && (plan?.note && l.id === plan.id ? <p className="gym-small">{plan.note}</p> : l.target.move === 'up' ? <p className="gym-small live">Up from last time.</p> : null)}
-            {rowOf(place, l, planned, row, extra, block, liftIdx)}
-            <div className="gym-lift-links">
-              {plan && <button type="button" className="gym-link" onClick={() => setSheet({ kind: 'how', place })}>How to</button>}
-              {plan && doneIn(row).length < planned && <button type="button" className="gym-link" onClick={() => setSheet({ kind: 'swap', place })}>Swap</button>}
-              {extra && !doneIn(row).length && <button type="button" className="gym-link" onClick={() => setUi((u) => ({ ...u, extra: u.extra.filter((x) => x !== place) }))}>Remove</button>}
-            </div>
-          </>
-        )}
-      </div>
-    );
-  };
 
   const note = (
     <div className="gym-note">
@@ -497,14 +465,29 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
 
   /* ---- the workout ---- */
   const first = day.blocks[0]!.lifts[0]!;
-  const firstLift = liftAt(first);
-  const warm = !doneIn(state.rows[first.id]).length ? warmupText(weightNow(firstLift, undefined, ui.weight[firstLift.id]), firstLift.kind, gear) : null;
-  const stepLift = step ? liftAt(day.blocks[step.block]!.lifts[step.lift]!) : null;
-  const stepW = step && stepLift ? weightNow(stepLift, state.rows[day.blocks[step.block]!.lifts[step.lift]!.id], ui.weight[stepLift.id]) : null;
-  const nextText = stepLift ? `${stepLift.name}, ${stepW != null ? `${num(stepW)}\u00a0×\u00a0` : ''}${stepLift.target.r}${stepLift.seconds ? ' seconds' : ''}` : null;
-  /* Which set the button logs: during a rest a first-time reader could not tell if it was the one just done. */
-  const which = step ? `set ${step.set} of ${day.blocks[step.block]!.lifts[step.lift]!.sets}` : '';
-  const status = selMark ? (owed.has(`set:${date}:${selMark.ex}:${selMark.n ?? sel!.idx}`) ? (error ? 'Kept on this phone' : 'Saving') : 'Saved') : null;
+  const warm = at?.id === first.id && !doneIn(row).length && lift ? warmupText(w, lift.kind, gear) : null;
+  const unitOf = (l: Lift) => (l.seconds ? 'seconds' : l.perSide ? 'reps each side' : 'reps');
+  const line = (p: Place, l: Lift, planned: number) => {
+    const rw = (p.extra ? state.extras : state.rows)[p.id], did = doneIn(rw).length, off = !p.extra && !!ui.skip[p.id], on = at?.id === p.id && at.extra === p.extra;
+    const say = weightNow(l, rw, ui.weight[l.id]);
+    return (
+      <button type="button" key={p.id} className={`gym-row${did >= planned ? ' did' : ''}${off ? ' off' : ''}`} data-row={p.id} data-tap={`lift ${l.id}`} aria-current={on ? 'true' : undefined} onClick={() => go(p.id, p.extra)}>
+        <span>{l.name}</span>
+        <span className="tnum">{off ? 'Skipped' : did >= planned ? `${did} ✓` : did ? `${did} of ${planned}` : `${say != null ? `${num(say)} × ` : ''}${repsNow(l, rw, ui.reps[l.id])}${l.seconds ? ' s' : ''}`}</span>
+      </button>
+    );
+  };
+  const planned = plan ? plan.sets : 3, did = doneIn(row).length;
+  const boxes = Math.min(MOST, Math.max(planned, row?.length ?? 0, idx));
+  const known = lift ? [...lift.known, ...setsOf(state, lift.id).flatMap((s) => (s.w ? [s.w] : []))] : [];
+  /* Two each way: from 64 to 77 is one tap. */
+  const two = (dir: 0 | 1) => { const a = lift ? beside(w0, lift.kind, gear, known)[dir] : null, b = lift && a != null ? beside(a, lift.kind, gear, known)[dir] : null; return [a, b].flatMap((x) => (x == null ? [] : [x])); };
+  const one = lift?.seconds ? 5 : 1;
+  const plates = lift ? platesText(w, lift.kind, gear) : null;
+  const why = !lift || did || fixing || lift.target.w !== w0 ? null : plan?.note && lift.id === plan.id ? plan.note : lift.target.pin ? lift.target.why : lift.target.move === 'up' ? 'Up from last time.' : null;
+  const place = plan ? day.blocks[blockOf(plan.id)]!.place : null;
+  const instead = plan && lift && lift.id !== plan.id ? `Instead of ${low(plan.name)}` : place && lift && !place.toLowerCase().startsWith(lift.name.toLowerCase()) ? place : null;
+  const lines = [instead, plates && plates.charAt(0).toUpperCase() + plates.slice(1), warm && `Warm up first: ${warm}`, why?.replace(/\.$/, '')].filter(Boolean);
 
   return (
     <>
@@ -515,43 +498,18 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
       {review && !started && <p className="gym-review">{review}</p>}
       {notice && <p className="gym-wait" role="alert">{notice}</p>}
 
-      <ol className="gym-stops">
-        {day.blocks.map((b, i) => {
-          const isOpen = open === i;
-          const planned = b.lifts.reduce((a, l) => a + (ui.skip[l.id] ? 0 : l.sets), 0);
-          const did = b.lifts.reduce((a, l) => a + doneIn(state.rows[l.id]).length, 0);
-          const over = !stepIn(day, i, state.rows, ui.skip);
-          const names = b.lifts.map((l) => liftAt(l).name);
-          return (
-            <li key={i} id={`stop-${i}`} className={`gym-stop${isOpen ? ' open' : ''}${over ? ' over' : ''}`}>
-              <button type="button" className="gym-stop-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? -1 : i)}>
-                <span className="gym-stop-n tnum">{over ? '✓' : i + 1}</span>
-                <span className="gym-stop-t">
-                  <b>{b.place}</b>
-                  {!isOpen && <span>{names[0]} + {low(names[1]!)}</span>}
-                </span>
-                {did > 0 && !over && <span className="gym-stop-c tnum">{did} of {planned} sets</span>}
-              </button>
-              {isOpen && (
-                <div className="gym-stop-in">
-                  {i === 0 && warm && <p className="gym-small tnum">Warm up first: {warm}.</p>}
-                  <p className="gym-small">One set of each, then rest {b.rest === 120 ? '2 minutes' : `${b.rest} seconds`}. Three rounds.</p>
-                  {b.lifts.map((l, j) => card(l.id, liftAt(l), l.sets, state.rows[l.id], false, i, j, l))}
-                </div>
-              )}
-            </li>
-          );
-        })}
+      <ol className="gym-list">
+        {day.blocks.map((b, i) => <li key={i}>{b.lifts.map((l) => line({ id: l.id, extra: false }, liftAt(l), l.sets))}</li>)}
+        {extraIds.length > 0 && <li>{extraIds.map((id) => line({ id, extra: true }, extraLift(id), 3))}</li>}
       </ol>
 
-      {extraIds.length > 0 && (
-        <section className="gym-extra">
-          <h2>Also today</h2>
-          {extraIds.map((id) => card(id, extraLift(id), 3, state.extras[id], true, -1, 0))}
-        </section>
-      )}
-
       <div className="gym-end">
+        <button type="button" className="gym-link" onClick={() => setSheet({ kind: 'add' })}>Add a lift</button>
+        {!started && (
+          <p className="gym-other"><span>Another workout today:</span>{Object.values(days).filter((d) => d.key !== key).map((d) => (
+            <button type="button" className="gym-link" key={d.key} onClick={() => { setUi((u) => ({ ...u, day: d.key, at: null, alone: {} })); setState({ rows: {}, extras: {} }); setFix(null); setTyping(null); window.scrollTo({ top: 0 }); }}>{d.title}</button>
+          ))}</p>
+        )}
         {asking ? (
           <div className="gym-ask" role="alertdialog" aria-label="Finish now?">
             <p>{n.planned - n.done} {n.planned - n.done === 1 ? 'set is' : 'sets are'} not done.{n.done + n.extra < countsFrom ? ` With under ${countsFrom} sets, ${due === key ? 'this workout comes again next time' : `the next workout is still: ${days[due].title}`}.` : ''}</p>
@@ -563,91 +521,53 @@ function Workout({ days, others, gear, date, dateText, dayKey: suggested, due, s
         ) : started && step ? (
           <button type="button" className="gym-finish" onClick={() => setAsking(true)}>Finish workout</button>
         ) : null}
-        <button type="button" className="gym-link" onClick={() => setSheet({ kind: 'add' })}>Add a lift</button>
-        {!started && (
-          <p className="gym-other"><span>Another workout today:</span>{Object.values(days).filter((d) => d.key !== key).map((d) => (
-            <button type="button" className="gym-link" key={d.key} onClick={() => { setUi((u) => ({ ...u, day: d.key })); setState({ rows: {}, extras: {} }); setOpen(0); setSel(null); window.scrollTo({ top: 0 }); }}>{d.title}</button>
-          ))}</p>
-        )}
       </div>
       {note}
 
-      {(sel || step || started) && (
-        <div className={`gym-bar${sel ? ' big' : ''}`} role="region" aria-label="This set">
-          {sel && selLift && (
-            <div className="gym-fix">
-              <div className="gym-fix-top">
-                {/* The set behind him, said as such: a first-time reader took the bigger half for the lift to do now. */}
-                <span>{status ? <em>{status}: {low(selLift.name)}, set {sel.idx}</em> : <b>{selLift.name}</b>}</span>
-                {selMark && <button type="button" className="gym-link" onClick={undo}>Undo</button>}
-                <button type="button" className="gym-link" onClick={() => setSel(null)}>OK</button>
+      {(at || started) && (
+        <div className="gym-bar" role="region" aria-label="This set" data-lift={lift?.id} data-n={at ? idx : undefined}>
+          {at && lift ? (
+            <>
+              <div className="gym-top">
+                <h2>{lift.name}</h2>
+                {(plan || lift.how) && <button type="button" className="gym-link" onClick={() => { settle(); setSheet({ kind: 'how', place: at.id }); }}>How to</button>}
+                {plan && !fixing && did < planned && <button type="button" className="gym-link" onClick={() => { settle(); setSheet({ kind: 'swap', place: at.id }); }}>Swap</button>}
+                {at.extra && !did && <button type="button" className="gym-link" onClick={() => { setTyping(null); setUi((u) => ({ ...u, at: null, extra: u.extra.filter((x) => x !== at.id) })); }}>Remove</button>}
               </div>
-              {selW == null && selLift.kind !== 'body' && <p className="gym-small">What weight? It is remembered for the next time.</p>}
-              {selMark && <Reps value={selMark.r ?? 0} target={selLift.target.r} step={selLift.seconds ? 5 : 1} key={`r:${sel.place}:${sel.idx}`} onPick={setReps} />}
-              {selLift.kind !== 'body' && (
-                <Weight key={`w:${selLift.id}:${sel.idx}`} value={selW} unit={selLift.unit} onSet={setWeight}
-                  down={selW == null ? null : down(selW, selLift.kind, gear, selLift.known)} up={selW == null ? null : up(selW, selLift.kind, gear, selLift.known)} />
-              )}
-            </div>
-          )}
-          {nextText && (
-            <div className="gym-now">
-              <p className="tnum">
-                <span>{resting ? <>Rest <b className="live" role="timer">{clock(left)}</b>, then {which}</> : rest ? `Rest is over. Now ${which}` : `Now, ${which}`}</span>
-                <b>{nextText}</b>
-              </p>
-              <button type="button" className={resting ? undefined : 'primary'} data-next onClick={doNext}>Set done</button>
-            </div>
-          )}
-          {started && !step && <button type="button" className="gym-finish primary" onClick={() => void finish()}>Every set is done. Finish</button>}
+              {!typing && lines.length > 0 && <p className="gym-small tnum">{lines.join('. ')}.</p>}
+              <div className="gym-sets">
+                {Array.from({ length: boxes }, (_, i) => i + 1).map((i) => {
+                  const m = row?.[i - 1], on = i === idx;
+                  return isDone(m)
+                    ? <button type="button" key={i} data-set={`${at.id}:${i}`} data-tap={`fix set ${i}`} className={`did tnum${on ? ' on' : ''}`} aria-label={`${m.name}, set ${i}: ${setsText([{ w: m.w, r: m.r! }])}. Tap to fix it`} onClick={() => { setTyping(null); setLast(null); setFix(on && fixing ? null : { ...at, idx: i, w: m.w, r: m.r! }); }}>{setsText([{ w: m.w, r: m.r! }], lift.seconds)}</button>
+                    : <span key={i} data-set={`${at.id}:${i}`} className={on ? 'on' : ''}>Set {i}</span>;
+                })}
+              </div>
+              {lift.kind !== 'body' && <Pick what="w" value={w0} unit={lift.unit} below={two(0)} above={two(1)} typing={typing} onPick={(v) => pickNumber('w', v)} onType={() => openKeys('w')} />}
+              <Pick what="r" value={r0} unit={unitOf(lift)} below={[r0 - one, r0 - 2 * one].filter((x) => x > 0)} above={[r0 + one, r0 + 2 * one]} typing={typing} onPick={(v) => pickNumber('r', v)} onType={() => openKeys('r')} />
+              {typing && <Pad typing={typing} onChange={(text) => setTyping({ ...typing, text })} />}
+              <button type="button" className="gym-save primary" disabled={idx > MOST} data-next data-tap={fixing ? 'save fix' : 'save set'} onClick={saveSet}>{fixing ? `Fix set ${idx}` : idx > MOST ? `${MOST} sets is the most` : `Save set ${idx}`}</button>
+            </>
+          ) : <button type="button" className="gym-finish primary" onClick={() => void finish()}>Every set is done. Finish</button>}
+          <div className="gym-foot">
+            {fixing && at && lift ? (
+              <><button type="button" className="gym-link" onClick={() => takeBack(at, idx, lift)}>Delete set {idx}</button><button type="button" className="gym-link" onClick={() => { setTyping(null); setFix(null); }}>Cancel</button></>
+            ) : (
+              <>
+                {last ? <span className="gym-last tnum" role="status">{!owed.has(last.key) ? 'Saved' : error ? 'Kept on this phone' : 'Saving'}: {low(last.lift.name)} {setsText([{ w: last.w, r: last.r }], last.lift.seconds)} <button type="button" className="gym-link" onClick={() => takeBack(last, last.idx, last.lift)}>Undo</button></span> : <span />}
+                {resting ? <span className="gym-rest">Rest <b role="timer" className="tnum">{clock(left)}</b></span> : rest ? <span className="gym-rest">Rest is over</span> : null}
+              </>
+            )}
+          </div>
         </div>
       )}
 
-      {sheet?.kind === 'how' && (() => { const l = liftsOf(day).find((x) => x.id === sheet.place)!; return <HowSheet lift={liftAt(l)} why={liftAt(l).id === l.id ? l.why : null} onClose={() => setSheet(null)} />; })()}
-      {sheet?.kind === 'swap' && (() => { const l = liftsOf(day).find((x) => x.id === sheet.place)!; const at = liftAt(l); return (
-        <SwapSheet plan={l} current={at} gear={gear} others={everyLift} placeOf={placeOf} onGo={goTo} backupFree={!inUse.has(l.backup.id)}
-          onPick={(id, name) => swapTo(l.id, id, name)} onSkip={() => skip(l.id, true)} onClose={() => setSheet(null)} />
+      {sheet?.kind === 'how' && (() => { const l = planLift(sheet.place), x = l ? liftAt(l) : extraLift(sheet.place); return <HowSheet lift={x} why={l && x.id === l.id ? l.why : null} onClose={() => setSheet(null)} />; })()}
+      {sheet?.kind === 'swap' && (() => { const l = planLift(sheet.place)!; const x = liftAt(l); return (
+        <SwapSheet plan={l} current={x} gear={gear} others={everyLift} placeOf={placeOf} onGo={goTo} backupFree={!inUse.has(l.backup.id)}
+          onPick={(id, name) => swapTo(l.id, id, name)} onSkip={() => skip(l.id)} onClose={() => setSheet(null)} />
       ); })()}
       {sheet?.kind === 'add' && <AddSheet others={everyLift} placeOf={placeOf} onGo={goTo} onPick={add} onClose={() => setSheet(null)} />}
     </>
   );
 }
-
-/** The reps he did, one tap: seven numbers around what was asked, and further when he goes to an end. */
-function Reps({ value, target, step, onPick }: { value: number; target: number; step: number; onPick: (r: number) => void }) {
-  const [mid, setMid] = useState(target);
-  const start = Math.max(step, mid - 3 * step);
-  const list = Array.from({ length: 7 }, (_, i) => start + i * step);
-  return (
-    <div className="gym-reps" role="group" aria-label={step === 5 ? 'Seconds' : 'Reps'}>
-      {list.map((r) => (
-        <button type="button" key={r} aria-pressed={r === value} className={r === value ? 'on' : ''} onClick={() => { onPick(r); if (r === list[0] || r === list[6]) setMid(r); }}>{r}</button>
-      ))}
-    </div>
-  );
-}
-
-/** Minus, the number (tap it to type), plus. */
-function Weight({ value, unit, down: lower, up: higher, onSet }: { value: number | null; unit: string; down: number | null; up: number | null; onSet: (w: number | null) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const commit = () => {
-    if (text == null) return;
-    const v = Number(text.replace(',', '.'));
-    if (text.trim() !== '' && Number.isFinite(v) && v > 0 && v <= 1000 && v !== value) onSet(num2(v));
-    setText(null);
-  };
-  return (
-    <div className="gym-kg">
-      <button type="button" aria-label="Lighter" disabled={lower == null || lower === value} onClick={() => { setText(null); if (lower != null) onSet(lower); }}>−</button>
-      <label>
-        <input className="tnum" inputMode="decimal" style={{ width: `${Math.max(2, (text ?? (value == null ? 'kg' : num(value))).length) + 0.8}ch` }} value={text ?? (value == null ? '' : num(value))} placeholder="kg" aria-label="Weight"
-          onFocus={(e) => { setText(value == null ? '' : num(value)); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
-          onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))}
-          onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-        <span>{unit}</span>
-      </label>
-      <button type="button" aria-label="Heavier" disabled={higher == null || higher === value} onClick={() => { setText(null); if (higher != null) onSet(higher); }}>+</button>
-    </div>
-  );
-}
-const num2 = (v: number) => Math.round(v * 100) / 100;

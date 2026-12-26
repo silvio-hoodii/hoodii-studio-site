@@ -92,10 +92,17 @@ export function nextStep(day: PlanDay, rows: Record<string, Row>, skipped: Recor
   return null;
 }
 
-/** Rest after this set, or straight on to the partner? Rest whenever the next set is not the partner in the same round. */
-export function restAfter(done: Step, next: Step | null, rest: number): number {
-  if (!next || next.block !== done.block) return 0;
-  return next.lift !== done.lift && next.set === done.set ? 0 : rest;
+/** THE LIFT AFTER A SET, and whether he rests first. `rows` already hold the set. The pair alternates by itself; `alone` is true
+ *  once he has gone from one to the other by hand, and then a lift goes on to its end. (December 26: three hip thrusts in a
+ *  row, and the page put the plank between them each time.) Null when nothing is left. */
+export function follow(day: PlanDay, rows: Record<string, Row>, skipped: Record<string, boolean>, at: { block: number; lift: number }, alone: boolean): { block: number; lift: number; rest: boolean } | null {
+  const pair = day.blocks[at.block]!.lifts, other = 1 - at.lift, n = (i: number) => (pair[i] ? doneIn(rows[pair[i].id]).length : 0);
+  const has = (i: number) => !!pair[i] && !skipped[pair[i]!.id] && n(i) < pair[i].sets;
+  if (!alone && has(other) && n(other) <= n(at.lift)) return { block: at.block, lift: other, rest: n(other) === n(at.lift) };
+  if (has(at.lift)) return { ...at, rest: true };
+  if (has(other)) return { block: at.block, lift: other, rest: true };
+  const s = nextStep(day, rows, skipped, at.block);
+  return s ? { block: s.block, lift: s.lift, rest: false } : null;
 }
 
 /** Sets of the plan done and asked for, and what he did on top of it: a fourth set, a lift he added. */
@@ -115,6 +122,11 @@ export function weightNow(lift: Lift, row: Row | undefined, chosen: number | nul
   if (chosen !== undefined) return chosen;
   const used = doneIn(row).filter((m) => m.ex === lift.id).sort((a, b) => b.at - a.at)[0];
   return used ? used.w : lift.target.w;
+}
+
+/** The reps on the next set: what he chose, else what he just did on this lift, else what the program asks. */
+export function repsNow(lift: Lift, row: Row | undefined, chosen: number | undefined): number {
+  return chosen ?? doneIn(row).filter((m) => m.ex === lift.id).sort((a, b) => b.at - a.at)[0]?.r ?? lift.target.r;
 }
 
 export const num = (n: number): string => String(Math.round(n * 10) / 10);

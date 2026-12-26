@@ -62,7 +62,7 @@ export default async function ProgramPage() {
         {Object.values(days).map((d, n) => (
           <section key={d.key}>
             <h2>{n + 1}. {d.title}</h2>
-            <ol>{d.blocks.map((b, i) => <li key={i}>{b.lifts[0].name} + {low(b.lifts[1].name)}</li>)}</ol>
+            <ol>{d.blocks.map((b, i) => <li key={i}>{b.lifts.map((l, k) => (k ? low(l.name) : l.name)).join(' + ')}</li>)}</ol>
           </section>
         ))}
       </div>
@@ -73,7 +73,7 @@ export default async function ProgramPage() {
           <h2>{n + 1}. {d.title}</h2>
           {d.blocks.map((b, i) => (
             <div key={i}>
-              <p className="prog-place">{b.place}. Rest {b.rest === 120 ? '2 minutes' : `${b.rest} seconds`} after each pair.</p>
+              <p className="prog-place">{b.place}. Rest {b.rest === 120 ? '2 minutes' : `${b.rest} seconds`} after each {b.lifts.length > 1 ? 'pair' : 'set'}.</p>
               {b.lifts.map((l) => {
                 const file = program.days[d.key].blocks[i]!.exercises.find((e) => e.id === l.id)!;
                 return (

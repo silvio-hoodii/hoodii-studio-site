@@ -46,7 +46,7 @@ export default async function GymToday() {
         key={date}
         days={plan.days} others={plan.others} gear={plan.gear}
         date={date} dateText={longDate(date)} dayKey={dayKey} due={due} weekText={weekText} countsFrom={COUNTS_FROM}
-        ended={ended.some((e) => e.day === dayKey)}
+        ended={ended.some((e) => e.day === dayKey)} mine={mine}
         review={newest && newest.date === lastDate && newest.line ? newest.line : null}
         saved={(saved as unknown as Record<string, unknown>[]).filter((r) => isDay(r.day)).map((r): SavedSet => ({
           exerciseId: String(r.exercise_id), name: String(r.exercise_name ?? r.exercise_id), idx: Number(r.set_idx),

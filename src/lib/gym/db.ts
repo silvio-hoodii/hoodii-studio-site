@@ -591,3 +591,8 @@ export async function getNotesForDates(dates: string[]): Promise<Record<string, 
   for (const r of rows as unknown as { date: string; body: string }[]) (out[String(r.date).slice(0, 10)] ??= []).push(r.body);
   return out;
 }
+
+/** What he tapped on /gym, a batch a row (use-taps.ts). Never read by the page. */
+export async function addTaps(key: string, date: string, taps: object[]) {
+  await sql`insert into gym_tap (key, date, taps) values (${key}, ${date}, ${JSON.stringify(taps)}::jsonb) on conflict (key) do nothing`;
+}

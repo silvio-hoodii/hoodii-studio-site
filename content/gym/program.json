@@ -769,7 +769,8 @@
      ]
     },
     {
-     "place": "Pin machines, same row",
+     "place": "Leg curl machine",
+     "alone": "A machine of its own: nothing else can be done there without walking to another one.",
      "rest": 90,
      "exercises": [
       {
@@ -791,7 +792,13 @@
         "start": { "w": null, "r": 12 },
         "how": "This one may count in pounds. Pick a weight you could curl 12 times and write it down."
        }
-      },
+      }
+     ]
+    },
+    {
+     "place": "Hip machine, legs out and then legs in",
+     "rest": 90,
+     "exercises": [
       {
        "id": "machine-hip-abduction",
        "name": "Hip abduction machine",
@@ -803,13 +810,34 @@
         "from": "54 kg × 14 on December 11"
        },
        "basis": "your log",
-       "why": "Side of the hip: the sideways work and the hip opening you asked for. It stands two machines from the leg curl. If somebody takes one, finish the other first.",
+       "why": "Side of the hip: the sideways work and the hip opening you asked for. The same machine does the other direction, so you stay in the seat.",
        "how": "Pads outside the knees, back on the pad, push the legs apart, close slowly. Sit the same way every time so the weights compare.",
        "backup": {
         "id": "cable-hip-abduction",
         "name": "Cable hip abduction",
         "start": { "w": null, "r": 12 },
         "how": "Ankle strap on the low pulley, stand side-on, sweep the far leg out. First time: pick a light weight."
+       }
+      },
+      {
+       "id": "machine-hip-adduction",
+       "name": "Hip adduction machine",
+       "sets": 3,
+       "reps": [12, 20],
+       "start": {
+        "w": null,
+        "r": 15,
+        "from": "not in your log yet: type the pin the first time"
+       },
+       "basis": "common practice",
+       "why": "Inside of the thigh, the other direction of the machine you are already in. Your own pairing, December 26.",
+       "how": "Move the pads to the inside of the knees. Back on the pad, squeeze the legs together, open slowly. First time: pick a weight you could do 18 times.",
+       "backup": {
+        "id": "adductor-squeeze",
+        "name": "Ball squeeze between the knees",
+        "start": { "w": null, "r": 15 },
+        "load": "body",
+        "how": "On your back, knees bent, a ball or a rolled mat between the knees. Squeeze for two seconds, let go slowly."
        }
       }
      ]
@@ -824,7 +852,7 @@
   },
   {
    "title": "The pairs",
-   "text": "Every stop is a superset: a big lift and a smaller one in the same spot. One set of each, rest, three rounds. The rest is 2 minutes at the heavy stops and 90 seconds at the others."
+   "text": "Every stop is a superset in one spot, or on one machine: one set of each, rest, three rounds. The leg curl is the one lift that goes alone, because its machine does nothing else. The rest is 2 minutes at the heavy stops and 90 seconds at the others."
   },
   {
    "title": "How hard",
@@ -836,7 +864,7 @@
   },
   {
    "title": "If you are short on time",
-   "text": "Do two rounds instead of three at the third and fourth stops. That is 20 sets, and every lift still gets done."
+   "text": "Do two rounds instead of three from the third stop on. Every lift still gets done."
   },
   {
    "title": "What can change",
@@ -925,7 +953,7 @@
  ],
  "frozen": {
   "until": "2027-03-26",
-  "daysHash": "8d228cbe0cf9ba81",
+  "daysHash": "9ac1f4aa4c023f9b",
   "$why": "Before this the list of lifts changed 48 times on 20 dates in four and a half months and he stopped believing it. His yes on 2026-12-24 was to one list that does not move for 12 weeks. A change needs an entry here with his words and the new hash.",
   "changes": [
    {
@@ -933,6 +961,12 @@
     "hash": "8d228cbe0cf9ba81",
     "hisWords": "yes but ill have to see that program ... You figure out the best program if you want on your own. We build everything ... figure out what you rescue, figure out what doesn't work, throw it away, and decide on your own.",
     "what": "Three workouts in rotation, four supersets each, every pair in one spot, one backup per lift. Replaces the five sessions of 2026-11-18."
+   },
+   {
+    "on": "2026-12-26",
+    "hash": "9ac1f4aa4c023f9b",
+    "hisWords": "Makes no sense t do superset on those pararte machines/stations these  im not doing that seated leg curls and hip abd is not a thing ... I cam do abd and add is same machine",
+    "what": "Hip thrust day: the leg curl goes alone, hip abduction is paired with hip adduction on the one machine. Nothing else moved. A pair of two machines cannot pass the check any more."
    }
   ]
  }

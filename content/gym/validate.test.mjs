@@ -33,13 +33,15 @@ t('the lock ends early', (p) => { p.frozen.until = '2027-01-10'; }, 'ends before
 /* what he asked for */
 t('the squat goes', (p) => { for (const d of Object.values(p.days)) for (const b of d.blocks) for (const e of b.exercises) if (/squat/.test(e.id)) e.id = 'leg-extension'; agreed(p); }, 'goal.keep a squat');
 t('a stop that is no superset', (p) => { stop(p, 'w2', 1).exercises.pop(); agreed(p); }, 'is not a pair');
+t('a lift alone with no reason', (p) => { delete stop(p, 'w3', 3).alone; }, 'is not a pair');
 t('no reason for a lift', (p) => { stop(p, 'w3', 0).exercises[0].why = ''; }, 'no reason');
 
 /* the pair and the place */
 t('two chest lifts together', (p) => { stop(p, 'w1', 2).exercises[1] = structuredClone(stop(p, 'w3', 1).exercises[0]); agreed(p); }, 'both work chest');
 t('a backup that spoils the pair', (p) => { stop(p, 'w3', 1).exercises[1].backup.id = 'db-flat-press'; agreed(p); }, 'both work chest');
 t('a pair in two places', (p) => { const b = stop(p, 'w1', 0); b.exercises[1].id = 'tricep-pushdown'; agreed(p); }, 'two places');
-t('dumbbells at the pin machines', (p) => { stop(p, 'w3', 3).exercises[1].id = 'db-lateral-raise'; agreed(p); }, 'has to be carried');
+t('two machines of one row (his December 26)', (p) => { stop(p, 'w3', 4).exercises[1] = structuredClone(stop(p, 'w3', 3).exercises[0]); p.days.w3.blocks.splice(3, 1); agreed(p); }, 'are two machines');
+t('dumbbells at the pin machines', (p) => { stop(p, 'w3', 4).exercises[1].id = 'db-lateral-raise'; agreed(p); }, 'has to be carried');
 t('the backup is already in the workout', (p) => { stop(p, 'w1', 0).exercises[0].backup.id = 'leg-press'; agreed(p); }, 'already in this workout');
 t('a lift the gym does not have', (p) => { stop(p, 'w1', 0).exercises[0].id = 'log-press'; agreed(p); }, 'not in movements.json');
 

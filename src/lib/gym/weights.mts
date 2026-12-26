@@ -17,6 +17,13 @@ interface Station { name: string }
 const ONE_DUMBBELL = new Set(['heavy-goblet-squat', 'sumo-goblet-squat', 'single-leg-rdl', 'db-hip-thrust', 'db-single-arm-row',
   'db-pullover', 'concentration-curl', 'suitcase-carry', 'db-overhead-tricep-extension', 'half-kneeling-sa-press', 'cossack-squat', 'kb-lateral-raise', 'b-stance-rdl', 'kb-single-leg-rdl', 'kb-suitcase-hold']);
 
+/* One machine with two ids: "Same machine does abd and adductor" (his note #62, 2026-11-19). */
+const SAME: Record<string, string> = { 'hip-adductor': 'hip-abduction' };
+/** The machine, rack or bench a lift takes up. A knee raise hangs from the rack he is already at. */
+export const heldBy = (v: { id: string; station?: string | null }): string | null => (!v.station || v.id === 'hanging-leg-raise' ? null : SAME[v.station] ?? v.station);
+/** Two lifts that need two machines are never a superset: "im not doing that" (2026-12-26). */
+export const apart = (a: string | null | undefined, b: string | null | undefined): boolean => !!a && !!b && a !== b;
+
 export function kindOf(v: Variant, stations: Record<string, Station>): Kind {
   if (v.loadable === false || v.implement === 'bodyweight' || v.implement === 'band') return 'body';
   if (v.implement === 'dumbbell' || v.implement === 'kettlebell') return 'db';
@@ -35,22 +42,50 @@ export function stepOf(kind: Kind, gear: Gear): number {
     case 'side': return small;
     case 'total': return 10;
     case 'fixed': return 2;
-    case 'pin': return 5;
     default: return 0;
   }
 }
 
 const tidy = (n: number) => Math.round(n * 10) / 10;
 
-/** The next weight up. `known` are the weights he has logged on that lift: a stack's pins are not written down
- *  anywhere, so one he has already used beats an invented number. */
+/** THE PINS OF A STACK, LEARNED FROM THE WEIGHTS HE LOGS ON IT (2026-12-26: "you should be able to figure out the pins if I'm
+ *  registering the weights"). The stacks here are built in pounds and labelled in kilos: his hip thrust of that day, 57, 64, 77,
+ *  84, is 125, 140, 170, 185 lb, so 15 lb a plate, and the pin between is 155 lb, labelled 70. Two weights a plate apart are
+ *  enough; two that are not (64 and 77) say nothing yet. A pin he has used keeps the label he typed, and every new weight
+ *  narrows it: no number here is ever set by hand. Null while the plate is not known. */
+const LB = 0.45359237;
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+export function pinBeside(w: number, dir: 1 | -1, known: number[]): number | null {
+  /* A machine whose other side counts in pounds got 125 and 155 beside 36 and 54: only weights of the same size are compared. */
+  const all = [...new Set([...known, w])].filter((k) => k > 0 && k >= w * 0.55 && k <= w * 1.8).sort((a, b) => a - b);
+  const used = all.filter((k) => (dir > 0 ? k > w : k < w)), near = (dir > 0 ? used[0] : used[used.length - 1]) ?? null;
+  const step = (xs: number[]) => xs.slice(1).reduce((g, x, i) => gcd(g, x - xs[i]!), 0);
+  let next: number | null = null;
+  if (all.length > 1) {
+    const kg = all.every((k) => k % 5 === 0) ? step(all) : 0;
+    const lb = all.map((k) => Math.round(k / LB / 5) * 5);
+    if (kg === 5 || kg === 10) next = w + dir * kg;
+    else if (all.every((k, i) => Math.abs(k - lb[i]! * LB) <= 0.6)) {
+      const plate = step(lb);
+      if (plate === 10 || plate === 15 || plate === 20) next = Math.round((lb[all.indexOf(w)]! + dir * plate) * LB);
+    }
+  }
+  if (next != null && next <= 0) next = null;
+  if (near == null || next == null) return near ?? next;
+  /* His own label for that same pin (63 where the sum says 64). */
+  return Math.abs(near - next) <= 1 || (dir > 0 ? near < next : near > next) ? near : next;
+}
+
+/** The next weight up. `known` are the weights he has logged on that lift. A STACK'S PINS ARE WRITTEN DOWN NOWHERE, SO THEY ARE
+ *  NEVER ADDED UP: until 2026-12-26 this added 5, and offered 62 and 67 on a machine whose pins say 57, 64, 77, 84. The pin
+ *  learned from his log, or the same weight back while nobody knows. */
 export function up(w: number, kind: Kind, gear: Gear, known: number[] = []): number {
   if (kind === 'body') return w;
   if (kind === 'db') return gear.dumbbells.find((d) => d > w) ?? Math.max(w, gear.dumbbells[gear.dumbbells.length - 1] ?? w);
   const step = stepOf(kind, gear);
   if (kind === 'pin') {
-    const near = known.filter((k) => k > w && k <= w + step * 2).sort((a, b) => a - b)[0];
-    return near ?? tidy(w + step);
+    const p = pinBeside(w, 1, known);
+    return p != null && p <= w * 1.2 ? p : w;
   }
   return tidy(w + step);
 }
@@ -60,10 +95,18 @@ export function down(w: number, kind: Kind, gear: Gear, known: number[] = []): n
   if (kind === 'db') return [...gear.dumbbells].reverse().find((d) => d < w) ?? w;
   const step = stepOf(kind, gear);
   if (kind === 'pin') {
-    const near = known.filter((k) => k < w && k >= w - step * 2).sort((a, b) => b - a)[0];
-    return near ?? Math.max(0, tidy(w - step));
+    const p = pinBeside(w, -1, known);
+    return p != null && p >= w * 0.8 ? p : w;
   }
   return Math.max(kind === 'bar' ? gear.bar : 0, tidy(w - step));
+}
+
+/** What the two buttons beside a weight say: the weight below and the one above, or null where nobody knows it. */
+export function beside(w: number | null, kind: Kind, gear: Gear, known: number[] = []): [number | null, number | null] {
+  if (w == null || kind === 'body') return [null, null];
+  if (kind === 'pin') return [pinBeside(w, -1, known), pinBeside(w, 1, known)];
+  const d = down(w, kind, gear), u = up(w, kind, gear);
+  return [d < w && d > 0 ? d : null, u > w ? u : null];
 }
 
 /** About a tenth lighter, on a weight that exists, and always lighter unless nothing lighter does. */
@@ -104,9 +147,10 @@ export function unitText(id: string, kind: Kind): string {
  *  each side"): he loads plates, not totals. Null when there is nothing to warm up with. */
 export function warmupText(w: number | null, kind: Kind, gear: Gear): string | null {
   if (w == null || w <= 0 || kind === 'body' || kind === 'db') return null;
+  if (kind === 'pin') return '10 reps with about half the weight, 4 with about three quarters';
   /* Nobody loads 2.5 kg plates to warm up: down to the nearest 5 a side. */
-  const whole = kind === 'side' ? 5 : 10, step = stepOf(kind, gear) || 5;
-  const round = (x: number) => (kind === 'pin' ? tidy(Math.round(x / step) * step) : Math.max(kind === 'bar' ? gear.bar : 0, Math.floor(x / whole) * whole));
+  const whole = kind === 'side' ? 5 : 10;
+  const round = (x: number) => Math.max(kind === 'bar' ? gear.bar : 0, Math.floor(x / whole) * whole);
   const sets = kind === 'bar'
     ? [{ w: gear.bar, r: 10 }, { w: round(w * 0.5), r: 6 }, { w: round(w * 0.75), r: 3 }]
     : [{ w: round(w * 0.5), r: 10 }, { w: round(w * 0.75), r: 4 }];

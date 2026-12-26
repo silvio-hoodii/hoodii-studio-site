@@ -1,7 +1,7 @@
 /* THE PROGRAM WITH TODAY'S NUMBERS IN IT: content/gym/program.json, plus what he did, gives what the page shows.
  * Pure, so the whole page can be checked without a database (plan.test.ts). */
 import { nextTarget, workWeight, type Rx, type Target, type Turn } from './next.mts';
-import { kindOf, type Gear, type Kind, unitText } from './weights.mts';
+import { heldBy, kindOf, type Gear, type Kind, unitText } from './weights.mts';
 import type { DayKey } from './rotation.mts';
 import type { FileBackup, FileLift, Lift, PlanDay, PlanLift, Program } from './types';
 
@@ -63,7 +63,7 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
       const w = a.w !== undefined && k !== 'body' ? a.w : target.w, before = list[0] ? workWeight(list[0].sets) : null;
       target = { w, r: a.r ?? target.r, why: a.why, move: w == null || before == null || w === before ? 'same' : w > before ? 'up' : 'down' };
     }
-    return { id: f.id, name: f.name, kind: k, unit: unitText(f.id, k), ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(f.id) ? { perSide: true } : {}), how: f.how, reps, target, turns: list, known: kn, rx, ...(a ? { note: a.why } : {}) };
+    return { id: f.id, name: f.name, held: variants.has(f.id) ? heldBy(variants.get(f.id)!) : null, kind: k, unit: unitText(f.id, k), ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(f.id) ? { perSide: true } : {}), how: f.how, reps, target, turns: list, known: kn, rx, ...(a ? { note: a.why } : {}) };
   };
 
   const days = Object.fromEntries(Object.entries(program.days).map(([key, d]) => [key, {
@@ -74,7 +74,7 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
         ...lift(e, e.sets, e.reps, { seconds: e.unit === 's', cap: e.cap }),
         sets: e.sets, why: e.why,
         backup: lift(e.backup, e.sets, e.backup.reps ?? e.reps, {}),
-      })) as [PlanLift, PlanLift],
+      })),
     })),
   }])) as Record<DayKey, PlanDay>;
 
@@ -89,7 +89,7 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
     const reps: [number, number] = seconds ? [Math.min(30, low), 60] : [Math.min(8, low), 12];
     const n = named.get(v.id);
     return {
-      id: v.id, name: n?.name ?? sayName(v.name), kind: k, unit: unitText(v.id, k),
+      id: v.id, name: n?.name ?? sayName(v.name), held: heldBy(v), kind: k, unit: unitText(v.id, k),
       ...(seconds ? { seconds } : {}), ...(PER_SIDE.has(v.id) ? { perSide: true } : {}), how: n?.how ?? '', reps,
       target: nextTarget({ sets: 3, reps, kind: k, unit: seconds ? 's' : undefined, start: { w: null, r: seconds ? 40 : 10 } }, list, date, gear, kn),
       turns: list, known: kn,

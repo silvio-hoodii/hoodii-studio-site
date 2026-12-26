@@ -17,7 +17,7 @@ console.log('schema applied');
 /* The readback names the tables EXPLICITLY rather than matching a prefix. It used to filter on
    `like 'gym_%'`, and bike_ride, added 2026-08-27 by this same file, does not start with gym_. A
    verification that cannot see the table it just created reports success and confirms nothing. */
-const EXPECTED = ['gym_session', 'gym_set', 'gym_note', 'gym_review', 'bike_ride'];
+const EXPECTED = ['gym_session', 'gym_set', 'gym_note', 'gym_review', 'gym_tap', 'bike_ride'];
 const res = await client.query(
   `select table_name from information_schema.tables
    where table_schema='public' and table_name = any($1) order by table_name`,

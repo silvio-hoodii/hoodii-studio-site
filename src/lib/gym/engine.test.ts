@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { nextTarget, workWeight, type Rx, type Turn } from './next.mts';
 import { dayAfter, mondays, weekOf, weekdays, weeks } from './rotation.mts';
-import { down, kindOf, lighter, platesText, unitText, up, warmupText, type Gear } from './weights.mts';
+import { beside, down, kindOf, lighter, platesText, unitText, up, warmupText, type Gear } from './weights.mts';
 import { searchLifts, type Entry } from './search.mts';
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../../../content/gym/${f}`, import.meta.url), 'utf8'));
@@ -68,6 +68,24 @@ eq('seconds at the top: a small plate more', go(carry, [turn('2027-01-07', [20, 
 eq('a set with no reps is not a set', go(squat, [turn('2027-01-07', [80, 0])]), [80, 7, 'start']);
 eq('the heaviest dumbbells: stays', go(curl, [turn('2027-01-07', [36, 12], [36, 12], [36, 12])]), [36, 12, 'same']);
 eq('a pin he has used before beats an invented one', go({ ...curl, kind: 'pin' }, [turn('2027-01-07', [93, 12], [93, 12], [93, 12])], T, [93, 100]), [100, 8, 'up']);
+eq('the next pin is asked for once the stack is known', go({ ...curl, kind: 'pin' }, [turn('2027-01-07', [84, 12], [84, 12], [84, 12])], T, [57, 64, 77, 84]), [91, 8, 'up']);
+eq('a pin nobody knows is not made up: the same weight, and it says so', [go({ ...curl, kind: 'pin' }, [turn('2027-01-07', [57, 12], [57, 12], [57, 12])]), nextTarget({ ...curl, kind: 'pin' }, [turn('2027-01-07', [57, 12], [57, 12], [57, 12])], T, gear).pin], [[57, 12, 'same'], true]);
+eq('two weeks away on a pin with nothing lighter known: the same', go({ ...curl, kind: 'pin' }, [turn('2026-12-20', [57, 10], [57, 10], [57, 10])]), [57, 10, 'same']);
+/* His hip thrust and leg curl of December 26, as he did them. */
+eq('one weight: nothing is known yet', beside(57, 'pin', gear, [57]), [null, null]);
+eq('57 then 64: 15 lb a plate, so 70 is next', beside(64, 'pin', gear, [57, 64]), [57, 70]);
+eq('and 77 after it, and 84, and one more', [70, 77, 84].map((w) => beside(w, 'pin', gear, [57, 64, 77, 84])[1]), [77, 84, 91]);
+eq('64 with 77 known: the pin he skipped is there', beside(64, 'pin', gear, [57, 64, 77, 84]), [57, 70]);
+eq('the leg curl, 10 lb a plate, with his labels', [50, 54, 63].map((w) => beside(w, 'pin', gear, [50, 54, 63])), [[45, 54], [50, 59], [59, 68]]);
+eq('64 and 77 alone do not say what a plate is', beside(77, 'pin', gear, [64, 77]), [64, null]);
+eq('a stack in kilos', beside(50, 'pin', gear, [45, 50]), [45, 55]);
+eq('kilos beside pounds on one machine are not mixed', beside(54, 'pin', gear, [36, 54, 125, 155]), [36, null]);
+/* Any stack of 10, 15 or 20 lb, any pins he happens to use: up from a pin is a real pin of that stack (a kilo either way), and heavier. */
+for (const plate of [10, 15, 20]) for (let base = plate; base < plate + 15; base += 5) for (let i = 0; i < 9; i++) {
+  const pins = Array.from({ length: 16 }, (_, k) => Math.round((base + k * plate) * 0.45359237)), a = i + 3, known = [pins[a]!, pins[a + 1]!, pins[a + 3]!];
+  for (const w of known) { const [d, u] = beside(w, 'pin', gear, known), k = pins.indexOf(w); n++; if (u == null || d == null || Math.abs(u - (pins[k + 1] ?? u)) > 1 || Math.abs(d - pins[k - 1]!) > 1) { failed++; console.log('FAIL pin', plate, known, w, d, u, pins); } }
+}
+eq('beside a bar, a dumbbell and the empty bar', [beside(80, 'bar', gear), beside(10, 'db', gear), beside(20, 'bar', gear)], [[75, 85], [9, 12], [null, 25]]);
 eq('a tie goes to the heavier weight', workWeight([{ w: 80, r: 8 }, { w: 90, r: 6 }]), 90);
 eq('three different weights: the one in the middle', workWeight([{ w: 60, r: 9 }, { w: 70, r: 8 }, { w: 80, r: 5 }]), 70);
 /* Doing more is never answered with less: a set added, a set heavier, a rep more. Thousands of made-up workouts. */
@@ -115,7 +133,7 @@ for (let w = 25; w <= 200; w += 5) ok(`warm-up for ${w} is loadable, lighter tha
 eq('warm-up on a machine with plates', warmupText(35, 'side', gear), '10 reps with 10 + 5 on each side, 4 with 20 + 5 on each side');
 for (const kind of ['side', 'total'] as const) for (let w = 20; w <= 200; w += 5) ok(`warm-up for ${w} ${kind}: no small plates`, !/2\.5|kg/.test(warmupText(w, kind, gear) ?? ''));
 eq('nothing to warm up to with the empty bar', warmupText(20, 'bar', gear), null);
-eq('warm-up on a stack has no plates', warmupText(57, 'pin', gear), '10 reps with 30 kg, 4 with 45 kg');
+eq('warm-up on a stack has no plates', warmupText(57, 'pin', gear), '10 reps with about half the weight, 4 with about three quarters');
 eq('one dumbbell or two', [unitText('heavy-goblet-squat', 'db'), unitText('bicep-curl', 'db')], ['kg', 'kg each']);
 
 /* ---- which workout ---- */
@@ -136,6 +154,7 @@ for (const [k, d] of Object.entries(prog.days) as [string, { blocks: { exercises
   for (const b of d.blocks) for (const e of b.exercises) {
     const kind = e.load === 'body' ? 'body' : kindOf(V.get(e.id)!, stations);
     if (kind !== 'body') {
+      if (kind === 'pin' && e.start.w == null) continue; /* a pin he has not used yet: the page asks for it once */
       ok(`${k} ${e.id}: ${e.start.w} kg can be loaded`, e.start.w != null && loadable(e.start.w, kind));
       const top = e.start.w! * (1 + e.reps[1] / 30), next = up(e.start.w!, kind, gear) * (1 + e.reps[0] / 30);
       ok(`${k} ${e.id}: the top of the range earns the next weight`, top >= next * 0.97);

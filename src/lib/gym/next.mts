@@ -26,7 +26,9 @@ export interface Rx {
   /** The one weight there is for this lift: only the reps or the seconds move. */
   cap?: number;
 }
-export interface Target { w: number | null; r: number; why: string; move: 'start' | 'up' | 'same' | 'down' }
+export interface Target { w: number | null; r: number; why: string; move: 'start' | 'up' | 'same' | 'down';
+  /** He earned the next pin, and nobody knows what it says. */
+  pin?: true }
 
 const REP_WORD = (n: number, unit?: 's') => (unit === 's' ? `${n} seconds` : `${n} ${n === 1 ? 'rep' : 'reps'}`);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
@@ -68,13 +70,14 @@ export function nextTarget(rx: Rx, turns: Turn[], today: string, gear: Gear, kno
   const gap = daysBetween(last.date, today);
   if (gap >= 14 && w != null) {
     const l = less(w, lighter);
-    if (l === w && rx.cap != null) return { w, r: inRange(low), move: 'same', why: `${gap} days since the last time, so the same again.` };
+    if (l === w) return { w, r: inRange(low), move: 'same', why: `${gap} days since the last time, so the same again.` };
     return { w: l, r: inRange(low), move: l < w ? 'down' : 'same', why: `${gap} days since the last time, so it starts a little lighter.` };
   }
 
   if (reps.length >= rx.sets && low >= hi) {
     const u = w == null || rx.cap != null ? null : up(w, rx.kind, gear, known);
     if (w != null && u != null && u > w) return { w: u, r: lo, move: 'up', why: `You did ${REP_WORD(hi, rx.unit)} in every set, so the weight goes up.` };
+    if (w != null && rx.kind === 'pin' && rx.cap == null) return { w, r: hi, move: 'same', pin: true, why: `You did ${REP_WORD(hi, rx.unit)} in every set. Put the pin one lower today and type what it says.` };
     return { w, r: hi, move: 'same', why: w == null ? `You are at the top. Make it harder: see How to.` : `You are at the heaviest one here. Slow the way down.` };
   }
 

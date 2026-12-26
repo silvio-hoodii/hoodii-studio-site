@@ -105,7 +105,7 @@ export async function phone({ width = 384, height = 750, dark = false } = {}) {
         const e = ${find}; if (!e) return 'missing';
         const inBar = e.closest('.gym-bar, dialog');
         const r0 = e.getBoundingClientRect(), bar = document.querySelector('.gym-bar')?.getBoundingClientRect().top ?? innerHeight;
-        if (!inBar && (r0.top < 0 || r0.bottom > bar)) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise((r) => setTimeout(r, 60)); }
+        if (!inBar && (r0.top < 0 || r0.bottom > bar)) { e.scrollIntoView({ block: 'center', behavior: 'instant' }); const b = e.getBoundingClientRect(); if (b.bottom > bar) window.scrollBy({ top: (b.top + b.bottom) / 2 - bar / 2, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 60)); }
         /* a page still scrolling: nobody hits a button that moves, so wait until it stands still */
         for (let last = NaN, i = 0; i < 40; i++) { const t = e.getBoundingClientRect().top; if (t === last) break; last = t; await new Promise((r) => setTimeout(r, 50)); }
         const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;

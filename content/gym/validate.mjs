@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { kindOf, platesText } from '../../src/lib/gym/weights.mts';
+import { apart, heldBy, kindOf, platesText } from '../../src/lib/gym/weights.mts';
 import { ROTATION, weeks } from '../../src/lib/gym/rotation.mts';
 
 /** What is locked: which lifts, how many sets, what range, which backup. Weights and words are free. */
@@ -22,7 +22,9 @@ export const daysHash = (days) => createHash('sha256')
 
 /* The catalogue gives a lift one home; these have a second one he uses. */
 const ALSO_IN = { 'hanging-leg-raise': ['rack'] };
-/* Pin machines and the cables of one row are walked between; everything else in a pair is one spot. */
+/* A PAIR HOLDS ONE MACHINE. Until 2026-12-26 two machines of one row passed as "one place", and the leg curl was paired with the hip
+ * abduction: "makes no sense to superset on those separate machines ... im not doing that". Walking between two machines
+ * that somebody else can sit down at is not a superset. */
 const text = (v, min = 1) => typeof v === 'string' && v.trim().length >= min;
 
 /** Every problem, as one line each. Empty when all is well. */
@@ -68,14 +70,15 @@ export function check({ program, catalogue, equipment, today }) {
   const everything = new Set();
   for (const [key, d] of days) {
     if (!text(d.title)) say(key, 'no title');
-    if (d.blocks.length !== 4) say(key, `${d.blocks.length} stops, not 4`);
+    if (d.blocks.length < 4 || d.blocks.length > 5) say(key, `${d.blocks.length} stops, not 4 or 5`);
     const today_ = new Set(d.blocks.flatMap((b) => b.exercises.map((e) => e.id)));
     if (today_.size !== d.blocks.reduce((a, b) => a + b.exercises.length, 0)) say(key, 'the same lift twice in one workout');
     for (const [i, b] of d.blocks.entries()) {
       const at = `${key} stop ${i + 1}`;
       if (!text(b.place)) say(at, 'no place');
       if (![90, 120].includes(b.rest)) say(at, `rest ${b.rest}: the page can say 90 or 120 seconds`);
-      if (b.exercises.length !== 2) { say(at, 'is not a pair. He likes supersets (2026-12-24)'); continue; }
+      const solo = b.exercises.length === 1 && text(b.alone, 20);
+      if (b.exercises.length !== 2 && !solo) { say(at, 'is not a pair, and does not say why (`alone`). He likes supersets (2026-12-24)'); continue; }
       for (const e of b.exercises) {
         const w = `${at} ${e.id}`;
         everything.add(e.id);
@@ -94,6 +97,7 @@ export function check({ program, catalogue, equipment, today }) {
         if (e.backup && today_.has(e.backup.id)) say(w, `its backup ${e.backup.id} is already in this workout`);
       }
       /* A pair, and the same pair after either one is swapped for its backup. */
+      if (solo) continue;
       const [a, c] = b.exercises;
       for (const [x, y] of [[a.id, c.id], [a.backup?.id, c.id], [a.id, c.backup?.id]]) {
         const shared = (variants.get(x)?.primary ?? []).filter((m) => variants.get(y)?.primary.includes(m));
@@ -103,6 +107,7 @@ export function check({ program, catalogue, equipment, today }) {
       if (!va || !vc) continue;
       const zones = (v) => [v.zone, ...(ALSO_IN[v.id] ?? [])];
       if (va.station && vc.station && !zones(va).some((z) => zones(vc).includes(z))) say(at, `${a.id} is at ${va.zone} and ${c.id} at ${vc.zone}: two places`);
+      if (apart(heldBy(va), heldBy(vc))) say(at, `${a.id} and ${c.id} are two machines (${heldBy(va)}, ${heldBy(vc)}): he would have to walk between them`);
       for (const [x, y] of [[va, vc], [vc, va]]) {
         if (x.station && stations[x.station]?.carriedPartnersAllowed === false && ['dumbbell', 'kettlebell', 'barbell'].includes(y.implement) && !y.station) {
           say(at, `${y.id} has to be carried to ${stations[x.station].name}, and that is not allowed there`);

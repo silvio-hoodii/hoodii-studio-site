@@ -271,3 +271,13 @@ alter table gym_review add column if not exists updated_at timestamptz not null 
 alter table gym_review add column if not exists seen text;
 alter table gym_review add column if not exists mailed_at timestamptz;
 create unique index if not exists gym_review_one on gym_review (date, day);
+
+-- EVERY TAP ON /gym, 2026-12-26 (his ask: "map every single micro interaction to understand what's happening"). One row a batch:
+-- taps = [{ at, what, lift, set, x, y, h }]. Written by src/app/gym/use-taps.ts, read by scripts/gym-taps.mjs. No note text in it.
+create table if not exists gym_tap (
+  key         text        primary key,
+  date        text        not null,
+  taps        jsonb       not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists gym_tap_date on gym_tap (date);

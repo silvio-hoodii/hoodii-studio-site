@@ -57,7 +57,7 @@ function Find({ others, label, placeOf, onGo, onPick }: Where & { label: string 
         {hits.map((h) => { const l = by.get(h.id)!, at = placeOf(h.id); return (
           <button type="button" key={h.id} data-hit={h.id} onClick={() => (at == null ? onPick(h.id) : onGo(h.id))}>
             <b>{l.name}</b>
-            <span className="tnum">{at == null ? (l.target.w != null || l.turns.length || l.kind === 'body' ? ask(l) : 'you set the weight') : at ? `stop ${at} today` : 'added today'}</span>
+            <span className="tnum">{at == null ? (l.target.w != null || l.turns.length || l.kind === 'body' ? ask(l) : 'you set the weight') : at ? 'in the list today' : 'added today'}</span>
           </button>
         ); })}
         {typed.length > 2 && <button type="button" data-hit="own" onClick={() => onPick(`own-${typed.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'lift'}`, typed.slice(0, 80))}><b>{hits.length ? 'None of these: ' : ''}{typed}</b><span>use this name</span></button>}

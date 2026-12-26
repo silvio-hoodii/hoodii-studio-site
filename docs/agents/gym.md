@@ -15,7 +15,7 @@ app whose only job is to show it and write down what he did.
 
 | Page | What it does |
 |---|---|
-| `/gym` | Today's workout. Four stops, each a pair in one place. A set is one tap; the bar at the bottom always says what comes next. |
+| `/gym` | Today's workout. Above, one line a lift. Below, the one set he is on: change the weight or reps first (tap the number beside it, or type), then Save. A saved set is fixed by tapping it. |
 | `/gym/program` | The program to read: why each lift is there, how sure anybody is of that, the rules, the test, the calendar, the studies. |
 | `/gym/log` | Past workouts. A date only the watch saw is listed as "No sets written down". |
 
@@ -25,11 +25,19 @@ Each has the thing that enforces it. A rule without one is only advice.
 
 - **The list is locked until `frozen.until`.** Lifts, sets, rep ranges and backups. `content/gym/validate.mjs` refuses a
   change without his words in `frozen.changes`. A remark ("curls would go better with the leg press") is written in
-  `gym_note` and waits for the end of March. Two exceptions, both his: something hurts, or the machine is not in the gym.
+  `gym_note` and waits for the end of March. Exceptions: something hurts, the machine is not in the gym, or the list has a MISTAKE in it (two machines in one superset, 2026-12-26). A mistake is fixed the day he finds it: "you said im nor moving [the program] because we've almost changed 50 times this is exactly why". The lock is against taste, never a reason to defend an error.
 - **Never answer a remark with a new week.** The list changed 48 times between August and December, and that is why he
   stopped believing it.
 - **Supersets stay.** "I like supersets. I feel like it saves a lot of time." A big lift and a smaller one, in one place:
-  he will not walk to the dumbbells while he has the squat rack.
+  he will not walk to the dumbbells while he has the squat rack. **A superset holds one machine at most** (`heldBy` and `apart` in
+  `weights.mts`): the validator refuses two in the program, and after a swap that makes two the app does one lift to its end. A lift
+  whose machine does nothing else goes alone, with the reason in `alone`. Hip abduction and adduction are one machine.
+- **Never show a weight nobody saw on the machine.** Pins are pound plates with kilo labels (64, 70, 77, 84). `pinBeside` learns them
+  from what he logs; an unknown pin is asked for, never guessed. A "6.8 kg" step was once shown.
+- **He may be training when a fix is ready: ship it** ("if there a rule that dont update while im.iseing it, fix it"), with
+  `GYM_GUARD_OFF=1`, after the phone test. His sets are on the phone and in the database, and a page opened again shows them.
+- **Read what he tapped before changing the screen:** `node scripts/gym-taps.mjs`. The page records every tap by name on his own
+  device (`use-taps.ts`, table `gym_tap`), never what he types.
 - **Fix a complaint by taking something away or changing it, never by adding a control.**
 - **Do not ask him** why he did something else, or anything the sources hold. He writes a note when he wants to.
 - **Leave the stop open while it has sets left**, and put the weight and the reps there for him.
@@ -88,7 +96,7 @@ signed in, and only while they are about his last workout; the numbers are the s
 | `content/gym/schema.sql`, `apply-schema.mjs` | The tables. Adding is fine; no table is dropped from this repo. |
 | `src/lib/gym/plan.mts` | Puts it together: the lift, its next weight, its backup, the rest of the gym. |
 | `src/lib/gym/session.mts` | One workout on the phone: what is done, what is next, the server's copy and the phone's put together. |
-| `src/app/gym/GymApp.tsx`, `Sheets.tsx`, `use-saves.ts`, `outbox.ts` | The screen, what opens over it, and the one way out for every save. |
+| `src/app/gym/GymApp.tsx`, `Panel.tsx`, `Sheets.tsx`, `use-saves.ts`, `outbox.ts` | The screen, the numbers of a set, what opens over it, and the one way out for every save. |
 
 `gym_set` is kilos. `reps` holds seconds for a timed lift and meters for a carry. Machine loaded per side: the number is
 one side. Rows with `hm-` or `st-` ids are the old Home and Stations tabs.

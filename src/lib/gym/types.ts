@@ -17,7 +17,7 @@ export interface FileLift {
   /** The one weight there is for this lift: only the reps or the seconds move. */
   cap?: number;
 }
-export interface FileDay { title: string; blocks: { place: string; rest: number; exercises: [FileLift, FileLift] }[] }
+export interface FileDay { title: string; blocks: { place: string; rest: number; /** Why this stop is one lift and not a pair. */ alone?: string; exercises: FileLift[] }[] }
 export interface Program {
   name: string; start: string; end: string; countFrom: string;
   tests: string[];
@@ -33,6 +33,8 @@ export interface Lift {
   /** 'kg', 'kg each', 'kg a side', or nothing for a lift with no weight. */
   unit: string;
   seconds?: boolean; perSide?: boolean;
+  /** The machine it takes up (heldBy), when it takes one. */
+  held?: string | null;
   how: string;
   reps: [number, number];
   target: Target;
@@ -44,7 +46,7 @@ export interface Lift {
 /** `note`: why the numbers were changed for this once, after his last workout. `rx`: what the next weight is worked out from,
  *  so the summary after Finish and the next day's page cannot disagree. */
 export interface PlanLift extends Lift { sets: number; why: string; backup: Lift; note?: string; rx: Rx }
-export interface PlanBlock { place: string; rest: number; lifts: [PlanLift, PlanLift] }
+export interface PlanBlock { place: string; rest: number; lifts: PlanLift[] }
 export interface PlanDay { key: DayKey; title: string; blocks: PlanBlock[] }
 
 /** One saved set of today, as the page starts with it. */

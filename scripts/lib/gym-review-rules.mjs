@@ -48,7 +48,7 @@ export function factsOf({ asked, next, sets, notes, date, gear, minutes }) {
   }));
   const rest = sets.filter((s) => !used.has(s));
   const added = [...new Set(rest.map((s) => s.name))].map((name) => `${name} ${setsText(rest.filter((s) => s.name === name))}`);
-  return { workout: asked.title, date, ...(minutes ? { minutes } : {}), setsDone: sets.length - rest.length, setsPlanned: asked.blocks.length * 6, lifts, added, notes };
+  return { workout: asked.title, date, ...(minutes ? { minutes } : {}), setsDone: sets.length - rest.length, setsPlanned: asked.blocks.reduce((a, b) => a + b.lifts.reduce((x, l) => x + l.sets, 0), 0), lifts, added, notes };
 }
 
 /** `refused`: why the answer before this one was not taken. */

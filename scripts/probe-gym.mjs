@@ -24,6 +24,7 @@ const WRITE_ROUTES = [
   '/gym/api/set',
   '/gym/api/finish',
   '/gym/api/note',
+  '/gym/api/taps',
 ];
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const ONLY = arg('--only'), SHOTS = arg('--shots'), PART = arg('--part');
@@ -92,11 +93,12 @@ let serverSaid = '';
 server.stderr.on('data', (d) => { serverSaid += d; });
 
 /* ---- the fake server's answers to writes ---- */
-let posts = [], mode = 'ok', held = null, unlocked = false, signedIn = true;
+let posts = [], taps = [], mode = 'ok', held = null, unlocked = false, signedIn = true;
 const catchWrites = (p) => p.intercept('*/api/*', async ({ url, body }) => {
   const path = new URL(url).pathname;
   if (path === '/api/unlock') { unlocked = true; mode = 'ok'; return { status: 200, body: { ok: true } }; }
   if (!WRITE_ROUTES.includes(path)) return 'pass';
+  if (path === '/gym/api/taps') { taps.push(...body.taps); return mode === 'offline' ? 'offline' : { status: 200, body: { ok: true } }; }
   posts.push({ path, body, mode });
   if (mode === 'offline') return 'offline';
   if (mode === 'locked') return { status: 401, body: { ok: false } };
@@ -110,16 +112,24 @@ const landed = () => sets().filter((x) => x.mode === 'ok' || x.mode === 'slow');
 let p;
 /** A fresh phone: nothing kept on it, and the made-up database as the test left it. */
 async function fresh(path = '/gym') {
-  posts = []; mode = 'ok'; held = null; unlocked = false; p.errors.length = 0;
+  posts = []; taps = []; mode = 'ok'; held = null; unlocked = false; p.errors.length = 0;
   await p.open(`${URL_}/manifest.webmanifest`);
   await p.eval('localStorage.clear(); sessionStorage.clear(); 1');
   await p.cookie(URL_, 'kos', signedIn ? 'probe' : 'nobody');
   await p.open(URL_ + path);
 }
+/* The panel holds one set. A lift is a line of the list; its saved sets are buttons in the panel. */
 const setBtn = (id, n) => `[data-set="${id}:${n}"]`;
-const did = (id, n) => p.eval(`document.querySelector(${JSON.stringify(setBtn(id, n))})?.classList.contains('did') ?? false`);
-const card = (id) => p.eval(`document.querySelector('[data-lift="${id}"]')?.innerText.replace(/\\s+/g, ' ') ?? null`);
-const next = () => p.text('.gym-now');
+const line = (id) => p.text(`[data-row="${id}"]`);
+const doneOn = async (id) => Number((await line(id)).match(/ (\d+) (?:of \d+|✓)$/)?.[1] ?? 0);
+const panel = () => p.text('.gym-bar');
+const SAVE = '[data-next]';
+const pick = async (id) => { if (!(await p.eval(`document.querySelector('[data-row="${id}"]')?.getAttribute('aria-current') === 'true'`))) await p.tap(`[data-row="${id}"]`); };
+/** One set of a lift, as the panel says it. */
+const log = async (id) => { await pick(id); await p.tap(SAVE); await sleep(860); };
+const type = async (what, digits) => { await p.tap(`[data-num="${what}"] .gym-num-now`); for (const k of String(digits)) await p.tap(`[data-key="${k}"]`); };
+const beside = (what, n) => ({ text: String(n), in: `[data-num="${what}"]`, exact: true });
+const value = (what) => p.eval(`document.querySelector('[data-num="${what}"] b')?.innerText ?? null`);
 const landedOnce = (n) => p.until('1', 'x').then(async () => { for (let i = 0; i < 60 && landed().length < n; i++) await sleep(50); assert.ok(landed().length >= n, `${landed().length} of ${n} sets reached the server`); });
 const [squat, raise] = lifts('w1'), row = lifts('w1')[2], carry = lifts('w2').at(-1);
 /** Presses the big button until the workout is over. The page ignores a second press within a second, on purpose. */
@@ -129,36 +139,55 @@ async function doAll(max = 40) {
   return n;
 }
 
+/* Three runs of a hundred, one on each phone (they sit next to each other in the list on purpose). */
+const anywhere = async (start) => {
+    let seed = start; const rnd = (k) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % k; };
+    await fresh(); let saved = 0;
+    for (let i = 0; i < 100; i++) {
+      const at = await p.eval(`(() => { const all = [...document.querySelectorAll('.gym-bar button, .gym-row')].filter((e) => !e.disabled && !/Finish/.test(e.innerText) && !/How to|Swap/.test(e.innerText)); const big = document.querySelector('[data-next]'); const e = ${rnd(4) === 0} && big ? big : all[${rnd(1e6)} % all.length]; const v = (w) => document.querySelector('[data-num="' + w + '"] b')?.innerText ?? null; const s = { save: e === big, fix: /^Fix/.test(big?.innerText ?? ''), lift: document.querySelector('.gym-bar').dataset.lift, n: Number(document.querySelector('.gym-bar').dataset.n), w: v('w'), r: v('r') }; e.click(); return s; })()`);
+      if (!at.save) continue;
+      const before = saved; for (let k = 0; k < 12 && sets().filter((x) => x.body.done).length === before; k++) await sleep(25);
+      const now = sets().filter((x) => x.body.done); if (now.length === before) continue; saved = now.length;
+      const b = now.at(-1).body; assert.deepEqual([b.exerciseId, b.setIdx, b.weight == null ? null : String(b.weight), String(b.reps)], [at.lift, at.n, at.w, at.r], `tap ${i}`);
+      await p.eval('new Promise((r) => setTimeout(r, 880))');
+    }
+    assert.ok(saved > 8, `${saved} sets saved`); assert.deepEqual(p.errors, []);
+    /* And the server's copy, put on another phone, is the same list. */
+    const lines = () => p.eval("[...document.querySelectorAll('.gym-row')].map((e) => (e.innerText.match(/(\\d+) (?:of|✓)/) ?? [0, 0])[1]).join()"), here = await lines(), last = new Map();
+    for (const x of sets()) last.set(`${x.body.exerciseId}:${x.body.setIdx}`, x.body);
+    db.saved = [...last.values()].map((b) => ({ exercise_id: b.exerciseId, exercise_name: b.exerciseName, set_idx: b.setIdx, weight: b.weight, reps: b.reps, done: b.done, swapped_from: b.swappedFrom, day: 'w1', at: b.loggedAt })); db.workouts = [{ date: DATE, day: 'w1', ended: false, sets: 9 }];
+    await fresh(); assert.equal(await lines(), here);
+};
 const tests = {
-  async 'the first screen: today, the four stops, one open, the numbers there'() {
+  async 'the first screen: the whole workout in lines, one set in the panel, the numbers there'() {
     await fresh();
     assert.equal(await p.text('h1'), program.days.w1.title);
-    assert.equal(await p.eval("document.querySelectorAll('.gym-stop').length"), 4);
-    assert.equal(await p.eval("document.querySelectorAll('.gym-stop.open').length"), 1);
-    const c = await card(squat.id);
-    assert.match(c, new RegExp(`${squat.start.w} kg`)); assert.match(c, new RegExp(`${squat.start.r} reps`));
-    assert.match(await next(), new RegExp(`Now, set 1 of 3 ${squat.name}, ${squat.start.w} × ${squat.start.r} Set done`));
+    assert.equal(await p.eval("document.querySelectorAll('.gym-row').length"), 8);
+    assert.equal(await p.eval("document.querySelectorAll('.gym-row[aria-current]').length"), 1);
+    assert.match(await line(row.id), new RegExp(`${row.start.w} × ${row.start.r}$`));
+    const c = await panel();
+    assert.match(c, new RegExp(`^${squat.name} `)); assert.match(c, new RegExp(`${squat.start.w} kg`)); assert.match(c, new RegExp(`${squat.start.r} reps`)); assert.match(c, /Save set 1/);
+    assert.ok(!c.includes(raise.name), 'nothing about another lift in the panel');
     assert.deepEqual(p.errors, []);
   },
   async 'one tap is one set, saved with everything in it'() {
     await fresh();
-    await p.tap(setBtn(squat.id, 1)); await landedOnce(1);
+    await p.tap(SAVE); await landedOnce(1);
     const { loggedAt, ifEmptyAt, sentAt, ...b } = sets()[0].body;
     assert.ok(Date.parse(ifEmptyAt) <= Date.parse(loggedAt), 'and since when this page saw it empty');
     assert.deepEqual(b, { date: DATE, day: 'w1', dayTitle: program.days.w1.title, exerciseId: squat.id, exerciseName: squat.name, setIdx: 1, weight: squat.start.w, reps: squat.start.r, done: true, swappedFrom: null, suggW: squat.start.w, suggR: squat.start.r });
     assert.ok(Math.abs(Date.now() - Date.parse(loggedAt)) < 20000);
     assert.equal(sets().length, 1);
-    await p.until("document.querySelector('.gym-fix-top')?.innerText.includes('Saved: ')", 'it says saved');
-    assert.match(await next(), new RegExp(`Now, set 1 of 3 ${raise.name}`), 'the partner comes next, with no rest');
-    assert.ok(!(await next()).includes('Rest'));
+    await p.until("document.querySelector('.gym-last')?.innerText.includes('Saved: ')", 'it says saved');
+    assert.match(await panel(), new RegExp(`^${raise.name} .*Save set 1`), 'the partner comes next, with no rest'); assert.ok(!(await panel()).includes('Rest'));
   },
-  async 'rest runs after both, and says what comes then'() {
+  async 'rest runs after both, and goes on after the page is opened again'() {
     await fresh();
-    await p.tap('[data-next]'); await sleep(950); await p.tap('[data-next]');
-    assert.match(await next(), new RegExp(`Rest (2:00|1:5\\d), then set 2 of 3 ${squat.name}`));
+    await log(squat.id); await p.tap(SAVE);
+    assert.match(await panel(), new RegExp(`^${squat.name} .*Save set 2 .*Rest (2:00|1:5\\d)`));
     await p.reload();
-    assert.match(await next(), /Rest (2:00|1:\d\d), then/, 'the clock goes on after the page is opened again');
-    assert.ok(await did(squat.id, 1)); assert.ok(await did(raise.id, 1));
+    assert.match(await panel(), /Rest (2:00|1:\d\d)/);
+    assert.deepEqual([await doneOn(squat.id), await doneOn(raise.id)], [1, 1]);
   },
   async 'the whole workout with one button: 24 sets in order, then Finish, then the summary'() {
     await fresh();
@@ -179,103 +208,99 @@ const tests = {
     await p.tap('[data-next]'); await p.tap('[data-next]'); await sleep(200);
     assert.equal(new Set(sets().map((x) => x.body.exerciseId)).size, 1);
   },
-  async 'different reps: one tap on the number, the same set'() {
+  async 'different reps: the number beside it, then save'() {
     await fresh();
-    await p.tap(setBtn(squat.id, 1)); await p.tap({ text: '5', in: '.gym-reps', exact: true }); await landedOnce(2);
+    await p.tap(beside('r', squat.start.r - 2)); assert.equal(sets().length, 0, 'nothing is saved by choosing'); await p.tap(SAVE); await landedOnce(1);
+    assert.deepEqual([sets().length, landed()[0].body.setIdx, landed()[0].body.weight, landed()[0].body.reps], [1, 1, squat.start.w, squat.start.r - 2]);
+    await pick(squat.id); assert.equal(await value('r'), String(squat.start.r - 2), 'and the next set starts from what he did');
+  },
+  async 'a different weight, beside it or typed, stays for the next sets'() {
+    await fresh(); await pick(raise.id); await pick(squat.id);
+    await p.tap(beside('w', squat.start.w + 5)); await log(squat.id); await landedOnce(1);
+    assert.equal(landed()[0].body.weight, squat.start.w + 5);
+    assert.match(await panel(), new RegExp(`^${squat.name} `), 'he went past the partner, so it stays on this lift');
+    await type('w', '82.5'); await p.tap(SAVE); await landedOnce(2); await sleep(860);
+    assert.deepEqual([landed()[1].body.setIdx, landed()[1].body.weight], [2, 82.5]);
+    await p.tap(SAVE); await landedOnce(3); assert.deepEqual([landed()[2].body.setIdx, landed()[2].body.weight], [3, 82.5]);
+    assert.equal(sets().length, 3, 'three sets, three sends: nothing was saved and then corrected');
+  },
+  async 'typed and left: the number stays, and nothing is saved'() {
+    await fresh();
+    await type('w', '75'); await p.tap('[data-num="r"] .gym-num-now'); assert.equal(await value('w'), '75'); await p.tap('[data-key="9"]');
+    await pick(row.id); await pick(squat.id); assert.deepEqual([await value('w'), await value('r')], ['75', '9']); assert.equal(sets().length, 0);
+    await type('w', '1'); await p.tap('[data-key="back"]'); await p.tap(SAVE); await landedOnce(1);
+    assert.deepEqual([landed()[0].body.weight, landed()[0].body.reps], [75, 9]);
+  },
+  async 'undo takes the set back, on the server too, and he is on it again'() {
+    await fresh();
+    await p.tap(SAVE); await p.tap({ text: 'Undo' }); await landedOnce(2);
     const last = landed().at(-1).body;
-    assert.deepEqual([last.exerciseId, last.setIdx, last.weight, last.reps], [squat.id, 1, squat.start.w, 5]);
-    assert.match(await p.text(setBtn(squat.id, 1)), /^5 /);
+    assert.deepEqual([last.exerciseId, last.setIdx, last.done, last.reps, last.weight], [squat.id, 1, false, null, null]);
+    assert.match(await panel(), new RegExp(`^${squat.name} .*Save set 1`));
+    await p.reload(); assert.equal(await doneOn(squat.id), 0, 'and it stays back after opening the page again');
   },
-  async 'a different weight stays for the next sets, by the plus or typed'() {
-    await fresh();
-    await p.tap(setBtn(squat.id, 1)); await p.tap('[aria-label="Heavier"]');
-    await p.tap(setBtn(squat.id, 2)); await landedOnce(3);
-    assert.equal(landed().at(-1).body.weight, squat.start.w + 5);
-    await p.tap('.gym-kg input'); await p.keyboard(true);
-    assert.ok(await p.eval("(() => { const r = document.querySelector('.gym-kg input').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"), 'the box is in sight with the keyboard up');
-    await p.eval("document.querySelector('.gym-kg input').select(); 1"); await p.type('82,5'); await p.key('Enter'); await p.keyboard(false);
-    await landedOnce(4);
-    assert.deepEqual([landed().at(-1).body.setIdx, landed().at(-1).body.weight], [2, 82.5]);
-    await p.tap(setBtn(squat.id, 3)); await landedOnce(5);
-    assert.equal(landed().at(-1).body.weight, 82.5);
-  },
-  async 'the weight can be set before the first set'() {
-    await fresh();
-    await p.tap(`[data-lift="${squat.id}"] .gym-weight`); await p.tap('[aria-label="Lighter"]');
-    assert.equal(sets().length, 0, 'no set is saved by choosing a weight');
-    await p.tap('[data-next]'); await landedOnce(1);
-    assert.equal(landed()[0].body.weight, squat.start.w - 5);
-  },
-  async 'undo takes the set back, on the server too'() {
-    await fresh();
-    await p.tap(setBtn(squat.id, 1)); await p.tap({ text: 'Undo' }); await landedOnce(2);
-    const last = landed().at(-1).body;
-    assert.deepEqual([last.setIdx, last.done, last.reps, last.weight], [1, false, null, null]);
-    assert.ok(!(await did(squat.id, 1)));
-    await p.reload(); assert.ok(!(await did(squat.id, 1)), 'and it stays back after opening the page again');
-    assert.match(await next(), new RegExp(`Now, set 1 of 3 ${squat.name}`));
+  async 'a saved set: tap it, fix it, or delete it'() {
+    await fresh(); await log(squat.id); await log(squat.id); await landedOnce(2);
+    await p.tap(setBtn(squat.id, 1)); assert.match(await panel(), /Fix set 1 Delete set 1 Cancel/);
+    await type('r', '5'); await p.tap(SAVE); await landedOnce(3); await sleep(860);
+    assert.deepEqual([landed()[2].body.setIdx, landed()[2].body.weight, landed()[2].body.reps], [1, squat.start.w, 5]);
+    assert.match(await panel(), /Save set 3/, 'back on the next set');
+    await p.tap(setBtn(squat.id, 1)); await p.tap({ text: 'Cancel' }); assert.equal(landed().length, 3);
+    await p.tap(setBtn(squat.id, 1)); await p.tap({ text: 'Delete set 1' }); await landedOnce(4);
+    assert.deepEqual([landed()[3].body.setIdx, landed()[3].body.done], [1, false]); assert.match(await panel(), /Save set 1/, 'the empty one is next'); assert.equal(await doneOn(squat.id), 1);
   },
   async 'swap in one tap, with its own weight (notes 125 and 103)'() {
-    await fresh();
-    await p.tap(setBtn(squat.id, 1));
-    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` }); await p.tap('[data-pick="backup"]');
-    const c = await card(squat.backup.id);
-    assert.match(c, new RegExp(squat.backup.name)); assert.match(c, new RegExp(`${squat.backup.start.w} kg a side`));
-    assert.match(c, new RegExp(`Instead of ${squat.name.toLowerCase()}. Already done: ${squat.name.toLowerCase()} ${squat.start.w} × ${squat.start.r}`));
-    assert.ok(await did(squat.id, 1), 'the set done before the swap is still there');
-    await p.tap(setBtn(squat.id, 2)); await landedOnce(2);
+    await fresh(); await log(squat.id); await pick(squat.id);
+    await p.tap({ text: 'Swap', in: '.gym-bar' }); await p.tap('[data-pick="backup"]');
+    assert.match(await panel(), new RegExp(`^${squat.backup.name} .*Instead of ${squat.name.toLowerCase()}.*${squat.backup.start.w} kg a side`));
+    assert.equal(await doneOn(squat.id), 1, 'the set done before the swap is still there');
+    await log(squat.id); await landedOnce(2);
     const b = landed().at(-1).body;
     assert.deepEqual([b.exerciseId, b.setIdx, b.swappedFrom, b.weight, b.reps], [squat.backup.id, 2, squat.id, squat.backup.start.w, squat.backup.start.r]);
-    await p.reload();
-    assert.match(await card(squat.backup.id), new RegExp(squat.backup.name), 'the swap is still there after opening the page again');
-    await p.tap({ text: 'Swap', in: `[data-lift="${squat.backup.id}"]` }); await p.tap('[data-pick="plan"]');
-    assert.match(await card(squat.id), new RegExp(`${squat.start.w} kg`));
+    await p.reload(); assert.match(await line(squat.id), new RegExp(squat.backup.name), 'the swap is still there after opening the page again');
+    await pick(squat.id); await p.tap({ text: 'Swap', in: '.gym-bar' }); await p.tap('[data-pick="plan"]');
+    assert.match(await panel(), new RegExp(`^${squat.name} `)); assert.equal(await value('w'), String(squat.start.w));
   },
   async 'swap to anything by typing, with the weight from the last time (notes 108 and 124)'() {
     db.turns = [{ exercise_id: 'lat-pulldown', date: '2026-12-24', sets: [[100, 5], [100, 4], [100, 4]] }];
     await fresh();
-    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` });
+    await p.tap({ text: 'Swap', in: '.gym-bar' });
     await p.tap('#gym-find'); await p.type('lat pull');
     assert.match(await p.text('[data-hit="lat-pulldown"]'), /100 kg × 5/);
-    await p.tap('[data-hit="lat-pulldown"]'); await p.tap(setBtn(squat.id, 1)); await landedOnce(1);
+    await p.tap('[data-hit="lat-pulldown"]'); await p.tap(SAVE); await landedOnce(1);
     assert.deepEqual([landed()[0].body.exerciseId, landed()[0].body.weight, landed()[0].body.swappedFrom], ['lat-pulldown', 100, squat.id]);
   },
-  async 'a lift of today found in the search leads to its stop, not to a second copy'() {
+  async 'a lift of today found in the search leads to its line, not to a second copy'() {
     await fresh();
-    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` });
-    await p.tap('#gym-find'); await p.type('leg press');
-    assert.match(await p.text('[data-hit="leg-press"]'), /stop 4 today/);
-    await p.tap('[data-hit="leg-press"]');
-    assert.ok(await p.eval("document.querySelector('#stop-3').classList.contains('open')"));
+    await p.tap({ text: 'Swap', in: '.gym-bar' });
+    await p.tap('#gym-find'); await p.type('leg press'); assert.match(await p.text('[data-hit="leg-press"]'), /in the list today/);
+    await p.tap('[data-hit="leg-press"]'); assert.match(await panel(), /^Leg press /);
   },
-  async 'a lift nobody listed goes in with the name he typed, and asks for its weight'() {
+  async 'a lift nobody listed goes in with the name he typed, and asks for its weight first'() {
     await fresh();
-    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` });
+    await p.tap({ text: 'Swap', in: '.gym-bar' });
     await p.tap('#gym-find'); await p.type('Zercher thing'); await p.tap('[data-hit="own"]');
-    await p.tap(setBtn(squat.id, 1)); await landedOnce(1);
-    assert.deepEqual([landed()[0].body.exerciseId, landed()[0].body.exerciseName, landed()[0].body.weight], ['own-zercher-thing', 'Zercher thing', null]);
-    assert.match(await p.text('.gym-fix'), /What weight\?/);
-    await p.tap('.gym-kg input'); await p.type('45'); await p.key('Enter'); await landedOnce(2);
-    assert.deepEqual([landed().at(-1).body.setIdx, landed().at(-1).body.weight], [1, 45]);
+    await p.tap(SAVE); assert.equal(sets().length, 0); assert.ok(await p.eval("!!document.querySelector('.gym-pad')"), 'the keys open');
+    await p.tap('[data-key="4"]'); await p.tap('[data-key="5"]'); await p.tap(SAVE); await landedOnce(1);
+    assert.deepEqual([landed()[0].body.exerciseId, landed()[0].body.exerciseName, landed()[0].body.weight, sets().length], ['own-zercher-thing', 'Zercher thing', 45, 1]);
   },
   async 'the same lift twice in a day: the second time never lands on the first'() {
     await fresh();
-    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` }); await p.tap('[data-pick="backup"]'); await p.tap(setBtn(squat.id, 1));
-    await p.tap({ text: 'Swap', in: `[data-lift="${squat.backup.id}"]` }); await p.tap('[data-pick="plan"]');
+    await p.tap({ text: 'Swap', in: '.gym-bar' }); await p.tap('[data-pick="backup"]'); await log(squat.id); await pick(squat.id);
+    await p.tap({ text: 'Swap', in: '.gym-bar' }); await p.tap('[data-pick="plan"]');
     await p.tap({ text: 'Add a lift' }); await p.tap('#gym-find'); await p.type(squat.backup.name.slice(0, 10)); await p.tap(`[data-hit="${squat.backup.id}"]`);
-    await p.tap(setBtn(squat.backup.id, 1)); await landedOnce(2);
-    const keys = landed().map((x) => `${x.body.exerciseId}:${x.body.setIdx}`);
-    assert.deepEqual(keys, [`${squat.backup.id}:1`, `${squat.backup.id}:11`]);
-    await p.tap({ text: '9', in: '.gym-reps', exact: true }); await landedOnce(3); assert.equal(landed().at(-1).body.setIdx, 11, 'and correcting it stays on it');
-    db.saved = landed().slice(-2).concat(landed()[0]).slice(1).map((x) => ({ exercise_id: x.body.exerciseId, exercise_name: x.body.exerciseName, set_idx: x.body.setIdx, weight: x.body.weight, reps: x.body.reps, done: true, swapped_from: x.body.swappedFrom, day: 'w1', at: x.body.loggedAt }));
+    await p.tap(SAVE); await landedOnce(2); await sleep(860);
+    assert.deepEqual(landed().map((x) => `${x.body.exerciseId}:${x.body.setIdx}`), [`${squat.backup.id}:1`, `${squat.backup.id}:11`]);
+    await p.tap(setBtn(squat.backup.id, 1)); await type('r', '9'); await p.tap(SAVE); await landedOnce(3); assert.equal(landed().at(-1).body.setIdx, 11, 'and correcting it stays on it');
+    db.saved = [landed()[0], landed()[2]].map((x) => ({ exercise_id: x.body.exerciseId, exercise_name: x.body.exerciseName, set_idx: x.body.setIdx, weight: x.body.weight, reps: x.body.reps, done: true, swapped_from: x.body.swappedFrom, day: 'w1', at: x.body.loggedAt }));
     await fresh(); assert.match(await p.text('.gym-count'), /1 of 24 sets, plus 1/, 'both are there on another phone');
   },
   async 'a page left open while another tab trained: it shows those sets, and says so to the server'() {
     await fresh();
     await p.eval(`localStorage.setItem('gym:log2:${DATE}', JSON.stringify({ rows: { '${squat.id}': [{ ex: '${squat.id}', name: 'Back squat', w: 85, r: 8, done: true, at: Date.now(), n: 1 }] }, extras: {} })); document.dispatchEvent(new Event('visibilitychange')); 1`);
-    await p.until(`document.querySelector('${setBtn(squat.id, 1)}').classList.contains('did')`, 'the set of the other tab');
-    await p.tap(setBtn(raise.id, 1)); await landedOnce(1); assert.ok(landed()[0].body.ifEmptyAt);
-    await p.reload(); assert.ok(await did(squat.id, 1)); assert.ok(await did(raise.id, 1), 'neither tab wrote over the other on the phone');
+    await p.until(`/1 of 3/.test(document.querySelector('[data-row="${squat.id}"]').innerText)`, 'the set of the other tab');
+    await log(raise.id); await landedOnce(1); assert.ok(landed()[0].body.ifEmptyAt);
+    await p.reload(); assert.deepEqual([await doneOn(squat.id), await doneOn(raise.id)], [1, 1], 'neither tab wrote over the other on the phone');
   },
   async 'finish without signal: kept, said, and sent by itself'() {
     await fresh(); await p.tap('[data-next]'); await landedOnce(1); mode = 'offline';
@@ -303,7 +328,7 @@ const tests = {
   async 'back to training after a Finish that never left: it is not sent'() {
     await fresh(); await p.tap('[data-next]'); await landedOnce(1); mode = 'offline';
     await p.tap({ text: 'Finish workout' }); await p.tap({ text: 'Finish anyway' }); await p.until("document.body.innerText.includes('No signal.')", 'the no-signal line');
-    await p.tap({ text: 'Fix or add a set' }); await p.tap(setBtn(raise.id, 1)); mode = 'ok'; posts = [];
+    await p.tap({ text: 'Fix or add a set' }); await log(raise.id); mode = 'ok'; posts = [];
     await p.eval("window.dispatchEvent(new Event('online')); 1"); await landedOnce(1); await sleep(300);
     assert.deepEqual(posts.map((x) => x.path), ['/gym/api/set']);
   },
@@ -311,7 +336,7 @@ const tests = {
     await fresh(); await p.tap('[data-next]'); await landedOnce(1); mode = 'offline';
     await p.tap({ text: 'Finish workout' }); await p.tap({ text: 'Finish anyway' }); await p.until("document.body.innerText.includes('No signal.')", 'the no-signal line');
     await p.reload(); await p.until("document.querySelector('[data-next]')", 'the workout is still open');
-    await p.tap(setBtn(raise.id, 1)); mode = 'ok'; posts = [];
+    await log(raise.id); mode = 'ok'; posts = [];
     await p.eval("window.dispatchEvent(new Event('online')); 1"); await landedOnce(1); await sleep(300);
     assert.deepEqual(posts.map((x) => x.path), ['/gym/api/set']);
   },
@@ -346,38 +371,37 @@ const tests = {
     await p.until(`document.querySelector('h1')?.innerText === ${JSON.stringify(program.days.w2.title)}`, 'the next workout, without him doing anything');
     assert.equal(sets().length, 1);
   },
-  async 'skip a lift, and bring it back'() {
+  async 'skip a lift, and bring it back by tapping it'() {
     await fresh();
-    await p.tap({ text: 'Swap', in: `[data-lift="${squat.id}"]` }); await p.tap({ text: 'Skip back squat today' });
-    assert.match(await card(squat.id), /Skipped today/); assert.match(await next(), new RegExp(`Now, set 1 of 3 ${raise.name}`));
-    await p.tap({ text: 'Bring it back' });
-    assert.match(await next(), new RegExp(`Now, set 1 of 3 ${squat.name}`));
+    await p.tap({ text: 'Swap', in: '.gym-bar' }); await p.tap({ text: 'Skip back squat today' });
+    assert.match(await line(squat.id), /Skipped/); assert.match(await panel(), new RegExp(`^${raise.name} `));
+    await log(raise.id); assert.match(await panel(), new RegExp(`^${raise.name} .*Save set 2`));
+    await pick(squat.id); assert.match(await panel(), new RegExp(`^${squat.name} .*Save set 1`)); assert.ok(!(await line(squat.id)).includes('Skipped'));
   },
   async 'add a lift: its weight is there, and a fourth set works (notes 124 and 126)'() {
     db.turns = [{ exercise_id: 'plate-chest-row', date: '2026-12-24', sets: [[30, 12], [30, 12], [30, 12]] }];
     await fresh();
     await p.tap({ text: 'Add a lift' }); await p.tap('#gym-find'); await p.type('chest supported row'); assert.match(await p.text('[data-hit="plate-chest-row"]'), /35 kg a side × 10/); await p.tap('[data-hit="plate-chest-row"]');
-    assert.match(await card('plate-chest-row'), /35 kg a side/);
-    for (const i of [1, 2, 3]) await p.tap(setBtn('plate-chest-row', i));
-    await p.tap('[aria-label^="One more set of"]'); await p.tap(setBtn('plate-chest-row', 4)); await landedOnce(4);
+    assert.match(await panel(), /35 kg a side/);
+    for (let i = 0; i < 4; i++) await log('plate-chest-row');
+    await landedOnce(4);
     assert.deepEqual(landed().map((x) => [x.body.exerciseId, x.body.setIdx, x.body.swappedFrom]), [1, 2, 3, 4].map((i) => ['plate-chest-row', i, null]));
     assert.match(await p.text('.gym-count'), /0 of 24 sets, plus 4/);
-    await p.reload(); assert.ok(await did('plate-chest-row', 4));
+    await p.reload(); assert.equal(await doneOn('plate-chest-row'), 4);
   },
   async 'no signal: it says so, keeps the set, and sends the newest number later'() {
     await fresh(); mode = 'offline';
-    await p.tap(setBtn(squat.id, 1)); await p.tap({ text: '6', in: '.gym-reps', exact: true });
+    await log(squat.id); await pick(squat.id); await p.tap(setBtn(squat.id, 1)); await p.tap(beside('r', squat.start.r - 1)); await p.tap(SAVE);
     await p.until("document.body.innerText.includes('No signal.')", 'the no-signal line');
-    await p.reload();
-    assert.ok(await did(squat.id, 1), 'the set is still on the screen after closing the page');
+    await p.reload(); assert.equal(await doneOn(squat.id), 1, 'the set is still on the screen after closing the page');
     mode = 'ok'; await p.eval("window.dispatchEvent(new Event('online')); 1"); await landedOnce(1);
-    assert.deepEqual([landed().at(-1).body.setIdx, landed().at(-1).body.reps], [1, 6]);
+    assert.deepEqual([landed().at(-1).body.setIdx, landed().at(-1).body.reps], [1, squat.start.r - 1]);
     await p.until("!document.body.innerText.includes('No signal.')", 'the line goes away');
     assert.equal(await p.eval("Object.keys(localStorage).filter((k) => k.startsWith('gym:out:')).length"), 0);
   },
   async 'signed out: the password goes in right there and the set saves'() {
     await fresh(); mode = 'locked';
-    await p.tap(setBtn(squat.id, 1));
+    await p.tap(SAVE);
     await p.until("document.querySelector('.save-blocked input[type=password]')", 'the password box');
     await p.tap('.save-blocked input'); await p.type('x'); await p.tap({ text: 'Unlock and save' });
     await landedOnce(1); assert.ok(unlocked);
@@ -385,10 +409,10 @@ const tests = {
   },
   async 'a set the server holds with other numbers: told which, and those are shown (note 127)'() {
     await fresh(); mode = 'taken'; held = { weight: 77.5, reps: 9, done: true };
-    await p.tap(setBtn(squat.id, 1));
-    await p.until("document.querySelector('[role=alert]')?.innerText.includes('77.5 × 9')", 'the hint with the numbers');
-    assert.match(await p.text(setBtn(squat.id, 1)), /^9 77.5 kg/);
-    mode = 'ok'; await p.tap(setBtn(squat.id, 1)); await p.tap({ text: '8', in: '.gym-reps', exact: true }); await landedOnce(1);
+    await p.tap(SAVE);
+    await p.until("document.querySelector('[role=alert]')?.innerText.includes('77.5 × 9')", 'the hint with the numbers'); await sleep(860);
+    mode = 'ok'; await pick(squat.id); assert.match(await p.text(setBtn(squat.id, 1)), /77.5 × 9/);
+    await p.tap(setBtn(squat.id, 1)); await p.tap(beside('r', 8)); await p.tap(SAVE); await landedOnce(1);
     assert.deepEqual([landed()[0].body.weight, landed()[0].body.reps], [77.5, 8]);
   },
   async 'sets from another screen are there when the page opens, a swap included'() {
@@ -397,8 +421,8 @@ const tests = {
       { exercise_id: raise.backup.id, exercise_name: raise.backup.name, set_idx: 1, weight: 8, reps: 12, done: true, swapped_from: raise.id, day: 'w1', at }];
     db.workouts = [{ date: DATE, day: 'w1', ended: false, sets: 2 }];
     await fresh();
-    assert.match(await p.text(setBtn(squat.id, 1)), /^6 85 kg/); assert.match(await card(raise.backup.id), new RegExp(raise.backup.name));
-    assert.match(await next(), new RegExp(`Now, set 2 of 3 ${squat.name}, 85 ×`), 'and the weight he used stays');
+    assert.match(await p.text(setBtn(squat.id, 1)), /85 × 6/); assert.match(await line(raise.id), new RegExp(raise.backup.name));
+    assert.match(await panel(), /Save set 2/); assert.equal(await value('w'), '85', 'and the weight he used stays');
   },
   async 'the workout after the last one, whatever the weekday, and a short one comes again'() {
     db.workouts = [{ date: daysAgo(1), day: 'w1', ended: true, sets: 20 }];
@@ -413,9 +437,9 @@ const tests = {
   async 'what he did last time sets today, and says why'() {
     db.turns = [{ exercise_id: squat.id, date: daysAgo(4) < program.countFrom ? program.countFrom : daysAgo(4), sets: [[80, 10], [80, 10], [80, 10]] }];
     await fresh();
-    const c = await card(squat.id);
+    const c = await panel();
     if (daysAgo(1) >= program.countFrom) { assert.match(c, /85 kg/); assert.match(c, /Up from last time/); }
-    await p.tap({ text: 'How to', in: `[data-lift="${squat.id}"]` });
+    await p.tap({ text: 'How to', in: '.gym-bar' });
     assert.match(await p.text('dialog'), /Why it is here/); assert.match(await p.text('dialog'), new RegExp(squat.how.slice(0, 20)));
     await p.key('Escape'); assert.equal(await p.eval("!!document.querySelector('dialog')"), false);
   },
@@ -435,8 +459,8 @@ const tests = {
     await p.tap({ text: 'Finish workout' }); await p.tap({ text: 'Finish anyway' });
     await p.until("document.querySelector('.gym-sum')", 'the summary');
     assert.match(await p.text('.gym-next'), new RegExp(`${program.days.w1.title} comes again`));
-    await p.tap({ text: 'Fix or add a set' }); assert.ok(await did(squat.id, 1));
-    await p.tap(setBtn(squat.id, 2)); await landedOnce(2);
+    await p.tap({ text: 'Fix or add a set' }); assert.equal(await doneOn(squat.id), 1);
+    await log(squat.id); await landedOnce(2);
   },
   async 'a finished workout opens on its summary'() {
     db.saved = [1, 2, 3].map((i) => ({ exercise_id: squat.id, exercise_name: squat.name, set_idx: i, weight: 80, reps: 8, done: true, day: 'w1', at: new Date(Date.now() - 6e5).toISOString() }));
@@ -468,13 +492,13 @@ const tests = {
     db.notes = [{ date: '2026-12-24', body: 'Knee hurt' }];
     signedIn = false;
     try {
-      await fresh(); assert.match(await card(squat.id), /75 kg/, 'the number is the same for everybody');
+      await fresh(); assert.match(await panel(), /75 kg/, 'the number is the same for everybody');
       assert.ok(!/knee hurt/i.test(await p.eval('document.documentElement.outerHTML')));
       await fresh('/gym/log'); await p.tap('.past summary'); assert.match(await p.text('.past'), /80 × 7/);
       assert.ok(!/knee hurt/i.test(await p.eval('document.documentElement.outerHTML')));
     } finally { signedIn = true; }
-    await fresh(); assert.match(await p.text('.gym-review'), /your knee hurt/); assert.match(await card(squat.id), /Your knee hurt\./, 'and the reason is under the weight');
-    await p.tap({ text: 'How to', in: `[data-lift="${squat.id}"]` }); assert.match(await p.text('dialog'), /Your knee hurt/);
+    await fresh(); assert.match(await p.text('.gym-review'), /your knee hurt/); assert.match(await panel(), /Your knee hurt\./, 'and the reason is by the weight');
+    await p.tap({ text: 'How to', in: '.gym-bar' }); assert.match(await p.text('dialog'), /Your knee hurt/);
   },
   async 'a set still waiting from the page before this one goes out'() {
     await p.open(`${URL_}/manifest.webmanifest`);
@@ -486,9 +510,44 @@ const tests = {
   },
   async 'the seconds of a carry climb in fives and are called seconds'() {
     db.workouts = [{ date: daysAgo(1), day: 'w1', ended: true, sets: 24 }];
-    await fresh(); await p.tap('#stop-3 .gym-stop-head');
-    assert.match(await p.text(setBtn(carry.id, 1)), /^40 sec/);
-    await p.tap(setBtn(carry.id, 1)); assert.match(await p.text('.gym-reps'), /35 40 45/);
+    await fresh(); await pick(carry.id); assert.match(await p.text('[data-num="r"]'), /^30 35 40 seconds 45 50$/);
+    await p.tap(beside('r', 45)); await p.tap(SAVE); await landedOnce(1); assert.equal(landed()[0].body.reps, 45);
+  },
+  async 'his workout of December 26, in his order and with his numbers: every tap counted'() {
+    /* What he had to do that day: three hip thrusts in a row, 64, 77, 84, no plank, then 63 on the leg curl and the abduction. Most of
+       it was typed after a wrong number had been saved, and two planks were saved by accident. */
+    const [thrust] = lifts('w3'), at = (id) => lifts('w3').find((l) => l.id === id), curl = at('leg-curl'), abd = at('machine-hip-abduction');
+    db.workouts = [{ date: daysAgo(1), day: 'w2', ended: true, sets: 24 }];
+    db.known = [{ exercise_id: thrust.id, w: [57] }, { exercise_id: curl.id, w: [50, 54] }];
+    await fresh(); let n = 0; const tap = async (x) => { n++; await p.tap(x); };
+    const save = async () => { await tap(SAVE); await sleep(860); };
+    await tap('[data-num="w"] .gym-num-now'); await tap('[data-key="6"]'); await tap('[data-key="4"]'); await save();
+    await tap(`[data-row="${thrust.id}"]`);
+    /* From here the stack is known: 70 and 77 are on the buttons, and he types nothing. */
+    assert.match(await p.text('[data-num="w"]'), /^50 57 64 kg 70 77$/); await tap(beside('w', 77)); await save();
+    await tap(beside('w', 84)); await save();
+    await tap(`[data-row="${curl.id}"]`); await tap('[data-num="w"] .gym-num-now'); await tap('[data-key="6"]'); await tap('[data-key="3"]');
+    await tap(beside('r', 12)); await tap(beside('r', 14)); await tap(beside('r', 15)); await save(); await tap(`[data-row="${abd.id}"]`); await save();
+    await landedOnce(5);
+    assert.deepEqual(sets().map((x) => [x.body.exerciseId, x.body.setIdx, x.body.weight, x.body.reps, x.body.done]), [[thrust.id, 1, 64, 10, true], [thrust.id, 2, 77, 10, true], [thrust.id, 3, 84, 10, true], [curl.id, 1, 63, 15, true], [abd.id, 1, 54, 15, true]]);
+    assert.equal(sets().length, 5, 'five sets, five sends: nothing saved wrong and fixed after, no plank by accident');
+    console.log(`        his December 26: ${n} taps for 5 sets`);
+  },
+  async 'a swap that makes two machines of a pair: one lift to its end, no walking between them'() {
+    const [press, fly] = [lifts('w1')[4], lifts('w1')[5]];
+    await fresh(); await pick(fly.id); await p.tap({ text: 'Swap', in: '.gym-bar' }); await p.tap('[data-pick="backup"]');
+    await p.eval("const u = Object.keys(localStorage).find((k) => k.startsWith('gym:ui2:')), v = JSON.parse(localStorage[u]); v.alone = {}; localStorage[u] = JSON.stringify(v); 1"); await p.reload();
+    await log(press.id); assert.equal(await p.eval("document.querySelector('.gym-bar').dataset.lift"), press.id, 'still on the press');
+  },
+  async 'a hundred taps anywhere, one: what is saved is always what was on the screen'() { await anywhere(7); },
+  async 'a hundred taps anywhere, two: what is saved is always what was on the screen'() { await anywhere(101); },
+  async 'a hundred taps anywhere, three: what is saved is always what was on the screen'() { await anywhere(2026); },
+  async 'every tap is kept and sent, by name, a tap on nothing too, and never what he writes'() {
+    await fresh(); await p.tap(beside('w', squat.start.w + 5)); await p.tap(SAVE); await p.tap('.gym-sets span'); await p.tap('#gym-note'); await p.type('Secret words');
+    mode = 'offline'; const hide = "Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); 1";
+    await p.eval(hide); await sleep(200); taps = []; mode = 'ok'; await p.eval(hide); await sleep(300);
+    assert.deepEqual(taps.map((x) => x.what), [`higher weight ${squat.start.w + 5}`, 'save set', 'nothing: on', 'box gym-note'], 'kept while there was no signal');
+    assert.deepEqual([taps[1].lift, taps[1].set], [squat.id, 1]); assert.ok(!JSON.stringify(taps).includes('Secret')); assert.equal(await p.eval("localStorage.getItem('gym:taps')"), null, 'and not twice');
   },
   async 'the program page: every lift with its reason, the rules, the calendar, the studies'() {
     await fresh('/gym/program');
@@ -518,7 +577,7 @@ const tests = {
         for (const e of document.querySelectorAll('main button, .training button, .training a, .training summary, .training input, .training textarea')) {
           if (e.closest('.prog-list') || e.closest('p')) continue;
           const r = e.getBoundingClientRect(); if (!r.width) continue;
-          const box = e.matches('.gym-kg input') ? e.closest('label').getBoundingClientRect() : r;
+          const box = r;
           if (box.height < 43.5 || box.width < 43.5) out.push((e.innerText || e.id || e.className).slice(0, 30) + ' ' + Math.round(box.width) + 'x' + Math.round(box.height));
           if (r.right > innerWidth + 1 || r.left < -1) out.push('off the side: ' + (e.innerText || e.className).slice(0, 30));
         }
@@ -530,9 +589,11 @@ const tests = {
     for (const d of ['w1', 'w2', 'w3']) {
       db.workouts = d === 'w1' ? [] : [{ date: daysAgo(1), day: d === 'w2' ? 'w1' : 'w2', ended: true, sets: 24 }];
       await fresh();
-      for (let i = 0; i < 4; i++) { if (i) await p.tap(`#stop-${i} .gym-stop-head`); await look(`${d} stop ${i + 1}`); }
-      await p.tap(setBtn(lifts(d).at(-2).id, 1)); await look(`${d} with the bar open`);
-      await p.tap({ text: 'Swap' }); await p.tap('#gym-find'); await p.type('press'); await look(`${d} swap`); await p.key('Escape');
+      for (const l of lifts(d)) { await pick(l.id); await look(`${d} ${l.id}`); }
+      await p.tap('[data-num="r"] .gym-num-now'); await look(`${d} with the keys`);
+      assert.ok(await p.eval("(() => { const b = document.querySelector('.gym-bar').getBoundingClientRect(); return b.top > 60 && b.bottom <= innerHeight + 1; })()"), 'the panel with the keys fits');
+      await log(lifts(d).at(-2).id); await look(`${d} with a set saved`);
+      await pick(lifts(d)[0].id); await p.tap({ text: 'Swap', in: '.gym-bar' }); await p.tap('#gym-find'); await p.type('press'); await look(`${d} swap`); await p.key('Escape');
     }
     await fresh('/gym/program'); await look('program');
   },
