@@ -16,6 +16,7 @@ const CALLED: Record<string, string[]> = {
   'bb-curl': ['ez curl', 'barbell curl'],
   'db-hammer-curl': ['neutral grip'],
   'heavy-goblet-squat': ['dumbbell squat'],
+  'sumo-goblet-squat': ['sumo goblet squat'],
   'tricep-pushdown': ['push down', 'rope', 'cable tricep extension'],
   'lat-pulldown': ['pull down', 'cable'],
   'hanging-leg-raise': ['hanging leg raise'],

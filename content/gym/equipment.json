@@ -35,6 +35,8 @@
   ],
   "gym": "Smart Fit Pizarro, Trujillo",
   "since": "2026-11-18",
+  "$elsewhere": "Workouts since then at ANOTHER gym: their weights are not this gym's machines, so no next weight and no pin is read from them (they stay in his log). 2026-12-11: his note #129 (2026-12-29), \"There's mo lat puñldown with plates, if o said that is at a different gym\"; he used it at 12:23 that day, in the middle of one workout from 12:09 to 12:55. A date goes in here on his words only.",
+  "elsewhere": ["2026-12-11"],
   "lastConfirmed": "2026-11-27",
   "weightUnit": "kg",
   "confidenceLevels": {
@@ -328,16 +330,10 @@
           "evidence": "He used it on 2026-11-18: 40 kg a side, 3x6.",
           "sharedInOneWindow": false
         },
-        "plate-pulldown": {
-          "name": "Lat pulldown, plate-loaded",
-          "confidence": "stated",
-          "evidence": "His note #102, 2026-12-11, on the High Row card: \"Plate loaded lat pulldown 80kg per side, replace i could fin it\". He used it that day.",
-          "sharedInOneWindow": false
-        },
         "plate-row": {
           "name": "Chest-supported row, plate-loaded",
           "confidence": "stated",
-          "evidence": "His note #104, 2026-12-11, on the Lat Pulldown card: \"Xhest supperre row plate loaded machine 40kg perside\". He used it that day.",
+          "evidence": "His note #118, 2026-12-18: \"Ches supported row plate loaded 40kg per side x 7x3\", and \"Incline supported row\" in his list of this floor, 2026-11-27. (Note #104 of 2026-12-11 was at another gym.)",
           "sharedInOneWindow": false
         },
         "abs-machine": {
@@ -614,7 +610,9 @@
     "confidence": "carried",
     "note": "Olympic bars on a holder in the Maps photo; plates marked 20 and 10 on the trees. A 20 kg bar and plates of 20, 10, 5 and 2.5 are assumed (no 15 or 25 seen). 1.25 REMOVED 2026-12-20 (audit): never seen, and every barbell total he logged at Pizarro from 11-19 to 12-16 is a multiple of 5, while cards asked 62.5 and 47.5, which need them. Smallest jump: 5 kg. Put 1.25 back only when he says the gym has them."
   },
-  "absent": {},
+  "absent": {
+    "plate-pulldown": "Lat pulldown with plates. His note #129, 2026-12-29: not in this gym. It got in from note #102 of 2026-12-11, written at another one, though his own list of this floor (2026-11-27) never had it."
+  },
   "unexplored": {
     "$comment": "Machines he named on 2026-11-27 that the week does not use. Not stations yet, so no gate asks a movement to reach them. Promote one into zones when the week needs it.",
     "back-extension-machine": {

@@ -524,13 +524,16 @@ export async function addNote(opts: {
   `;
 }
 
+/** Since when he trains at this gym, and the days he trained at another one (equipment.json). */
+type ThisGym = { since: string; elsewhere: string[] };
+
 /** HIS LAST TURNS AT EACH LIFT, newest first, at most four, from before `before` (so today's target does not move while
  *  he trains). One round trip for every lift: the swap search shows a weight beside whatever he finds. */
-export async function getTurns(since: string, before: string): Promise<Map<string, Turn[]>> {
+export async function getTurns({ since, elsewhere }: ThisGym, before: string): Promise<Map<string, Turn[]>> {
   const rows = await sql`
     select exercise_id, date, json_agg(json_build_array(weight, reps) order by set_idx) as sets
       from (select exercise_id, date, set_idx, weight, reps, dense_rank() over (partition by exercise_id order by date desc) as nth
-              from gym_set where ${PERFORMED} and reps > 0 and date >= ${since} and date < ${before}) t
+              from gym_set where ${PERFORMED} and reps > 0 and date >= ${since} and date < ${before} and date <> all(${elsewhere})) t
      where nth <= 4
      group by exercise_id, date
      order by date desc
@@ -545,10 +548,10 @@ export async function getTurns(since: string, before: string): Promise<Map<strin
 }
 
 /** Every weight he has used on each lift at this gym: the pins of a stack are written down nowhere else. */
-export async function getKnownWeights(since: string): Promise<Map<string, number[]>> {
+export async function getKnownWeights({ since, elsewhere }: ThisGym): Promise<Map<string, number[]>> {
   const rows = await sql`
     select exercise_id, json_agg(distinct weight) as w from gym_set
-     where ${PERFORMED} and weight > 0 and date >= ${since} group by exercise_id`;
+     where ${PERFORMED} and weight > 0 and date >= ${since} and date <> all(${elsewhere}) group by exercise_id`;
   return new Map((rows as unknown as { exercise_id: string; w: number[] }[]).map((r) => [r.exercise_id, r.w.map(Number)]));
 }
 

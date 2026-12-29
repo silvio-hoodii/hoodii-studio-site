@@ -157,7 +157,7 @@
         },
         {
           "id": "sumo-goblet-squat",
-          "name": "Sumo Goblet Squat",
+          "name": "Sumo Dumbbell Squat",
           "implement": "dumbbell",
           "zone": "benchDb",
           "station": null,
@@ -1092,15 +1092,6 @@
           "aliases": [
             "lat-pulldown-alt"
           ]
-        },
-        {
-          "id": "plate-lat-pulldown",
-          "name": "Plate-Loaded Lat Pulldown (kg a side)",
-          "implement": "machine",
-          "zone": "machines",
-          "station": "plate-pulldown",
-          "loadable": true,
-          "note": "Added 2026-12-18 from his note #102 (12-11): \"Plate loaded lat pulldown 80kg per side\". Its own id, not the cable pulldown: a plate side is not a stack. He logs ONE side."
         },
         {
           "id": "assisted-pullup",

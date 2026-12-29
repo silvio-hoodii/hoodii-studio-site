@@ -53,7 +53,7 @@ if (!todo.length) { console.log('gym-review: no new workout.'); process.exit(0);
 for (const w of todo) {
   const date = String(w.date).slice(0, 10), after = dayAfter(date);
   const [before, now, known, reviews, rows, notes] = await Promise.all([
-    turnsOf(sql, f.equipment.since, date), turnsOf(sql, f.equipment.since, after), knownOf(sql, f.equipment.since), reviewsOf(sql, date),
+    turnsOf(sql, f.equipment, date), turnsOf(sql, f.equipment, after), knownOf(sql, f.equipment), reviewsOf(sql, date),
     sql`select exercise_id, exercise_name, set_idx, weight, reps, swapped_from, logged_at from gym_set where date = ${date} and day = ${w.day} and reps > 0 order by coalesce(tapped_at, logged_at), set_idx`,
     sql`select body from gym_note where date = ${date} order by id`,
   ]);

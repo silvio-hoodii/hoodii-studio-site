@@ -17,7 +17,7 @@ export default async function GymToday() {
   const [program, catalogue, equipment] = await Promise.all([loadProgram(), loadCatalogue(), loadEquipment()]);
   /* A workout begun before midnight stays on its own date. */
   const [carried, workouts, turnsNow, known, reviewsAll, savedNow, endedNow, mine] = await Promise.all([
-    getCarriedSession(now), getWorkouts(ROTATION, program.countFrom), getTurns(equipment.since, now), getKnownWeights(equipment.since),
+    getCarriedSession(now), getWorkouts(ROTATION, program.countFrom), getTurns(equipment, now), getKnownWeights(equipment),
     getReviews(), getSessionForHydrate(now), getEndedDays(now), isAuthed(),
   ]);
   /* The words about a workout answer his notes: only his own devices show them. The numbers stay the same for all. */
@@ -25,7 +25,7 @@ export default async function GymToday() {
   const back = carried && isDay(carried.day) ? carried.date : null;
   const date = back ?? now;
   const [turns, saved, ended] = back
-    ? await Promise.all([getTurns(equipment.since, back), getSessionForHydrate(back), getEndedDays(back)])
+    ? await Promise.all([getTurns(equipment, back), getSessionForHydrate(back), getEndedDays(back)])
     : [turnsNow, savedNow, endedNow];
 
   const todays = workouts.find((w) => w.date === date && w.sets > 0)?.day;

@@ -312,13 +312,14 @@ const tests = {
     assert.match(await panel(), new RegExp(`^${squat.name} `)); assert.equal(await value('w'), String(squat.start.w));
   },
   async 'swap to anything by typing, with the weight from the last time (notes 108 and 124)'() {
-    db.turns = [{ exercise_id: 'lat-pulldown', date: '2026-12-24', sets: [[100, 5], [100, 4], [100, 4]] }];
+    /* A lift outside the program: one of the program shows the program's weight. */
+    db.turns = [{ exercise_id: 'seated-cable-row', date: '2026-12-24', sets: [[100, 5], [100, 4], [100, 4]] }];
     await fresh();
     await p.tap({ text: 'Swap', in: '.gym-card' });
-    await p.tap('#gym-find'); await p.type('lat pull');
-    assert.match(await p.text('[data-hit="lat-pulldown"]'), /100 kg × 5/);
-    await p.tap('[data-hit="lat-pulldown"]'); await p.tap(SAVE); await landedOnce(1);
-    assert.deepEqual([landed()[0].body.exerciseId, landed()[0].body.weight, landed()[0].body.swappedFrom], ['lat-pulldown', 100, squat.id]);
+    await p.tap('#gym-find'); await p.type('cable row');
+    assert.match(await p.text('[data-hit="seated-cable-row"]'), /100 kg × 5/);
+    await p.tap('[data-hit="seated-cable-row"]'); await p.tap(SAVE); await landedOnce(1);
+    assert.deepEqual([landed()[0].body.exerciseId, landed()[0].body.weight, landed()[0].body.swappedFrom], ['seated-cable-row', 100, squat.id]);
   },
   async 'a lift of today found in the search leads to its line, not to a second copy'() {
     await fresh();
@@ -580,7 +581,7 @@ const tests = {
     await tap(`[data-row="${curl.id}"]`); await tap('[data-num="w"] .gym-val'); await tap('[data-key="6"]'); await tap('[data-key="3"]');
     await go('r', 15); await save(); await tap(`[data-row="${abd.id}"]`); await save();
     await landedOnce(5);
-    assert.deepEqual(sets().map((x) => [x.body.exerciseId, x.body.setIdx, x.body.weight, x.body.reps, x.body.done]), [[thrust.id, 1, 64, 10, true], [thrust.id, 2, 77, 10, true], [thrust.id, 3, 84, 10, true], [curl.id, 1, 63, 15, true], [abd.id, 1, 54, 15, true]]);
+    assert.deepEqual(sets().map((x) => [x.body.exerciseId, x.body.setIdx, x.body.weight, x.body.reps, x.body.done]), [[thrust.id, 1, 64, 10, true], [thrust.id, 2, 77, 10, true], [thrust.id, 3, 84, 10, true], [curl.id, 1, 63, 15, true], [abd.id, 1, abd.start.w, 15, true]]);
     assert.equal(sets().length, 5, 'five sets, five sends: nothing saved wrong and fixed after, no plank by accident');
     console.log(`        his December 26: ${n} taps for 5 sets`);
   },

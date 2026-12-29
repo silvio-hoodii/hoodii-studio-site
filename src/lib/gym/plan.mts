@@ -16,6 +16,8 @@ const SAID: Record<string, string> = {
 };
 export interface Equipment {
   since: string;
+  /** Workouts at another gym: nothing about this gym's machines is read from them. */
+  elsewhere: string[];
   barbell: { bar: number; plates: number[] };
   portable: { dumbbells: { ladder: number[] } };
   zones: Record<string, { stations?: Record<string, { name: string }> }>;
@@ -52,6 +54,15 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
   const variants = new Map<string, Variant>();
   for (const m of Object.values(catalogue.movements)) for (const v of m.variants) if (!variants.has(v.id)) variants.set(v.id, v);
 
+  /* One machine with two ids has one stack: the 63 he used with the legs in is there with the legs out (December 29). */
+  const knownOf = (id: string): number[] => {
+    const v = variants.get(id), at = v && heldBy(v);
+    if (!at || v.station == null) return known.get(id) ?? [];
+    const twins = [...variants.values()].filter((x) => heldBy(x) === at);
+    if (twins.every((x) => x.station === v.station)) return known.get(id) ?? [];
+    return [...new Set(twins.flatMap((x) => known.get(x.id) ?? []))];
+  };
+
   /* What a lift answers to in the search besides its name: the catalogue's name, its muscles, its equipment. */
   const words = new Map<string, string[]>(), parts = new Map<string, string[]>(), move = new Map<string, string>();
   for (const [id, m] of Object.entries(catalogue.movements)) for (const v of m.variants) if (!words.has(v.id)) {
@@ -70,7 +81,7 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
   };
 
   const lift = (f: FileLift | FileBackup, sets: number, reps: [number, number], { seconds, cap }: { seconds?: boolean; cap?: number }): Lift & { note?: string; rx: Rx } => {
-    const k = kind(f.id, f.load), list = mine(f.id, program.countFrom), kn = known.get(f.id) ?? [];
+    const k = kind(f.id, f.load), list = mine(f.id, program.countFrom), kn = knownOf(f.id);
     const rx: Rx = { sets, reps, kind: k, unit: seconds ? 's' : undefined, start: f.start, cap };
     let target: Target = nextTarget(rx, list, date, gear, kn);
     const a = adjustOf(f.id, list);
@@ -98,7 +109,7 @@ export function buildPlan({ program, catalogue, equipment, turns, known, reviews
   for (const d of Object.values(program.days)) for (const b of d.blocks) for (const e of b.exercises) for (const x of [e.backup, e]) named.set(x.id, { name: x.name, how: x.how });
   const others = [...variants.values()].map((v): Lift => {
     const k = kindOf(v, stations), seconds = v.timed === true || v.doseUnit === 'carry';
-    const list = (turns.get(v.id) ?? []).slice(0, 3), kn = known.get(v.id) ?? [];
+    const list = (turns.get(v.id) ?? []).slice(0, 3), kn = knownOf(v.id);
     /* From what he really did: 5, 4 and 4 last time is asked as 5, not as the 8 of a range nobody gave him. */
     const low = Math.min(...(list[0]?.sets.map((s) => s.r) ?? [99]));
     const reps: [number, number] = seconds ? [Math.min(30, low), 60] : [Math.min(8, low), 12];

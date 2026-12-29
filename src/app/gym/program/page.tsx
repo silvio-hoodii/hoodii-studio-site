@@ -35,7 +35,7 @@ export default async function ProgramPage() {
   const now = today();
   const [program, catalogue, equipment] = await Promise.all([loadProgram(), loadCatalogue(), loadEquipment()]);
   const [turns, known, reviews, workouts, tested] = await Promise.all([
-    getTurns(equipment.since, now), getKnownWeights(equipment.since), getReviews(), getWorkouts(ROTATION, program.countFrom), getSetsOf(program.tests, program.start),
+    getTurns(equipment, now), getKnownWeights(equipment), getReviews(), getWorkouts(ROTATION, program.countFrom), getSetsOf(program.tests, program.start),
   ]);
   const { days } = buildPlan({ program, catalogue, equipment, turns, known, reviews, date: now });
   const all = Object.values(days).flatMap((d) => d.blocks.flatMap((b) => b.lifts));

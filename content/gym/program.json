@@ -519,7 +519,7 @@
        "how": "One dumbbell at the chest. Sit straight down as deep as you can, pause a second at the bottom, let the hips open.",
        "backup": {
         "id": "sumo-goblet-squat",
-        "name": "Sumo goblet squat",
+        "name": "Sumo dumbbell squat",
         "start": { "w": 36, "r": 10 },
         "how": "Feet wide, toes out, dumbbell at the chest. Sit down between your heels, knees out over the toes."
        }
@@ -527,22 +527,22 @@
      ]
     },
     {
-     "place": "Lat pulldown with plates",
+     "place": "Lat pulldown machine",
      "rest": 90,
      "exercises": [
       {
-       "id": "plate-lat-pulldown",
-       "name": "Lat pulldown with plates",
+       "id": "lat-pulldown",
+       "name": "Lat pulldown",
        "sets": 3,
        "reps": [8, 12],
        "start": {
-        "w": 40,
-        "r": 10,
-        "from": "a guess to start from: the December 11 note does not say if 80 was one side or both"
+        "w": 93,
+        "r": 8,
+        "from": "93 kg × 8, three sets, on November 22"
        },
        "basis": "your log",
-       "why": "Pulling from above, for the width of your back. The plate machine, because dumbbells and floor space are allowed next to it.",
-       "how": "Thighs under the pads. Pull the elbows down to your ribs, let the arms go all the way straight. Load both sides the same; the number is one side. If the first set is easy, add 10 a side.",
+       "why": "Pulling from above, for the width of your back. It comes before the arms, because at the end of a workout you got 5, 3 and 4 reps out of it.",
+       "how": "Thighs under the pads. Pull the elbows down to your ribs, let the arms go all the way straight, no leaning back to move it.",
        "backup": {
         "id": "high-row",
         "name": "High row with plates",
@@ -805,9 +805,9 @@
        "sets": 3,
        "reps": [12, 20],
        "start": {
-        "w": 54,
+        "w": 70,
         "r": 15,
-        "from": "54 kg × 14 on December 11"
+        "from": "70 kg × 15, two sets, on December 26"
        },
        "basis": "your log",
        "why": "Side of the hip: the sideways work and the hip opening you asked for. The same machine does the other direction, so you stay in the seat.",
@@ -953,7 +953,7 @@
  ],
  "frozen": {
   "until": "2027-03-26",
-  "daysHash": "9ac1f4aa4c023f9b",
+  "daysHash": "8506d79f643d07d7",
   "$why": "Before this the list of lifts changed 48 times on 20 dates in four and a half months and he stopped believing it. His yes on 2026-12-24 was to one list that does not move for 12 weeks. A change needs an entry here with his words and the new hash.",
   "changes": [
    {
@@ -967,6 +967,12 @@
     "hash": "9ac1f4aa4c023f9b",
     "hisWords": "Makes no sense t do superset on those pararte machines/stations these  im not doing that seated leg curls and hip abd is not a thing ... I cam do abd and add is same machine",
     "what": "Hip thrust day: the leg curl goes alone, hip abduction is paired with hip adduction on the one machine. Nothing else moved. A pair of two machines cannot pass the check any more."
+   },
+   {
+    "on": "2026-12-29",
+    "hash": "8506d79f643d07d7",
+    "hisWords": "There's mo lat puñldown with plates, if o said that is at a different gym",
+    "what": "Deadlift day: the lat pulldown with plates is not in this gym, so it is the lat pulldown with the pin, the one he used instead that morning. Same place in the workout, same sets, same range, same backup."
    }
   ]
  }

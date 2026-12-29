@@ -20,7 +20,7 @@ const quiet = process.argv.includes('--quiet');
 const f = files(), sql = connect();
 if (!sql) { console.error('check-ladder: no database address, so his weights cannot be read. Not a pass.'); process.exit(2); }
 const date = siteDay(), before = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-const [turns, known] = await Promise.all([turnsOf(sql, f.program.countFrom, before), knownOf(sql, f.equipment.since)]);
+const [turns, known] = await Promise.all([turnsOf(sql, f.equipment, before, f.program.countFrom), knownOf(sql, f.equipment)]);
 const { days, gear } = buildPlan({ ...f, turns, known, reviews: [], date });
 const worth = (w, r) => w * (1 + r / 30);
 

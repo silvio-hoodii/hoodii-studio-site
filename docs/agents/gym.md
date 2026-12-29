@@ -34,6 +34,11 @@ Each has the thing that enforces it. A rule without one is only advice.
   whose machine does nothing else goes alone, with the reason in `alone`. Hip abduction and adduction are one machine.
 - **Never show a weight nobody saw on the machine.** Pins are pound plates with kilo labels (64, 70, 77, 84). `pinBeside` learns them
   from what he logs; an unknown pin is asked for, never guessed. A "6.8 kg" step was once shown.
+- **A workout at another gym says nothing about this one's machines.** Its date goes in `elsewhere` in `equipment.json`, on his words only. On
+  2026-12-11 he trained somewhere else, and one note of that day put a pulldown in the program that is not here, and a 54 on the hip machine.
+- **The order he really did things in is kept:** `coalesce(tapped_at, logged_at)` in `gym_set`, or `node scripts/gym-taps.mjs`. Sets saved within
+  seconds of each other were done earlier and written down together: their order among themselves is not known. A lift done last is judged as a
+  lift done tired (100 kg pulldown, last both times: 5, 4, 4 and 5, 3, 4).
 - **He may be training when a fix is ready: ship it** ("if there a rule that dont update while im.iseing it, fix it"), with
   `GYM_GUARD_OFF=1`, after the phone test. His sets are on the phone and in the database, and a page opened again shows them.
 - **The look, 2026-12-26 (his words: "everything looks the same").** One look has one meaning. Yellow: the one button that saves or
