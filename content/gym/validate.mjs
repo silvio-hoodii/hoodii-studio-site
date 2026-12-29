@@ -85,6 +85,9 @@ export function check({ program, catalogue, equipment, today }) {
         for (const [who, x, reps] of [['', e, e.reps], [` backup ${e.backup?.id}`, e.backup, e.backup?.reps ?? e.reps]]) {
           if (!x) { say(w, 'no backup'); continue; }
           if (!variants.has(x.id)) say(w + who, 'is not in movements.json');
+          /* A push-up or a plank takes floor that other people walk on: "you take so much space ... the same principle as me using two
+           * machines at the same time" (2026-12-29). A carry walks the path everybody walks, and he keeps it. */
+          else if (variants.get(x.id).implement === 'bodyweight' && !variants.get(x.id).station) say(w + who, 'is done on the open floor, and there is no room for that in this gym');
           if (!text(x.name) || !text(x.how, 20)) say(w + who, 'needs a name and how to do it');
           if (!(Array.isArray(reps) && reps[0] < reps[1])) say(w + who, 'reps must be [low, high]');
           else if (!(x.start?.r >= Math.min(reps[0], 8) && x.start.r <= reps[1])) say(w + who, `starts at ${x.start?.r}, outside ${reps.join(' to ')}`);

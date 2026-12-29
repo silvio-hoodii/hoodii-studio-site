@@ -48,7 +48,9 @@ t('a lift the gym does not have', (p) => { stop(p, 'w1', 0).exercises[0].id = 'l
 /* the weights */
 t('a bar that cannot be loaded', (p) => { stop(p, 'w1', 0).exercises[0].start.w = 81; }, 'cannot be made');
 t('a dumbbell that is not on the rack', (p) => { stop(p, 'w1', 3).exercises[1].start.w = 21; }, 'no 21 kg dumbbell');
-t('a weight on a push-up', (p) => { stop(p, 'w2', 2).exercises[1].start.w = 10; }, 'done without one');
+t('a weight on a knee raise', (p) => { stop(p, 'w1', 1).exercises[1].start.w = 10; }, 'done without one');
+t('push-ups on the floor', (p) => { stop(p, 'w2', 3).exercises[0].id = 'pushup'; agreed(p); }, 'open floor');
+t('a plank as the backup', (p) => { stop(p, 'w1', 1).exercises[1].backup.id = 'plank'; agreed(p); }, 'open floor');
 t('a start outside its range', (p) => { stop(p, 'w1', 0).exercises[0].start.r = 12; }, 'outside 6 to 10');
 
 /* the rest */

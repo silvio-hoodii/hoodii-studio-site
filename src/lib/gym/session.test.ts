@@ -43,7 +43,7 @@ ok('a weight he changed himself is the one it builds on', () => {
   assert.deepEqual([t.w, t.r], [85, 7]);
 });
 ok('the farmer carry never asks for a plate that does not exist', () => {
-  const l = plan({ 'farmer-carry': [{ date: '2027-01-05', sets: [60, 60, 60].map((r) => ({ w: 20, r })) }] }, { date: '2027-01-08' }).days.w2.blocks[3]!.lifts[1]!;
+  const l = plan({ 'farmer-carry': [{ date: '2027-01-05', sets: [60, 60, 60].map((r) => ({ w: 20, r })) }] }, { date: '2027-01-08' }).days.w2.blocks[4]!.lifts[1]!;
   assert.equal(l.id, 'farmer-carry'); assert.deepEqual([l.target.w, l.target.r], [20, 60]);
 });
 ok('a review changes one lift, once, until he does it again', () => {
@@ -109,8 +109,9 @@ ok('every lift of the program has others that train the same, without its machin
 });
 
 /* ---- the order of the sets ---- */
+/* It was the plank beside the hip thrust, gone from the program since; the deadlift day has a pair in the same place. */
 ok('December 26: a plank he passed over does not come back until the rest is done', () => {
-  const d = days.w3, three = (id: string, at: number): Mark[] => [0, 1, 2].map((i) => ({ ex: id, name: id, w: 50, r: 10, done: true, at: at + i }));
+  const d = days.w2, three = (id: string, at: number): Mark[] => [0, 1, 2].map((i) => ({ ex: id, name: id, w: 50, r: 10, done: true, at: at + i }));
   const [thrust, plank] = d.blocks[0]!.lifts, [press, row] = d.blocks[1]!.lifts;
   const rows: Record<string, Mark[]> = { [thrust!.id]: three(thrust!.id, 1) }, left = { [plank!.id]: true };
   const id = (s: { block: number; lift: number } | null) => s && d.blocks[s.block]!.lifts[s.lift]!.id;

@@ -34,6 +34,9 @@ Each has the thing that enforces it. A rule without one is only advice.
   whose machine does nothing else goes alone, with the reason in `alone`. Hip abduction and adduction are one machine.
 - **Never show a weight nobody saw on the machine.** Pins are pound plates with kilo labels (64, 70, 77, 84). `pinBeside` learns them
   from what he logs; an unknown pin is asked for, never guessed. A "6.8 kg" step was once shown.
+- **Nothing on the open floor** (2026-12-29: "you take so much space. It's the same principle as me using two machines at the same time ... The
+  space is really limited"). No push-ups, planks or mat work in the program, not as a backup either: `validate.mjs` refuses them. The farmer
+  carry stays, on his words: other people walk the same path. The lat pulldown and the hip thrust go alone for the same reason.
 - **A workout at another gym says nothing about this one's machines.** Its date goes in `elsewhere` in `equipment.json`, on his words only. On
   2026-12-11 he trained somewhere else, and one note of that day put a pulldown in the program that is not here, and a 54 on the hip machine.
 - **The order he really did things in is kept:** `coalesce(tapped_at, logged_at)` in `gym_set`, or `node scripts/gym-taps.mjs`. Sets saved within

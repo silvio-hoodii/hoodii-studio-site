@@ -329,10 +329,10 @@
        "why": "Stomach. You paired it with the row yourself on December 4.",
        "how": "Leave the row bar on the floor so the pull-up bar is free. Hang from the pull-up bar or the dip station. Bring the knees to hip height and curl the hips up at the top, no swinging. When 15 is easy, straighten the legs.",
        "backup": {
-        "id": "plank-shoulder-taps",
-        "name": "Plank with shoulder taps",
-        "start": { "w": null, "r": 15 },
-        "how": "Push-up position, feet wide. Tap one shoulder, then the other, hips still. Count every tap on one side."
+        "id": "machine-ab-crunch",
+        "name": "Abs machine",
+        "start": { "w": null, "r": 12 },
+        "how": "Curl your ribs toward your hips, pause, come back slowly. First time: pick a weight you could do 15 times. Finish the rows first, it is on the machine floor."
        }
       }
      ]
@@ -528,6 +528,7 @@
     },
     {
      "place": "Lat pulldown machine",
+     "alone": "Dumbbells are not allowed on that floor, a second machine is a second place, and there is no room to lie down beside it.",
      "rest": 90,
      "exercises": [
       {
@@ -549,26 +550,51 @@
         "start": { "w": 35, "r": 9 },
         "how": "Chest on the pad. Pull the elbows down and back, squeeze, let the arms go long. Load both sides the same; the number is one side."
        }
-      },
+      }
+     ]
+    },
+    {
+     "place": "Flat bench",
+     "rest": 90,
+     "exercises": [
       {
-       "id": "pushup",
-       "name": "Push-ups",
+       "id": "db-flat-press",
+       "name": "Dumbbell bench press",
        "sets": 3,
-       "reps": [10, 20],
-       "load": "body",
+       "reps": [8, 12],
        "start": {
-        "w": null,
-        "r": 15,
-        "from": "18, 15 and 15 in October"
+        "w": 28,
+        "r": 10,
+        "from": "28 kg × 11, 11, 6 on the incline bench on December 26"
        },
        "basis": "research",
-       "why": "Chest and triceps, right on the floor beside the machine. Pushing after pulling, so the back rests. Hard push-ups build the chest like a light bench press does.",
-       "how": "Hands a little wider than the shoulders, body in one line. Chest nearly to the floor every time. When 20 is easy, put your feet on a bench.",
+       "why": "Chest, the part you called weak, in all three workouts. It took the place of the push-ups, which need floor this gym does not have.",
+       "how": "Flat bench, shoulder blades back and down. Lower until you feel a stretch across the chest, press up.",
        "backup": {
-        "id": "db-flat-press",
-        "name": "Dumbbell bench press",
-        "start": { "w": 28, "r": 10 },
-        "how": "Flat bench. Lower until you feel a stretch across the chest, press up."
+        "id": "machine-chest-press",
+        "name": "Incline chest press machine",
+        "start": { "w": 35, "r": 9 },
+        "how": "Handles level with the middle of your chest. Load both sides the same; the number is one side."
+       }
+      },
+      {
+       "id": "bicep-curl",
+       "name": "Dumbbell curl",
+       "sets": 3,
+       "reps": [8, 12],
+       "start": {
+        "w": 20,
+        "r": 10,
+        "from": "20 kg × 11, 11 on December 27"
+       },
+       "basis": "your log",
+       "why": "Biceps, sitting on the same bench, so you keep your spot. The press does not use them, and you add curls on your own anyway.",
+       "how": "Palms up, elbows still at your sides. Up without swinging, down slowly.",
+       "backup": {
+        "id": "bb-curl",
+        "name": "EZ bar curl (fixed bar)",
+        "start": { "w": 38, "r": 9 },
+        "how": "One of the fixed bars. Elbows at your sides, no swinging."
        }
       }
      ]
@@ -630,6 +656,7 @@
    "blocks": [
     {
      "place": "Hip thrust machine, the one with the pin",
+     "alone": "The heaviest lift of the day, on a machine of its own, with no free floor beside it.",
      "rest": 120,
      "exercises": [
       {
@@ -650,28 +677,6 @@
         "name": "Dumbbell hip thrust",
         "start": { "w": 36, "r": 11 },
         "how": "Shoulders on a bench, dumbbell on the hips. Up until the thighs are level, hold a second."
-       }
-      },
-      {
-       "id": "plank-shoulder-taps",
-       "name": "Plank with shoulder taps",
-       "sets": 3,
-       "reps": [10, 20],
-       "start": {
-        "w": null,
-        "r": 15,
-        "from": "15 on November 19"
-       },
-       "load": "body",
-       "basis": "common practice",
-       "why": "Stomach, second time in the rotation. On the floor beside the machine, so there is nothing to carry over.",
-       "how": "Hands under the shoulders, feet wide. Tap one shoulder, then the other, without letting the hips rock. The number is taps on each side.",
-       "backup": {
-        "id": "dead-bug",
-        "name": "Dead bug",
-        "start": { "w": null, "r": 10 },
-        "load": "body",
-        "how": "On your back, arms up, knees up. Reach one arm and the opposite leg out slowly, lower back flat on the floor. The number is each side."
        }
       }
      ]
@@ -833,11 +838,10 @@
        "why": "Inside of the thigh, the other direction of the machine you are already in. Your own pairing, December 26.",
        "how": "Move the pads to the inside of the knees. Back on the pad, squeeze the legs together, open slowly. First time: pick a weight you could do 18 times.",
        "backup": {
-        "id": "adductor-squeeze",
-        "name": "Ball squeeze between the knees",
-        "start": { "w": null, "r": 15 },
-        "load": "body",
-        "how": "On your back, knees bent, a ball or a rolled mat between the knees. Squeeze for two seconds, let go slowly."
+        "id": "db-lateral-lunge",
+        "name": "Dumbbell side lunge",
+        "start": { "w": null, "r": 12 },
+        "how": "By the dumbbell rack. One long step to the side, sit into that hip with the other leg straight, push back up. First time: pick a light one. The number is for each leg."
        }
       }
      ]
@@ -852,7 +856,7 @@
   },
   {
    "title": "The pairs",
-   "text": "Every stop is a superset in one spot, or on one machine: one set of each, rest, three rounds. The leg curl is the one lift that goes alone, because its machine does nothing else. The rest is 2 minutes at the heavy stops and 90 seconds at the others."
+   "text": "Every stop is a superset in one spot, or on one machine: one set of each, rest, three rounds. The lat pulldown, the hip thrust and the leg curl go alone, because nothing else fits beside them. Nothing is done on the floor. The rest is 2 minutes at the heavy stops and 90 seconds at the others."
   },
   {
    "title": "How hard",
@@ -933,12 +937,6 @@
    "url": "https://pubmed.ncbi.nlm.nih.gov/40644669/"
   },
   {
-   "claim": "Push-ups that are hard enough grew the chest about like a light bench press.",
-   "limit": "18 young men, 8 weeks.",
-   "name": "Kikuchi 2017",
-   "url": "https://pubmed.ncbi.nlm.nih.gov/29541130/"
-  },
-  {
    "claim": "A seated leg curl grew more muscle than a lying one.",
    "limit": "20 people, 12 weeks.",
    "name": "Maeo 2021",
@@ -953,7 +951,7 @@
  ],
  "frozen": {
   "until": "2027-03-26",
-  "daysHash": "8506d79f643d07d7",
+  "daysHash": "9fe8727634f86f64",
   "$why": "Before this the list of lifts changed 48 times on 20 dates in four and a half months and he stopped believing it. His yes on 2026-12-24 was to one list that does not move for 12 weeks. A change needs an entry here with his words and the new hash.",
   "changes": [
    {
@@ -973,6 +971,12 @@
     "hash": "8506d79f643d07d7",
     "hisWords": "There's mo lat puñldown with plates, if o said that is at a different gym",
     "what": "Deadlift day: the lat pulldown with plates is not in this gym, so it is the lat pulldown with the pin, the one he used instead that morning. Same place in the workout, same sets, same range, same backup."
+   },
+   {
+    "on": "2026-12-29",
+    "hash": "9fe8727634f86f64",
+    "hisWords": "Now let's swap those ... it's mostly because you take so much space. It's the same principle as me using two machines at the same time. Except for the armor [farmer] carries ... push-up or planks or something like that ... it's not ideal. The space is really limited.",
+    "what": "Nothing on the open floor. Deadlift day: push-ups out, dumbbell bench press with curls on one bench in, the pulldown alone (27 sets). Hip thrust day: plank out (24 sets). Two floor backups replaced: abs machine for the knee raise, side lunge for the adduction. The farmer carry stays."
    }
   ]
  }
