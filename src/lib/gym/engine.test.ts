@@ -79,6 +79,7 @@ eq('the leg curl, 10 lb a plate, with his labels', [50, 54, 63].map((w) => besid
 eq('64 and 77 alone do not say what a plate is', beside(77, 'pin', gear, [64, 77]), [64, null]);
 eq('a stack in kilos', beside(50, 'pin', gear, [45, 50]), [45, 55]);
 eq('kilos beside pounds on one machine are not mixed', beside(54, 'pin', gear, [36, 54, 125, 155]), [36, null]);
+eq('nor at 70, his hip abduction on December 26', beside(70, 'pin', gear, [36, 50, 54, 70, 125, 155]), [54, null]);
 /* Any stack of 10, 15 or 20 lb, any pins he happens to use: up from a pin is a real pin of that stack (a kilo either way), and heavier. */
 for (const plate of [10, 15, 20]) for (let base = plate; base < plate + 15; base += 5) for (let i = 0; i < 9; i++) {
   const pins = Array.from({ length: 16 }, (_, k) => Math.round((base + k * plate) * 0.45359237)), a = i + 3, known = [pins[a]!, pins[a + 1]!, pins[a + 3]!];

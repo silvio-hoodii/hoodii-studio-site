@@ -58,7 +58,8 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 export function pinBeside(w: number, dir: 1 | -1, known: number[]): number | null {
   /* A machine whose other side counts in pounds got 125 and 155 beside 36 and 54: only weights of the same size are compared. */
   const all = [...new Set([...known, w])].filter((k) => k > 0 && k >= w * 0.55 && k <= w * 1.8).sort((a, b) => a - b);
-  const used = all.filter((k) => (dir > 0 ? k > w : k < w)), near = (dir > 0 ? used[0] : used[used.length - 1]) ?? null;
+  /* And one he used is offered only within half as much again: the plus beside 70 said "to 125", a pound label (December 29). */
+  const used = all.filter((k) => (dir > 0 ? k > w && k <= w * 1.5 : k < w)), near = (dir > 0 ? used[0] : used[used.length - 1]) ?? null;
   const step = (xs: number[]) => xs.slice(1).reduce((g, x, i) => gcd(g, x - xs[i]!), 0);
   let next: number | null = null;
   if (all.length > 1) {
