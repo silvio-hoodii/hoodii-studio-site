@@ -56,6 +56,10 @@ create table if not exists gym_set (
   unique (date, exercise_id, set_idx)
 );
 alter table gym_set add column if not exists off_plan boolean not null default false;
+/* Two columns the app writes that were only ever in the live database. A database made from this file refused every set
+ * (scripts/gym-stress.mjs found it, 2026-12-30). */
+alter table gym_session add column if not exists sets_prescribed integer;
+alter table gym_set add column if not exists fill_for text;
 -- kg since 2026-11-18 (Smart Fit Pizarro). The lb history was converted once,
 -- kept the typed numbers in weight_lb / suggested_weight_lb, and constrained unit to 'kg'.
 alter table gym_set add column if not exists weight_lb real;

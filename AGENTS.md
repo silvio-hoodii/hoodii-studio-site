@@ -24,7 +24,7 @@ one that matches the change before making it.
 |---|---|
 | Any text a page renders (captions, JSON fields that render, component defaults) | `docs/agents/page-text.md` |
 | The front page, or anything that brings back a section about him or the 3D room | `docs/agents/removed.md` |
-| `/gym`, `content/gym/`, `program.json`, `/gym/api`, the phone test, the look after each workout | `docs/agents/gym.md` |
+| `/gym`, `content/gym/`, `program.json`, `/gym/api`, the phone test, the look after each workout | `docs/agents/gym.md`; what it is for: `gym-goal.md`; each feature and its proof: `gym-features.md` (same folder) |
 | The Samsung sync (`content/health/sync.mjs`), `health_*` tables, `gym_set` columns | `docs/agents/health-data.md` |
 | `content/swim/` quotes, or any claim from an outside source | `docs/agents/sources.md` |
 | The Spotify sync (`/api/music/sync`), `/callback` | `docs/agents/music.md` |

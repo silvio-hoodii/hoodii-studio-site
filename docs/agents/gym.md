@@ -3,6 +3,8 @@
 Rewritten 2026-12-24 with the app. The old app, its 550 lines of rules and every incident behind them are at the tag
 `before-rebuild-2026-12-24`.
 
+Deciding something no rule here settles: `gym-goal.md`. How to reach and prove each feature: `gym-features.md`.
+
 ## What it is, and why it is this small
 
 He asked for the rebuild in these words: "the app requires so much thinking and scrolling and swapping", "I don't
@@ -133,6 +135,7 @@ one side. Rows with `hm-` or `st-` ids are the old Home and Stations tabs.
 | `node --experimental-strip-types content/gym/validate.mjs` | The program file (in `pnpm gates`) |
 | `node scripts/verify.mjs` | Everything: types, lint, the four gym suites, the build, and the phone test |
 | `node scripts/probe-gym.mjs` | A phone of his size pressing every button, on a made-up database and with saves caught. `--only <word>`, `--shots <folder>` |
+| `node scripts/gym-stress.mjs` | Saving, under lost signal, double taps, closed pages and two devices: 1,200 invented workouts on the real saving code. After any change to saving, `--runs 4000` (`gym-features.md`) |
 | `node scripts/check-ladder.mjs` | Read only, his real log: is any next step bigger than it should be |
 
 The phone test never touches his log. **A new POST route under `/gym/api` goes in `WRITE_ROUTES` in `scripts/probe-gym.mjs`**
