@@ -99,6 +99,8 @@ Each line is a set that was lost once, here or in the old app. The rules are in 
 - The same lift in a second place on one day is numbered from 11, in a third from 21 (`numberOf` in `session.mts`).
 - A set that arrives late keeps the time of its tap, so yesterday's workout does not reopen this morning.
 - A Finish goes after its sets, by itself when there was no signal, and not at all if he went back to training first.
+- It carries when he pressed it (`pressedAt`), so one that arrives late does not end the workout over a set he did next.
+- What one page of the phone left unsent goes out from whichever page is in front (`adopt` in `use-saves.ts`).
 - A page from yesterday without signal shows no workout to log into.
 
 ## After each workout

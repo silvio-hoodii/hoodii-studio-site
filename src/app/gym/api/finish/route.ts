@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { finishSession } from '@/lib/gym/db';
+import { phoneTime } from '@/lib/gym/session-end.mts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,7 @@ export async function POST(req: Request) {
       date: String(b.date),
       day: b.day ?? null,
       status: b.status === 'cutshort' ? 'cutshort' : 'finished',
+      pressedAt: phoneTime(b.pressedAt, Date.now()),
     });
     /* NOTHING TO FINISH IS NOT A SUCCESS, since 2026-09-27. The update touched no row when no session
        exists for that date and day (a session row is only created by a set with reps or a tick), and

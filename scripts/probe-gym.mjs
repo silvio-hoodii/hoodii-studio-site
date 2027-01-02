@@ -201,7 +201,8 @@ const tests = {
     await p.tap({ text: 'Every set is done. Finish' });
     await p.until("document.querySelector('.gym-sum')", 'the summary');
     for (let i = 0; i < 40 && !posts.some((x) => x.path === '/gym/api/finish'); i++) await sleep(50);
-    assert.deepEqual(posts.at(-1), { path: '/gym/api/finish', body: { date: DATE, day: 'w1', status: 'finished' }, mode: 'ok' });
+    const { pressedAt, ...fin } = posts.at(-1).body; assert.equal(posts.at(-1).path, '/gym/api/finish'); assert.deepEqual(fin, { date: DATE, day: 'w1', status: 'finished' });
+    assert.ok(Date.parse(pressedAt) > Date.parse(landed().at(-1).body.loggedAt), 'it says when he pressed it, after his last set');
     assert.equal(await p.eval("document.querySelectorAll('.gym-sum-row').length"), 8);
     assert.match(await p.text('.gym-next'), new RegExp(program.days.w2.title));
     assert.match(await p.text('.gym-sum'), new RegExp(`Next time ${squat.start.w} × ${squat.start.r + 1}`));
@@ -352,6 +353,18 @@ const tests = {
     await p.until(`/1 of 3/.test(document.querySelector('[data-row="${squat.id}"]').innerText)`, 'the set of the other tab');
     await log(raise.id); await landedOnce(1); assert.ok(landed()[0].body.ifEmptyAt);
     await p.reload(); assert.deepEqual([await doneOn(squat.id), await doneOn(raise.id)], [1, 1], 'neither tab wrote over the other on the phone');
+  },
+  async 'a set another page left on the phone goes out from the page in front'() {
+    await fresh(); const k = `set:${DATE}:${squat.id}:1`, at = await p.eval('Date.now()');
+    const left = JSON.stringify({ key: k, url: '/gym/api/set', at, n: 1, body: { date: DATE, day: 'w1', exerciseId: squat.id, exerciseName: 'Back squat', setIdx: 1, weight: 85, reps: 8, done: true, loggedAt: new Date(at).toISOString() } });
+    const back = (m) => { mode = m; posts = []; return p.eval(`localStorage.setItem('gym:out:${k}', ${JSON.stringify(left)}); document.dispatchEvent(new Event('visibilitychange')); 1`); };
+    await back('ok'); await landedOnce(1); await sleep(300);
+    assert.deepEqual(posts.map((x) => [x.path, x.body.weight, x.body.reps]), [['/gym/api/set', 85, 8]], 'once, with its numbers');
+    assert.equal(await p.eval(`localStorage.getItem('gym:out:${k}')`), null, 'and it is off the phone');
+    await back('offline'); await p.until("document.body.innerText.includes('1 set is kept')", 'without signal it is said to wait');
+    await p.eval(`localStorage.removeItem('gym:out:${k}'); 1`); mode = 'ok'; posts = [];
+    await p.eval("window.dispatchEvent(new Event('online')); 1"); await p.until("!document.body.innerText.includes('1 set is kept')", 'its own page sent it: nothing waits'); await sleep(200);
+    assert.deepEqual(posts, [], 'and it is not sent again');
   },
   async 'finish without signal: kept, said, and sent by itself'() {
     await fresh(); await p.tap('[data-next]'); await landedOnce(1); mode = 'offline';

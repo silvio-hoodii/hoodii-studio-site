@@ -52,11 +52,13 @@ const SRC = {
 const BREAKS = {
   'the later arrival wins, not the later tap': ['db', "and (excluded.tapped_at is null or excluded.tapped_at >= coalesce(gym_set.tapped_at, gym_set.logged_at, '-infinity'::timestamptz))", ''],
   'a tap is not kept on the phone before it is sent': ['saves', 'setOnPhone(keep(p));\n    const before', 'const before'],
-  'what a closed page left is never sent': ['saves', 'if (left.length) void retry();', ''],
-  'an answer to the old numbers clears the new ones': ['saves', 'if (cur && cur.body !== sent.body) return;', ''],
+  'what a closed page left is never sent': ['saves', 'if (left.length) void retry();', '', '    adopt();\n', ''], /* `adopt` alone would repair this one and the next but one */
+  'an answer to the old numbers clears the new ones': ['saves', 'if (cur && cur.body !== sent.body) return;', '', '    adopt();\n', ''],
   'a Finish goes before its sets': ['saves', ".sort((a, b) => Number(a.startsWith('finish:')) - Number(b.startsWith('finish:')))", ".sort((a, b) => Number(b.startsWith('finish:')) - Number(a.startsWith('finish:')))", "if (k.startsWith('finish:') && [...pending.current.keys()].some((x) => /^(set|extra):/.test(x))) { all = false; continue; }", ''],
   'a note sent twice is two notes': ['note', "clientKey: typeof b?.clientKey === 'string' && b.clientKey && b.clientKey.length <= 500 ? b.clientKey : null", 'clientKey: null'],
-  'no second try by itself': ['saves', 'const every = setInterval(again, 60_000);', 'const every = 0;', "window.addEventListener('online', again);", ''],
+  'no second try by itself': ['saves', 'const every = error ? setInterval(again, 60_000) : undefined;', 'const every = undefined;', "window.addEventListener('online', again);", ''],
+  'a page in front leaves what another page kept': ['saves', '    adopt();\n', ''],
+  'a Finish does not say when he pressed it': ['saves', "p.key.startsWith('finish:') && p.at ?", 'false ?'],
   'another page goes over a set it never showed': ['db', "or coalesce(gym_set.tapped_at, gym_set.logged_at) >= ${s.ifEmptyAt ?? null}::timestamptz)", 'or true)'],
 };
 function compile(broken) {
@@ -145,7 +147,7 @@ async function world(code, pg, seed, plan, talk) {
   const end = load(code.end, { Date: ServerDate }), kinds = load(code.kinds, {});
   const db = load(code.db, { ...sEnv, __need: (f) => ({ '@neondatabase/serverless': { neon: () => sql, neonConfig: {} }, './note-kinds': kinds, './session-end.mts': end })[f] });
   const NextResponse = { json: (body, o) => ({ status: o?.status ?? 200, body }) };
-  const rEnv = { ...sEnv, __need: (f) => ({ 'next/server': { NextResponse }, '@/lib/gym/db': db, '@/lib/gym/note-kinds': kinds })[f] };
+  const rEnv = { ...sEnv, __need: (f) => ({ 'next/server': { NextResponse }, '@/lib/gym/session-end.mts': end, '@/lib/gym/db': db, '@/lib/gym/note-kinds': kinds })[f] };
   const route = { '/gym/api/set': load(code.set, rEnv).POST, '/gym/api/note': load(code.note, rEnv).POST, '/gym/api/finish': load(code.finish, rEnv).POST };
   const faults = [];
 
@@ -240,13 +242,14 @@ async function world(code, pg, seed, plan, talk) {
       /* Another page's set, which this one is not showing: replaced only if one of the two is told. */
       const was = taps.findLast((y) => y.key === k); if (done && was?.done && was.page !== tab && !(isDone(cur) && cur.ex === ex) && (was.w !== w || was.r !== r)) unseen.push({ k, was: { ...was }, touched, D: D.name });
       mark(place, i, { ex, name: ex, w, r, done, at: ms, n: num }, extra);
-      taps.push({ key: k, date, ex, num, w, r, done, at: now, D: D.name, full: D.full, page: tab }); lastAct = { what: done ? 'set' : 'undo', date, at: now };
+      taps.push({ key: k, date, ex, num, w, r, done, at: now, D: D.name, full: D.full, page: tab }); /* New numbers on a set he had done are a correction: it keeps its time and does not open a finished workout. */
+      lastAct = { what: !done ? 'undo' : isDone(cur) && cur.ex === ex ? 'fix' : 'set', date, at: now };
       say(`${D.name}: ${done ? 'save' : 'take back'} ${ex} set ${num}${done ? `: ${w}x${r}` : ''}`);
       void tab.q().save(k, '/gym/api/set', { date, day: PLAN.key, dayTitle: PLAN.title, exerciseId: ex, exerciseName: ex, setIdx: num, weight: w, reps: r, done, swappedFrom: !extra && place !== ex ? place : null, suggW: null, suggR: null, ...(first ? { ifEmptyAt: new Date(first).toISOString() } : {}) });
       if (done) { tab.q().drop(key(date)); tab.finished = false; }
       return k;
     };
-    tab.finish = () => { tab.finished = true; lastAct = { what: 'finish', date, at: now }; say(`${D.name}: Finish`); void tab.q().finish(key(date), '/gym/api/finish', { date, day: PLAN.key, status: 'finished' }); };
+    tab.finish = () => { tab.finished = true; lastAct = { what: 'finish', date, at: now, full: D.full }; say(`${D.name}: Finish`); void tab.q().finish(key(date), '/gym/api/finish', { date, day: PLAN.key, status: 'finished' }); };
     tab.note = (text) => { if (!D.full) notes.push(text); say(`${D.name}: note "${text}"`); void tab.q().save(`note:${date}:${nowMs()}:${notes.length}`, '/gym/api/note', { date, day: PLAN.key, dayTitle: PLAN.title, body: text }); };
     for (const t of D.tabs) t.visible = false;
     D.tabs.push(tab); say(`${D.name}: page opened for ${date}${tab.finished ? ', finished' : ''}`);
@@ -329,7 +332,7 @@ async function world(code, pg, seed, plan, talk) {
     const [s] = (await pg.query('select status, finished_at from gym_session where date = $1', [lastAct.date])).rows, ended = (await db.getEndedDays(lastAct.date)).length > 0;
     const performed = sets.some((r) => r.date === lastAct.date && (r.r ?? 0) > 0);
     if (lastAct.what === 'finish' && performed && told.some((x) => x.key.startsWith('finish:') && x.body.date === lastAct.date)) bad.push('FINISH REFUSED: his sets were on their way and he was told there is nothing to finish');
-    if (lastAct.what === 'finish' && performed && !told.some((x) => x.key.startsWith('finish:')) && s?.status !== 'finished') bad.push('FINISH: he pressed it last and the workout is still open');
+    if (lastAct.what === 'finish' && performed && !lastAct.full && !told.some((x) => x.key.startsWith('finish:')) && s?.status !== 'finished') bad.push('FINISH: he pressed it last and the workout is still open');
     if (lastAct.what === 'finish' && performed && s?.status === 'finished' && !ended) bad.push('FINISH: ended, but the page would offer Finish again');
     const x = taps.at(-1), refused = told.some((y) => y.key === x?.key && y.body.weight === x.w && y.body.reps === x.r);
     if (lastAct.what === 'set' && ended && !refused) bad.push('REOPEN: he trained after Finish and the workout reads as ended');
@@ -346,12 +349,8 @@ const LEVELS = [
 /* KNOWN AND SMALL, none of them loses a set. Printed every time, red only when a kind shows up where it is not listed. Take a line out
  * once the app no longer does it. */
 const KNOWN = {
-  WAITS: ['two pages'], /* kept by a page that was closed without signal; the other open page does not send it, the next opening does */
   'TOLD, THEN CHANGED': ['two pages'], /* undone in one page without signal, done again in the other: 3 in 4,000 */
-  REOPEN: ['one page', 'two pages', 'odd phone'], /* a Finish still on its way lands after a set he did next: the workout reads as ended */
   'REPLACED ON THE WAY BACK': ['two pages'], // the phone pressed that set twice (saved again, or from a second page of its own) and the laptop once in between: 4 in 4,000
-  'FINISH REFUSED': ['two pages'], /* the page that holds the set was closed without signal, and he pressed Finish in the other */
-  FINISH: ['odd phone'], /* the phone's clock ahead of the server's: the page offers Finish again */
   'OLD NUMBER': ['odd phone'], /* the phone's clock went back between two taps on one set: until the next opening */
 };
 const isKnown = (level, b) => !!KNOWN[b.split(':')[0]]?.includes(level);

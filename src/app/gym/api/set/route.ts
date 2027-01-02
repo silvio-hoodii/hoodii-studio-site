@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { appendOffPlanSet, deleteOffPlanSet, upsertSet, SetConflict } from '@/lib/gym/db';
+import { phoneTime } from '@/lib/gym/session-end.mts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -9,11 +10,7 @@ export const dynamic = 'force-dynamic';
    (five minutes of clock slack) and two weeks back at most; anything else is the arrival time. It was six hours until
    2026-12-24: a set sent the next morning read as done that morning, and the page went back to yesterday's workout.
    Added sets too since 2026-12-21: one that waited past a Finish read as work done after it. */
-function loggedAtOf(v: unknown): string | undefined {
-  const t = typeof v === 'string' ? Date.parse(v) : NaN;
-  const now = Date.now();
-  return Number.isFinite(t) && t >= now - 14 * 86400e3 && t <= now + 5 * 60e3 ? new Date(t).toISOString() : undefined;
-}
+const loggedAtOf = (v: unknown) => phoneTime(v, Date.now());
 /** The same time as a rank between two taps on one set: any age, and never ahead of now for a phone set wrong. */
 function tappedAtOf(v: unknown): string | null {
   const t = typeof v === 'string' ? Date.parse(v) : NaN;

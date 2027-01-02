@@ -31,7 +31,7 @@ export const sql = neon(DATABASE_URL);
 const LAST_ACTIVITY = sql.unsafe(lastActivitySql('s'));
 const CLOSE_AT = LAST_ACTIVITY;
 const SESSION_OPEN = sql.unsafe(isOpenSql('s'));
-const FINISH_STAMP = sql.unsafe(finishStampSql('s'));
+const FINISH_STAMP = sql.unsafe(finishStampSql('s', 'press.at'));
 const ALREADY_ENDED = sql.unsafe(alreadyEndedSql('s'));
 
 const num = (v: unknown): number | null => (v === '' || v === null || v === undefined ? null : Number(v));
@@ -384,7 +384,7 @@ const PERFORMED = sql.unsafe('(done = true or (reps is not null and reps > 0))')
 /** Returns how many session rows it changed. Zero means there was no session for that date and day
  *  (nothing performed was logged under it), and the route answers 409 rather than "ok": the page
  *  printed "Session saved." over an update that touched nothing. */
-export async function finishSession(opts: { date: string; day?: string | null; status?: 'finished' | 'cutshort' }): Promise<{ updated: number; status: string | null }> {
+export async function finishSession(opts: { date: string; day?: string | null; status?: 'finished' | 'cutshort'; /** On the phone's clock, like `logged_at` of its sets. */ pressedAt?: string }): Promise<{ updated: number; status: string | null }> {
   const status = opts.status === 'cutshort' ? 'cutshort' : 'finished';
   /* NOT now() WHEN HE LEFT HOURS AGO, since 2026-10-18. A Finish pressed the evening after a morning
      session (same date, so the same tab) stamped a nine-hour session. Inside the live window this is
@@ -395,10 +395,14 @@ export async function finishSession(opts: { date: string; day?: string | null; s
      "finished", which moves the rotation on. The first ending stands unless a set was logged after
      it, which is a session he came back to and is ending again.
      `is not distinct from`: `= null` never matches, so a session with no day could not be finished. */
+  /* WHEN HE PRESSED IT, NOT WHEN IT ARRIVED, since 2027-01-01. A Finish slow on a bad signal landed after a set he did
+     next, and the workout read as ended over it. `greatest`: an old Finish sent again never moves a later ending back. */
   const rows = await sql`
+    with press as (select coalesce(${opts.pressedAt ?? null}::timestamptz, now()) as at)
     update gym_session s
        set status = case when ${ALREADY_ENDED} then s.status else ${status} end,
-           finished_at = case when ${ALREADY_ENDED} then s.finished_at else ${FINISH_STAMP} end
+           finished_at = case when ${ALREADY_ENDED} then s.finished_at else greatest(s.finished_at, ${FINISH_STAMP}) end
+      from press
     where s.date = ${opts.date} and s.day is not distinct from ${opts.day ?? null}
     returning s.id, s.status
   `;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { keep, keptAll, letGo, newerElsewhere, tapped, type PendingWrite } from './outbox';
+import { keep, keptAll, keptNow, letGo, newerElsewhere, tapped, type PendingWrite } from './outbox';
 
 /* THE ONE WAY OUT FOR EVERY WRITE ON /gym. Rebuilt 2026-12-24 from the hardened half of the old page: each rule
  * here is a set that was once lost.
@@ -13,6 +13,9 @@ import { keep, keptAll, letGo, newerElsewhere, tapped, type PendingWrite } from 
  *   the page is told, so it never shows a number that is not saved.
  *   A Finish goes last, after the sets it closes. Pressed without signal it goes out by itself too, unless he went back to
  *   training first (drop).
+ *   What another page of this phone left owed goes out from whichever page is in front (adopt), since 2027-01-01: it waited
+ *   there until the app was opened again.
+ *   A Finish carries when he pressed it, so one that lands after a set he did next does not end the workout over it.
  *   "Saved" is said only of a write that is not owed any more (`owed`). */
 
 export type SaveError = null | 'offline' | 'slow' | 'locked' | string;
@@ -28,6 +31,8 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
   const pending = useRef(new Map<string, PendingWrite>());
   const flying = useRef(new Map<string, Promise<boolean>>());
   const failed = useRef(new Set<string>());
+  /** Writes another page kept and this one is sending for it. */
+  const guests = useRef(new Set<string>());
   const lastFail = useRef<SaveError>(null);
   const refused = useRef(onRefused);
   const old = useRef(new Set<string>());
@@ -52,6 +57,7 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
     /* He changed it while it was on its way: the newer one is still owed. */
     if (cur && cur.body !== sent.body) return;
     pending.current.delete(sent.key);
+    guests.current.delete(sent.key);
     failed.current.delete(sent.key);
     letGo(sent.key, sent);
     owe(sent.key, false);
@@ -70,7 +76,8 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
         method: 'POST',
         signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(SEND_MS) : undefined,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(/^(extra|note):/.test(p.key) ? { ...(p.body as object), clientKey: p.key } : p.key.startsWith('set:') ? { ...(p.body as object), sentAt: new Date().toISOString() } : p.body),
+        body: JSON.stringify(/^(extra|note):/.test(p.key) ? { ...(p.body as object), clientKey: p.key } : p.key.startsWith('set:') ? { ...(p.body as object), sentAt: new Date().toISOString() }
+          : p.key.startsWith('finish:') && p.at ? { ...(p.body as object), pressedAt: new Date(p.at).toISOString() } : p.body),
       });
       if (r.status === 409 || r.status === 400) {
         const newer = (pending.current.get(p.key)?.body ?? p.body) !== p.body;
@@ -109,12 +116,36 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
   }, [owe, sendNow]);
 
   /** A tap. Resolves true once the server has it. */
-  const save = useCallback((key: string, url: string, body: object) => send(tapped(key, url, body)), [send]);
+  const save = useCallback((key: string, url: string, body: object) => { guests.current.delete(key); return send(tapped(key, url, body)); }, [send]);
+
+  /** Takes in what another page of this phone kept and has not sent. Sent by both, it is one set: the server ranks the taps. */
+  const adopt = useCallback(() => {
+    for (const p of keptAll()) {
+      if (pending.current.has(p.key)) continue;
+      pending.current.set(p.key, p);
+      guests.current.add(p.key);
+      owe(p.key, true);
+      if (/^(set|extra):/.test(p.key) && String((p.body as { date?: unknown } | null)?.date ?? date) < date) old.current.add(p.key);
+    }
+  }, [date, owe]);
+  /** A guest no longer on the phone was sent by its own page. Sending it again could only be refused. */
+  const gone = useCallback((key: string): boolean => {
+    if (!guests.current.has(key) || keptNow(key)) return false;
+    guests.current.delete(key);
+    pending.current.delete(key);
+    failed.current.delete(key);
+    owe(key, false);
+    recount();
+    if (failed.current.size === 0) setError(null);
+    if (old.current.delete(key) && old.current.size === 0) oldGone.current();
+    return true;
+  }, [owe, recount]);
 
   const line = useRef<Promise<boolean> | null>(null);
   /** Everything owed, a Finish last. */
   const retry = useCallback((withFinish = true): Promise<boolean> => {
     if (line.current) return line.current;
+    adopt();
     const run = (async () => {
       const keys = [...pending.current.keys()].filter((k) => withFinish || !k.startsWith('finish:'))
         .sort((a, b) => Number(a.startsWith('finish:')) - Number(b.startsWith('finish:')));
@@ -123,7 +154,7 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
         const now = flying.current.get(k);
         if (now) { if (!(await now)) all = false; continue; }
         const p = pending.current.get(k);
-        if (!p) continue;
+        if (!p || gone(k)) continue;
         /* A Finish never overtakes a set. */
         if (k.startsWith('finish:') && [...pending.current.keys()].some((x) => /^(set|extra):/.test(x))) { all = false; continue; }
         if (await send(p)) continue;
@@ -139,11 +170,12 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
     line.current = run;
     void run.finally(() => { line.current = null; });
     return run;
-  }, [recount, send]);
+  }, [adopt, gone, recount, send]);
 
   /** He does not mean it any more: a Finish that never left, when he goes back to training. */
   const drop = useCallback((key: string) => {
     if (!pending.current.delete(key)) return;
+    guests.current.delete(key);
     failed.current.delete(key);
     letGo(key);
     owe(key, false);
@@ -158,6 +190,7 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
   const finish = useCallback(async (key: string, url: string, body: object) => {
     const p = tapped(key, url, body);
     pending.current.set(key, p);
+    guests.current.delete(key);
     owe(key, true);
     setOnPhone(keep(p));
     await drain();
@@ -179,13 +212,13 @@ export function useSaves({ onRefused, onOld, date, on }: { onRefused: (r: Refuse
   }, [on, retry, date]);
 
   useEffect(() => {
-    if (!error || error === 'locked') return;
+    if (!on || error === 'locked') return;
     const again = () => { if (document.visibilityState === 'visible') void retry(); };
     window.addEventListener('online', again);
     document.addEventListener('visibilitychange', again);
-    const every = setInterval(again, 60_000);
+    const every = error ? setInterval(again, 60_000) : undefined;
     return () => { window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); clearInterval(every); };
-  }, [error, retry]);
+  }, [on, error, retry]);
 
   return { save, retry, finish, drop, error, waiting, owed, onPhone };
 }

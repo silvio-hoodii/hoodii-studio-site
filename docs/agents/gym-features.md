@@ -41,7 +41,7 @@ on the server once, with the last number he gave it.
 |---|---|
 | `node scripts/gym-stress.mjs` | 1,200 workouts, about 10 s. `--runs 4000` before a change to saving ships |
 | `node scripts/gym-stress.mjs --seed 2194` | One workout, cut to its shortest form, step by step |
-| `node scripts/gym-stress.mjs --selftest` | Breaks the code in eight ways and has to notice each. Run after editing the script |
+| `node scripts/gym-stress.mjs --selftest` | Breaks the code in ten ways and has to notice each. Run after editing the script |
 
 Run it after any change to `outbox.ts`, `use-saves.ts`, `session.mts`, `session-end.mts`, `db.ts` or a write route. The page itself is a model in the script: when
 the matching lines of `GymApp.tsx` change, it stops and says which. `KNOWN` in the script lists what is known and small. None of it loses a set, and
